@@ -24,7 +24,7 @@ level medium) now runs on every pull request (`.github/workflows/gemini-review.y
 
 | Priority | Area | Finding | Suggested next step |
 | --- | --- | --- | --- |
-| High | Release | Release APK is signed with the public debug keystore, so anyone can sign an "update" that installs over it | Create a private upload keystore, store it as EAS credentials, sign release with it. Needs your keystore. |
+| High | Release | `android/app/build.gradle` signs release builds with the public debug keystore. EAS may swap in its own managed keystore at build time; not verified. If a debug-signed APK is installed, anyone can sign an "update" that installs over it | Confirm in EAS which keystore signs the APK; if it is the debug one, use an EAS-managed release keystore |
 | High | Platform | React Native 0.73 is out of support; `npm audit` lists 16 advisories, in packages pulled in by the React Native CLI and Metro (build and dev-server tooling), not in the app's own runtime code | Planned upgrade to a supported React Native version, as its own PR with a Test Lab run |
 | Medium | Battery | Blocker polls usage events every 400 ms, all day | Poll only while the screen is on (listen for screen on/off), or move to an AccessibilityService event model |
 | Medium | Build | R8/ProGuard off for release, so the APK is larger and easier to read | Turn on `minifyEnabled` with keep rules, verified with a Test Lab run |
