@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useCallback} from 'react';
-import {StyleSheet, View, StatusBar, BackHandler} from 'react-native';
+import {StyleSheet, StatusBar, BackHandler} from 'react-native';
 import HomeScreen from './src/screens/HomeScreen';
 import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
@@ -7,6 +7,8 @@ import PermissionsScreen from './src/screens/PermissionsScreen';
 import PinScreen from './src/screens/PinScreen';
 import FadeInView from './src/components/FadeInView';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import SystemBarsFrame from './src/components/SystemBarsFrame';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {reportTo} from './src/utils/report';
 import {colors} from './src/theme';
 import {MODES, scheduledMode} from './src/utils/modes';
@@ -17,6 +19,14 @@ import {
 } from './src/utils/nativeApi';
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <Launcher />
+    </SafeAreaProvider>
+  );
+}
+
+function Launcher() {
   const [screen, setScreen] = useState('home');
   const [pendingAfterPin, setPendingAfterPin] = useState('blocked');
   const [now, setNow] = useState(new Date());
@@ -111,14 +121,13 @@ export default function App() {
       />
     );
 
+  const barColor =
+    screen === 'home' ? mode.bg : screen === 'drawer' ? mode.panel : colors.bg;
   return (
-    <View style={styles.root}>
+    <SystemBarsFrame color={barColor}>
       <StatusBar
         barStyle={
           screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'
-        }
-        backgroundColor={
-          screen === 'home' ? mode.bg : screen === 'drawer' ? mode.panel : colors.bg
         }
       />
       <ErrorBoundary onRestart={() => setScreen('home')}>
@@ -126,11 +135,10 @@ export default function App() {
           {content}
         </FadeInView>
       </ErrorBoundary>
-    </View>
+    </SystemBarsFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {flex: 1, backgroundColor: colors.bg},
   fill: {flex: 1},
 });

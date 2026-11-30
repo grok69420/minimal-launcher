@@ -39,7 +39,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     // Prefer launching from the current activity; fall back to the app context
     // with NEW_TASK so settings screens still open if no activity is attached.
     private fun launchIntent(intent: Intent) {
-        val activity = currentActivity
+        val activity = reactApplicationContext.currentActivity
         if (activity != null) {
             activity.startActivity(intent)
         } else {
@@ -180,7 +180,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun requestNotificationPermission(promise: Promise) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val activity = currentActivity
+                val activity = reactApplicationContext.currentActivity
                 if (activity != null) {
                     ActivityCompat.requestPermissions(
                         activity,
