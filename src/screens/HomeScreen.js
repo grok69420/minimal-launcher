@@ -1,68 +1,40 @@
 import React, {useState, useEffect, useRef, useCallback} from 'react';
+import {View, Text, Pressable, PanResponder, StyleSheet, AppState} from 'react-native';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  PanResponder,
-  StyleSheet,
-  AppState,
-} from 'react-native';
-import {
+  getInstalledApps,
   getBlockedApps,
   isBlockingEnabled,
   getPermissionStatus,
   startBlockerService,
+  launchApp,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
-import {colors, radius} from '../theme';
+import {clockParts, modeEndsAt} from '../utils/modes';
+import {pickFavourites} from '../utils/favourites';
+import ModeSheet from '../components/ModeSheet';
 
-function Clock() {
-  const [now, setNow] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const h = String(now.getHours()).padStart(2, '0');
-  const m = String(now.getMinutes()).padStart(2, '0');
-  const dateStr = now.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  return (
-    <View style={styles.clockWrap}>
-      <Text style={styles.clock}>
-        {h}
-        <Text style={styles.colon}>:</Text>
-        {m}
-      </Text>
-      <Text style={styles.date}>{dateStr}</Text>
-    </View>
-  );
-}
-
-export default function HomeScreen({navigate}) {
-  const [blockedCount, setBlockedCount] = useState(0);
+export default function HomeScreen({navigate, mode, scheduledKey, now, onPickMode}) {
+  const [apps, setApps] = useState([]);
+  const [blocked, setBlocked] = useState(new Set());
   const [enabled, setEnabled] = useState(true);
   const [coreReady, setCoreReady] = useState(true);
+  const [modesOpen, setModesOpen] = useState(false);
 
   const refresh = useCallback(() => {
-    getBlockedApps()
-      .then(list => setBlockedCount(list.length))
-      .catch(reportTo('home'));
-    isBlockingEnabled()
-      .then(setEnabled)
-      .catch(reportTo('home'));
+    Promise.all([getInstalledApps(), getBlockedApps()])
+      .then(([list, blockedList]) => {
+        setApps(list.sort((a, b) => a.appName.localeCompare(b.appName)));
+        setBlocked(new Set(blockedList));
+      })
+      .catch(reportTo('home.apps'));
+    isBlockingEnabled().then(setEnabled).catch(reportTo('home.enabled'));
     getPermissionStatus()
       .then(s => {
         const ready = !!(s.usageStats && s.overlay);
         setCoreReady(ready);
-        if (ready) startBlockerService().catch(reportTo('home'));
+        if (ready) startBlockerService().catch(reportTo('home.service'));
       })
-      .catch(reportTo('home'));
+      .catch(reportTo('home.permissions'));
   }, []);
 
   useEffect(() => {
@@ -83,121 +55,135 @@ export default function HomeScreen({navigate}) {
     }),
   ).current;
 
-  const active = enabled && coreReady;
+  const {hh, mm} = clockParts(now);
+  const dateStr = now.toLocaleDateString(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  const ends = modeEndsAt(mode.key);
+  const favs = pickFavourites(apps, blocked);
+  const fg = {color: mode.fg};
 
   return (
-    <View style={styles.container} {...pan.panHandlers}>
+    <View style={[styles.container, {backgroundColor: mode.bg}]} {...pan.panHandlers}>
       <View style={styles.topBar}>
-        <View
-          style={[
-            styles.statusPill,
-            active ? styles.pillActive : styles.pillIdle,
-          ]}>
-          <View
-            style={[styles.statusDot, active ? styles.dotActive : styles.dotIdle]}
-          />
-          <Text style={styles.statusText}>
-            {active
-              ? `Focus on · ${blockedCount} blocked`
-              : enabled
-              ? 'Setup needed'
-              : 'Blocking paused'}
+        <Pressable
+          onPress={() => setModesOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Focus mode: ${mode.name}. Change mode`}
+          style={[styles.chip, {borderColor: mode.fg}]}>
+          <View style={[styles.dot, {backgroundColor: mode.fg}]} />
+          <Text style={[styles.chipText, fg]}>
+            {mode.name}
+            {ends ? ` · until ${ends}` : ''}
           </Text>
-        </View>
+        </Pressable>
+        <Text style={[styles.meta, fg]}>
+          {enabled ? `${blocked.size} blocked` : 'Blocking paused'}
+        </Text>
       </View>
 
-      <Clock />
+      <View accessible accessibilityLabel={`${hh}:${mm}, ${dateStr}`}>
+        <Text style={[styles.clock, fg]}>{hh}</Text>
+        <Text style={[styles.clock, fg]}>{mm}</Text>
+        <Text style={[styles.date, fg]}>{dateStr}</Text>
+      </View>
 
       {!coreReady ? (
-        <TouchableOpacity
-          style={styles.warnBanner}
-          onPress={() => navigate('permissions')}>
-          <Text style={styles.warnEmoji}>⚠️</Text>
-          <Text style={styles.warnText}>
-            Blocking is inactive. Tap to finish setup.
+        <Pressable
+          onPress={() => navigate('permissions')}
+          accessibilityRole="button"
+          style={[styles.warn, {backgroundColor: mode.fg}]}>
+          <Text style={[styles.warnText, {color: mode.bg}]}>
+            Blocking is off. Tap to finish setup.
           </Text>
-          <Text style={styles.warnChevron}>›</Text>
-        </TouchableOpacity>
-      ) : (
-        <Text style={styles.swipeHint}>swipe up for apps</Text>
-      )}
+        </Pressable>
+      ) : null}
+
+      <View style={styles.spacer} />
+
+      <View accessibilityRole="menu">
+        {favs.map(a => (
+          <Pressable
+            key={a.packageName}
+            onPress={() => launchApp(a.packageName).catch(reportTo('home.launch'))}
+            accessibilityRole="button"
+            style={styles.fav}>
+            <Text style={[styles.favText, fg]}>{a.appName}</Text>
+          </Pressable>
+        ))}
+      </View>
 
       <View style={styles.bottomRow}>
-        <TouchableOpacity style={styles.btn} onPress={() => navigate('drawer')}>
-          <Text style={styles.btnIcon}>⊞</Text>
-          <Text style={styles.btnLabel}>Apps</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.btn} onPress={() => navigate('blocked')}>
-          <Text style={styles.btnIcon}>🛡️</Text>
-          <Text style={styles.btnLabel}>Blocklist</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.btn}
-          onPress={() => navigate('permissions')}>
-          <Text style={styles.btnIcon}>⚙️</Text>
-          <Text style={styles.btnLabel}>Setup</Text>
-        </TouchableOpacity>
+        <Pressable
+          onPress={() => navigate('drawer')}
+          accessibilityRole="button"
+          style={styles.link}>
+          <Text style={[styles.linkText, fg]}>All apps</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => navigate('blocked')}
+          accessibilityRole="button"
+          style={styles.link}>
+          <Text style={[styles.linkText, fg]}>Blocklist</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => navigate('permissions')}
+          accessibilityRole="button"
+          style={styles.link}>
+          <Text style={[styles.linkText, fg]}>Setup</Text>
+        </Pressable>
       </View>
+
+      <ModeSheet
+        visible={modesOpen}
+        current={mode.key}
+        scheduled={scheduledKey}
+        onPick={key => {
+          onPickMode(key);
+          setModesOpen(false);
+        }}
+        onClose={() => setModesOpen(false)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: 28,
-    paddingTop: 56,
-  },
-  topBar: {alignItems: 'center'},
-  statusPill: {
+  container: {flex: 1, paddingHorizontal: 28, paddingTop: 52, paddingBottom: 28},
+  topBar: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  chip: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderWidth: 1,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 2,
   },
-  pillActive: {backgroundColor: colors.accentDim, borderColor: colors.accent},
-  pillIdle: {backgroundColor: colors.card, borderColor: colors.border},
-  statusDot: {width: 7, height: 7, borderRadius: 4, marginRight: 8},
-  dotActive: {backgroundColor: colors.accent},
-  dotIdle: {backgroundColor: colors.textFaint},
-  statusText: {color: colors.text, fontSize: 12.5, fontWeight: '600'},
-  clockWrap: {flex: 1, justifyContent: 'center', alignItems: 'center'},
-  clock: {fontSize: 92, fontWeight: '200', color: colors.text, letterSpacing: -4},
-  colon: {color: colors.accent, fontWeight: '200'},
-  date: {fontSize: 15, color: colors.textDim, marginTop: 8, letterSpacing: 0.5},
-  swipeHint: {
-    color: colors.textFaint,
-    fontSize: 11,
-    textAlign: 'center',
-    letterSpacing: 2,
+  dot: {width: 8, height: 8, borderRadius: 4, marginRight: 8},
+  chipText: {fontSize: 14, fontWeight: '600'},
+  meta: {fontSize: 13, fontWeight: '500'},
+  clock: {
+    fontSize: 168,
+    lineHeight: 150,
+    fontWeight: '700',
+    letterSpacing: -8,
+    includeFontPadding: false,
+    marginTop: 4,
+  },
+  date: {fontSize: 16, fontWeight: '500', marginTop: 14},
+  warn: {marginTop: 20, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14},
+  warnText: {fontSize: 15, fontWeight: '600'},
+  spacer: {flex: 1},
+  fav: {minHeight: 48, justifyContent: 'center'},
+  favText: {fontSize: 30, fontWeight: '500'},
+  bottomRow: {flexDirection: 'row', gap: 24, marginTop: 16},
+  link: {minHeight: 44, justifyContent: 'center'},
+  linkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1.5,
     textTransform: 'uppercase',
-    paddingBottom: 28,
   },
-  warnBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1F1A0A',
-    borderColor: colors.warn,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    marginBottom: 24,
-  },
-  warnEmoji: {fontSize: 16, marginRight: 10},
-  warnText: {color: colors.text, fontSize: 13.5, flex: 1},
-  warnChevron: {color: colors.warn, fontSize: 22, fontWeight: '300'},
-  bottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingBottom: 44,
-  },
-  btn: {alignItems: 'center', padding: 14, minWidth: 80},
-  btnIcon: {fontSize: 24, marginBottom: 6},
-  btnLabel: {color: colors.textDim, fontSize: 12, letterSpacing: 0.3},
 });

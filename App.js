@@ -9,6 +9,7 @@ import FadeInView from './src/components/FadeInView';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import {reportTo} from './src/utils/report';
 import {colors} from './src/theme';
+import {MODES, scheduledMode} from './src/utils/modes';
 import {
   hasPin,
   getPermissionStatus,
@@ -18,6 +19,32 @@ import {
 export default function App() {
   const [screen, setScreen] = useState('home');
   const [pendingAfterPin, setPendingAfterPin] = useState('blocked');
+  const [now, setNow] = useState(new Date());
+  const [modeOverride, setModeOverride] = useState(null);
+
+  // Tick the clock and re-evaluate the focus-mode schedule.
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  const scheduledKey = scheduledMode(now);
+  // A hand-picked mode lasts until the schedule moves to the next mode.
+  const [overrideFor, setOverrideFor] = useState(null);
+  useEffect(() => {
+    if (overrideFor && overrideFor !== scheduledKey) {
+      setModeOverride(null);
+      setOverrideFor(null);
+    }
+  }, [scheduledKey, overrideFor]);
+  const mode = MODES[modeOverride || scheduledKey];
+  const pickMode = useCallback(
+    key => {
+      setModeOverride(key === scheduledKey ? null : key);
+      setOverrideFor(key === scheduledKey ? null : scheduledKey);
+    },
+    [scheduledKey],
+  );
 
   // Start the blocker as soon as the launcher opens, if it's allowed to run.
   useEffect(() => {
@@ -52,8 +79,18 @@ export default function App() {
   }, []);
 
   let content;
-  if (screen === 'home') content = <HomeScreen navigate={navigate} />;
-  else if (screen === 'drawer') content = <AppDrawerScreen navigate={navigate} />;
+  if (screen === 'home')
+    content = (
+      <HomeScreen
+        navigate={navigate}
+        mode={mode}
+        scheduledKey={scheduledKey}
+        now={now}
+        onPickMode={pickMode}
+      />
+    );
+  else if (screen === 'drawer')
+    content = <AppDrawerScreen navigate={navigate} mode={mode} />;
   else if (screen === 'blocked') content = <BlockedAppsScreen navigate={navigate} />;
   else if (screen === 'permissions')
     content = <PermissionsScreen navigate={navigate} />;
@@ -76,7 +113,14 @@ export default function App() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.bg} />
+      <StatusBar
+        barStyle={
+          screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'
+        }
+        backgroundColor={
+          screen === 'home' ? mode.bg : screen === 'drawer' ? mode.panel : colors.bg
+        }
+      />
       <ErrorBoundary onRestart={() => setScreen('home')}>
         <FadeInView key={screen} style={styles.fill}>
           {content}
