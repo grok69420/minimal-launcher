@@ -46,7 +46,11 @@ anything you checked and found sound. Reply in Markdown.`;
 
 function buildPrompt({files, diff}) {
   let body = '';
-  if (diff) body += `\n\n## Change under review (unified diff)\n\n\`\`\`diff\n${diff}\n\`\`\``;
+  if (diff) {
+    const cut = diff.length > MAX_CHARS / 2;
+    const shown = cut ? `${diff.slice(0, MAX_CHARS / 2)}\n(Diff truncated.)` : diff;
+    body += `\n\n## Change under review (unified diff)\n\n\`\`\`diff\n${shown}\n\`\`\``;
+  }
   for (const f of files) {
     const chunk = `\n\n## File: ${f.path}\n\n\`\`\`\n${f.content}\n\`\`\``;
     if (body.length + chunk.length > MAX_CHARS) {
@@ -79,10 +83,16 @@ function extractText(response) {
 const RETRYABLE = new Set([429, 500, 503]);
 async function postWithRetry(url, options, {fetchFn = fetch, retries = 4, baseDelayMs = 15000} = {}) {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetchFn(url, options);
-    if (!RETRYABLE.has(res.status) || attempt >= retries) return res;
+    let res;
+    try {
+      res = await fetchFn(url, options);
+    } catch (err) {
+      // Network error (reset, timeout): retry like a busy server.
+      if (attempt >= retries) throw err;
+    }
+    if (res && (!RETRYABLE.has(res.status) || attempt >= retries)) return res;
     const wait = baseDelayMs * 2 ** attempt;
-    console.error(`Gemini API ${res.status}; retrying in ${wait / 1000}s`);
+    console.error(`Gemini API ${res ? res.status : 'network error'}; retrying in ${wait / 1000}s`);
     await new Promise(r => setTimeout(r, wait));
   }
 }

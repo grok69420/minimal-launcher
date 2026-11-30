@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -27,7 +28,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val BLOCKING_ENABLED_KEY = "blockingEnabled"
         const val PIN_HASH_KEY = "pinHash"
         const val PIN_FAILURES_KEY = "pinFailures"
-        const val PIN_LOCKED_UNTIL_KEY = "pinLockedUntil"
+        const val PIN_LOCK_KEY = "pinLock"
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -286,7 +287,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         prefs().edit()
             .putString(PIN_HASH_KEY, PinSecurity.hash(pin))
             .remove(PIN_FAILURES_KEY)
-            .remove(PIN_LOCKED_UNTIL_KEY)
+            .remove(PIN_LOCK_KEY)
             .apply()
         promise.resolve(true)
     }
@@ -300,14 +301,18 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun verifyPin(pin: String, promise: Promise) {
         val prefs = prefs()
         val now = System.currentTimeMillis()
-        val lockedUntil = prefs.getLong(PIN_LOCKED_UNTIL_KEY, 0L)
-        if (lockedUntil > now) {
-            promise.reject("ERR_PIN_LOCKED", (lockedUntil - now).toString())
+        val elapsed = SystemClock.elapsedRealtime()
+        val boot = bootCount()
+        val remaining = PinSecurity.remainingLockMs(
+            PinSecurity.decodeLock(prefs.getString(PIN_LOCK_KEY, null)), now, elapsed, boot,
+        )
+        if (remaining > 0) {
+            promise.reject("ERR_PIN_LOCKED", remaining.toString())
             return
         }
         val stored = prefs.getString(PIN_HASH_KEY, null)
         if (PinSecurity.verify(pin, stored)) {
-            val edit = prefs.edit().remove(PIN_FAILURES_KEY).remove(PIN_LOCKED_UNTIL_KEY)
+            val edit = prefs.edit().remove(PIN_FAILURES_KEY).remove(PIN_LOCK_KEY)
             // Upgrade PINs saved by older builds to the salted hash.
             if (PinSecurity.isLegacy(stored)) edit.putString(PIN_HASH_KEY, PinSecurity.hash(pin))
             edit.apply()
@@ -318,18 +323,30 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         val lockMs = PinSecurity.lockDurationMs(failures)
         prefs.edit()
             .putInt(PIN_FAILURES_KEY, failures)
-            .putLong(PIN_LOCKED_UNTIL_KEY, if (lockMs > 0) now + lockMs else 0L)
+            .putString(
+                PIN_LOCK_KEY,
+                if (lockMs > 0) PinSecurity.encodeLock(PinSecurity.Lock(lockMs, now, elapsed, boot)) else null,
+            )
             .apply()
         if (lockMs > 0) promise.reject("ERR_PIN_LOCKED", lockMs.toString())
         else promise.resolve(false)
     }
+
+    // Changes on every reboot (API 24+); null where unavailable.
+    private fun bootCount(): Int? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Settings.Global.getInt(reactApplicationContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
+                .takeIf { it >= 0 }
+        } else {
+            null
+        }
 
     @ReactMethod
     fun clearPin(promise: Promise) {
         prefs().edit()
             .remove(PIN_HASH_KEY)
             .remove(PIN_FAILURES_KEY)
-            .remove(PIN_LOCKED_UNTIL_KEY)
+            .remove(PIN_LOCK_KEY)
             .apply()
         promise.resolve(true)
     }

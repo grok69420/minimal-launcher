@@ -44,3 +44,25 @@ test('a locked PIN shows the wait instead of "Incorrect PIN"', async () => {
   expect(onSuccess).toHaveBeenCalled();
   act(() => tree.unmount());
 });
+
+test('a second entry while the first PIN is being checked is ignored', async () => {
+  let finish;
+  verifyPin.mockReset();
+  verifyPin.mockImplementationOnce(() => new Promise(r => (finish = r)));
+  let tree;
+  act(() => {
+    tree = renderer.create(<PinScreen mode="verify" onSuccess={jest.fn()} />);
+  });
+  const pad = tree.root.findByType(PinPad);
+  let first;
+  await act(async () => {
+    first = pad.props.onComplete('1111');
+    await pad.props.onComplete('2222');
+  });
+  expect(verifyPin).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    finish(false);
+    await first;
+  });
+  act(() => tree.unmount());
+});

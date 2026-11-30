@@ -1,4 +1,4 @@
-import React, {useState, useCallback} from 'react';
+import React, {useState, useCallback, useRef} from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import PinPad from '../components/PinPad';
 import {reportTo} from '../utils/report';
@@ -24,9 +24,14 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
   const [firstEntry, setFirstEntry] = useState(null); // for 'set' confirm step
 
   const bump = () => setReset(r => r + 1);
+  // Checking a PIN takes a moment (slow hash); ignore entries meanwhile so
+  // one attempt can never count twice.
+  const busy = useRef(false);
 
   const handleVerify = useCallback(
     async pin => {
+      if (busy.current) return;
+      busy.current = true;
       let ok = false;
       let message = 'Incorrect PIN';
       try {
@@ -34,6 +39,8 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
       } catch (err) {
         message = lockoutMessage(err) || message;
         if (!lockoutMessage(err)) reportTo('pin.verify')(err);
+      } finally {
+        busy.current = false;
       }
       if (ok) {
         setError('');
@@ -60,7 +67,10 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
         bump();
         return;
       }
+      if (busy.current) return;
+      busy.current = true;
       await setPin(pin).catch(reportTo('pin'));
+      busy.current = false;
       setError('');
       onSuccess();
     },

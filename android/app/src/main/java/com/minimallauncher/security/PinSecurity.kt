@@ -54,6 +54,39 @@ object PinSecurity {
         return (BASE_LOCK_MS shl doublings).coerceAtMost(MAX_LOCK_MS)
     }
 
+    /**
+     * A running lockout. Timed with the uptime clock, which the user cannot
+     * change, while the phone has not rebooted; after a reboot the uptime
+     * clock restarts, so it falls back to wall-clock time.
+     */
+    data class Lock(val lockMs: Long, val wallStart: Long, val elapsedStart: Long, val bootCount: Int?)
+
+    fun remainingLockMs(lock: Lock?, nowWall: Long, nowElapsed: Long, bootCount: Int?): Long {
+        if (lock == null || lock.lockMs <= 0) return 0
+        val sameBoot = bootCount != null && bootCount == lock.bootCount &&
+            nowElapsed >= lock.elapsedStart
+        val remaining = if (sameBoot) {
+            lock.lockMs - (nowElapsed - lock.elapsedStart)
+        } else {
+            lock.wallStart + lock.lockMs - nowWall
+        }
+        return remaining.coerceIn(0L, lock.lockMs)
+    }
+
+    fun encodeLock(lock: Lock): String =
+        "${lock.lockMs}|${lock.wallStart}|${lock.elapsedStart}|${lock.bootCount ?: -1}"
+
+    fun decodeLock(s: String?): Lock? {
+        val p = s?.split('|') ?: return null
+        if (p.size != 4) return null
+        return Lock(
+            p[0].toLongOrNull() ?: return null,
+            p[1].toLongOrNull() ?: return null,
+            p[2].toLongOrNull() ?: return null,
+            p[3].toIntOrNull()?.takeIf { it >= 0 },
+        )
+    }
+
     private fun derive(pin: String, salt: ByteArray, iterations: Int): ByteArray {
         val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, KEY_BITS)
         try {

@@ -63,3 +63,27 @@ test('retries when Gemini is busy, but not on other errors', async () => {
   expect(alwaysBusy).toHaveBeenCalledTimes(3);
   console.error.mockRestore();
 });
+
+test('a huge diff is cut so the files still fit', () => {
+  const prompt = buildPrompt({
+    diff: 'd'.repeat(MAX_CHARS * 2),
+    files: [{path: 'a.js', content: 'a'}],
+  });
+  expect(prompt).toContain('(Diff truncated.)');
+  expect(prompt).toContain('File: a.js');
+});
+
+test('network errors are retried, then thrown', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const flaky = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('ECONNRESET'))
+    .mockResolvedValueOnce({status: 200});
+  expect((await postWithRetry('u', {}, {fetchFn: flaky, baseDelayMs: 1})).status).toBe(200);
+  const down = jest.fn().mockRejectedValue(new Error('ECONNRESET'));
+  await expect(postWithRetry('u', {}, {fetchFn: down, retries: 1, baseDelayMs: 1})).rejects.toThrow(
+    'ECONNRESET',
+  );
+  expect(down).toHaveBeenCalledTimes(2);
+  console.error.mockRestore();
+});
