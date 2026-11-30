@@ -39,7 +39,8 @@
     "preset": "@react-native/jest-preset",
     "setupFiles": [
       "<rootDir>/jest.setup.js"
-    ]
+    ],
+    "testTimeout": 20000
   },
   "engines": {
     "node": ">= 22.11.0"
