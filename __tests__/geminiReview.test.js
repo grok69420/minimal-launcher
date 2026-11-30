@@ -48,15 +48,17 @@ test('retries when Gemini is busy, but not on other errors', async () => {
   const busyThenOk = jest
     .fn()
     .mockResolvedValueOnce({status: 503})
-    .mockResolvedValueOnce({status: 429})
+    .mockResolvedValueOnce({status: 500})
     .mockResolvedValueOnce({status: 200});
   const res = await postWithRetry('u', {}, {fetchFn: busyThenOk, baseDelayMs: 1});
   expect(res.status).toBe(200);
   expect(busyThenOk).toHaveBeenCalledTimes(3);
 
-  const badKey = jest.fn().mockResolvedValue({status: 400});
-  expect((await postWithRetry('u', {}, {fetchFn: badKey, baseDelayMs: 1})).status).toBe(400);
-  expect(badKey).toHaveBeenCalledTimes(1);
+  for (const status of [400, 429]) {
+    const noRetry = jest.fn().mockResolvedValue({status});
+    expect((await postWithRetry('u', {}, {fetchFn: noRetry, baseDelayMs: 1})).status).toBe(status);
+    expect(noRetry).toHaveBeenCalledTimes(1);
+  }
 
   const alwaysBusy = jest.fn().mockResolvedValue({status: 503});
   await postWithRetry('u', {}, {fetchFn: alwaysBusy, retries: 2, baseDelayMs: 1});

@@ -79,8 +79,9 @@ function extractText(response) {
   return text;
 }
 
-// Gemini answers 429 or 503 when busy; retry those with growing waits.
-const RETRYABLE = new Set([429, 500, 503]);
+// Gemini answers 500 or 503 when busy; retry those with growing waits.
+// 429 means the key's quota is used up: retrying only burns more of it.
+const RETRYABLE = new Set([500, 503]);
 async function postWithRetry(url, options, {fetchFn = fetch, retries = 4, baseDelayMs = 15000} = {}) {
   for (let attempt = 0; ; attempt++) {
     let res;
@@ -113,6 +114,12 @@ async function main() {
     body: JSON.stringify(buildRequest(buildPrompt({files, diff}))),
   });
   const raw = await res.text();
+  if (res.status === 429) {
+    // An external limit, not a problem with the code: report it, don't fail.
+    console.log(`# Gemini review skipped\n\nThe Gemini API key is over its quota (HTTP 429). ` +
+      'The free tier allows 20 requests a day; the review runs again on the next push.');
+    return;
+  }
   if (!res.ok) throw new Error(`Gemini API ${res.status}: ${raw.slice(0, 500)}`);
   console.log(`# Gemini review (${MODEL}, thinking: ${THINKING_LEVEL})\n\n${extractText(JSON.parse(raw))}`);
 }
