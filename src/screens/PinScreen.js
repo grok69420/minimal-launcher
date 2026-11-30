@@ -5,6 +5,15 @@ import {reportTo} from '../utils/report';
 import {colors} from '../theme';
 import {verifyPin, setPin} from '../utils/nativeApi';
 
+// The native side rejects with ERR_PIN_LOCKED and the wait in ms after
+// too many wrong PINs.
+export function lockoutMessage(err) {
+  if (!err || err.code !== 'ERR_PIN_LOCKED') return null;
+  const secs = Math.max(1, Math.ceil(Number(err.message) / 1000) || 30);
+  const wait = secs >= 60 ? `${Math.ceil(secs / 60)} min` : `${secs} s`;
+  return `Too many wrong PINs. Try again in ${wait}.`;
+}
+
 /**
  * mode = 'verify'  -> confirm the existing PIN, then onSuccess()
  * mode = 'set'     -> choose + confirm a new PIN, store it, then onSuccess()
@@ -18,12 +27,19 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
 
   const handleVerify = useCallback(
     async pin => {
-      const ok = await verifyPin(pin).catch(() => false);
+      let ok = false;
+      let message = 'Incorrect PIN';
+      try {
+        ok = await verifyPin(pin);
+      } catch (err) {
+        message = lockoutMessage(err) || message;
+        if (!lockoutMessage(err)) reportTo('pin.verify')(err);
+      }
       if (ok) {
         setError('');
         onSuccess();
       } else {
-        setError('Incorrect PIN');
+        setError(message);
         bump();
       }
     },

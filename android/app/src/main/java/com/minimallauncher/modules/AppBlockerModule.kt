@@ -16,7 +16,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.minimallauncher.service.AppBlockerService
-import java.security.MessageDigest
+import com.minimallauncher.security.PinSecurity
 
 class AppBlockerModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -26,6 +26,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val BLOCKED_APPS_KEY = "blockedApps"
         const val BLOCKING_ENABLED_KEY = "blockingEnabled"
         const val PIN_HASH_KEY = "pinHash"
+        const val PIN_FAILURES_KEY = "pinFailures"
+        const val PIN_LOCKED_UNTIL_KEY = "pinLockedUntil"
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -274,11 +276,6 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     // ---- Security PIN -----------------------------------------------------
 
-    private fun sha256(input: String): String {
-        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
     @ReactMethod
     fun hasPin(promise: Promise) {
         promise.resolve(!prefs().getString(PIN_HASH_KEY, null).isNullOrEmpty())
@@ -286,19 +283,54 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun setPin(pin: String, promise: Promise) {
-        prefs().edit().putString(PIN_HASH_KEY, sha256(pin)).apply()
+        prefs().edit()
+            .putString(PIN_HASH_KEY, PinSecurity.hash(pin))
+            .remove(PIN_FAILURES_KEY)
+            .remove(PIN_LOCKED_UNTIL_KEY)
+            .apply()
         promise.resolve(true)
     }
 
+    /**
+     * Resolves true or false. After 5 wrong PINs in a row it rejects with
+     * code ERR_PIN_LOCKED and the wait in milliseconds as the message, and
+     * keeps rejecting until the wait is over.
+     */
     @ReactMethod
     fun verifyPin(pin: String, promise: Promise) {
-        val stored = prefs().getString(PIN_HASH_KEY, null)
-        promise.resolve(stored != null && stored == sha256(pin))
+        val prefs = prefs()
+        val now = System.currentTimeMillis()
+        val lockedUntil = prefs.getLong(PIN_LOCKED_UNTIL_KEY, 0L)
+        if (lockedUntil > now) {
+            promise.reject("ERR_PIN_LOCKED", (lockedUntil - now).toString())
+            return
+        }
+        val stored = prefs.getString(PIN_HASH_KEY, null)
+        if (PinSecurity.verify(pin, stored)) {
+            val edit = prefs.edit().remove(PIN_FAILURES_KEY).remove(PIN_LOCKED_UNTIL_KEY)
+            // Upgrade PINs saved by older builds to the salted hash.
+            if (PinSecurity.isLegacy(stored)) edit.putString(PIN_HASH_KEY, PinSecurity.hash(pin))
+            edit.apply()
+            promise.resolve(true)
+            return
+        }
+        val failures = prefs.getInt(PIN_FAILURES_KEY, 0) + 1
+        val lockMs = PinSecurity.lockDurationMs(failures)
+        prefs.edit()
+            .putInt(PIN_FAILURES_KEY, failures)
+            .putLong(PIN_LOCKED_UNTIL_KEY, if (lockMs > 0) now + lockMs else 0L)
+            .apply()
+        if (lockMs > 0) promise.reject("ERR_PIN_LOCKED", lockMs.toString())
+        else promise.resolve(false)
     }
 
     @ReactMethod
     fun clearPin(promise: Promise) {
-        prefs().edit().remove(PIN_HASH_KEY).apply()
+        prefs().edit()
+            .remove(PIN_HASH_KEY)
+            .remove(PIN_FAILURES_KEY)
+            .remove(PIN_LOCKED_UNTIL_KEY)
+            .apply()
         promise.resolve(true)
     }
 
