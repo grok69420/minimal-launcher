@@ -64,7 +64,7 @@ jobs:
         working-directory: android
         run: |
           if [ "$TEST_TYPE" = blocker ]; then
-            ./gradlew --no-daemon assembleRelease assembleAndroidTest -PtestBuildType=release
+            ./gradlew --no-daemon assembleRelease :app:assembleAndroidTest -PtestBuildType=release
           else
             ./gradlew --no-daemon assembleRelease
           fi
