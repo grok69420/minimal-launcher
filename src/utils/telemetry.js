@@ -29,7 +29,9 @@ export function initTelemetry() {
     sendDefaultPii: false,
     tracesSampleRate: 0,
     enableAutoSessionTracking: false,
-    maxBreadcrumbs: 0,
+    // Keep the default ring buffer size: maxBreadcrumbs 0 crashes the
+    // native NDK layer (segfault in sentry_add_breadcrumb). Drop them instead.
+    beforeBreadcrumb: () => null,
     beforeSend: scrubEvent,
   });
   started = true;

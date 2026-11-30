@@ -28,6 +28,9 @@ test('starts Sentry once, with PII off and the scrubber installed', () => {
   const opts = Sentry.init.mock.calls[0][0];
   expect(opts.sendDefaultPii).toBe(false);
   expect(opts.beforeSend).toBe(scrubEvent);
+  // maxBreadcrumbs: 0 segfaults the native SDK on Android; never set it.
+  expect(opts.maxBreadcrumbs).toBeUndefined();
+  expect(opts.beforeBreadcrumb({message: 'x'})).toBeNull();
   captureError(new Error('boom'), 'home');
   expect(Sentry.captureException).toHaveBeenCalled();
 });
