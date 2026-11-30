@@ -22,12 +22,21 @@ import {pickFavourites} from '../utils/favourites';
 import {homeLayout} from '../utils/homeLayout';
 import ModeSheet from '../components/ModeSheet';
 
-export default function HomeScreen({navigate, mode, scheduledKey, now, onPickMode}) {
+export default function HomeScreen({
+  navigate,
+  mode,
+  scheduledKey,
+  now,
+  onPickMode,
+  homePresses = 0,
+}) {
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
   const [enabled, setEnabled] = useState(true);
   const [coreReady, setCoreReady] = useState(true);
   const [modesOpen, setModesOpen] = useState(false);
+  // The Home button closes the mode sheet, like Back does.
+  useEffect(() => setModesOpen(false), [homePresses]);
   const {height} = useWindowDimensions();
 
   const refresh = useCallback(() => {

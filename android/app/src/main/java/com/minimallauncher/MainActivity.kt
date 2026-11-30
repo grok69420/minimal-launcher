@@ -31,4 +31,23 @@ class MainActivity : ReactActivity() {
     // exit, so do nothing. Overriding onBackPressed() instead would stop JS
     // from ever seeing the back button.
     override fun invokeDefaultOnBackPressed() {}
+
+    // Home pressed while the launcher is already open (launchMode is
+    // singleTask, so the Home intent arrives here). Tell JS to go back to
+    // the home screen.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (isHomeIntent(intent)) {
+            reactHost?.currentReactContext?.emitDeviceEvent(HOME_PRESSED_EVENT)
+        }
+    }
+
+    companion object {
+        const val HOME_PRESSED_EVENT = "launcherHomePressed"
+
+        fun isHomeIntent(intent: Intent?): Boolean =
+            intent?.action == Intent.ACTION_MAIN &&
+                intent.hasCategory(Intent.CATEGORY_HOME)
+    }
 }
