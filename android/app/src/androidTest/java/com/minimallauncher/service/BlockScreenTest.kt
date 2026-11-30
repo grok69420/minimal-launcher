@@ -69,12 +69,23 @@ class BlockScreenTest {
 
     /** The block screen is a window of this app (titled with the bare package name) over another app. */
     private fun overlayWindowVisible(): Boolean {
-        val dump = shell("dumpsys window windows")
-        val visible = Regex("""Window\{[^}]*\s$pkg\}[\s\S]*?isVisible=(true|false)""")
-            .findAll(dump).any { it.groupValues[1] == "true" }
-        Log.i(TAG, "overlay window visible per dumpsys: $visible")
+        // One section per window: "Window #N Window{hash u0 <title>}:" then its state.
+        val sections = shell("dumpsys window windows").split(Regex("""\n\s*Window #\d+ """))
+        val overlay = sections.firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
+        val visible = overlay != null && listOf("mHasSurface=true", "isOnScreen=true", "isVisible=true")
+            .any { overlay.contains(it) }
+        Log.i(TAG, "overlay window found=${overlay != null} visible=$visible")
+        if (overlay == null && ++misses == 10) {
+            Log.i(TAG, "window headers: " + sections.joinToString(" | ") { it.lineSequence().first().take(120) })
+        }
+        if (overlay != null && !loggedSection) {
+            loggedSection = true
+            Log.i(TAG, overlay.lineSequence().take(25).joinToString("\n"))
+        }
         return visible
     }
+    private var loggedSection = false
+    private var misses = 0
 
     private fun logWindows() {
         ui.windows.forEach { w ->
