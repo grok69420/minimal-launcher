@@ -71,27 +71,29 @@ jobs:
         continue-on-error: true
         timeout-minutes: 45
         run: |
-          BUCKET="gs://${{ env.GCP_PROJECT_ID }}-testlab-results"
-          gsutil ls "$BUCKET" >/dev/null 2>&1 || gsutil mb "$BUCKET"
-          echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
-          echo "dir=run-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          # Uses Test Lab's default results bucket: creating our own bucket
+          # needs billing, which the free (Spark) plan does not have.
+          set +e
           # shellcheck disable=SC2046
           gcloud firebase test android run \
             --type robo \
             --app android/app/build/outputs/apk/release/app-release.apk \
             --timeout "${{ inputs.timeout || '5m' }}" \
-            --results-bucket "$BUCKET" \
             --results-dir "run-${GITHUB_RUN_ID}" \
             $(cat device_flags.txt) \
-            --format=json > outcome.json
-          cat outcome.json
+            --format=json > outcome.json 2> run.log
+          status=$?
+          cat run.log outcome.json
+          BUCKET=$(grep -o 'storage/browser/[^/]*' run.log | head -1 | cut -d/ -f3)
+          echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
+          exit $status
 
       - name: Collect crashes from logcat
-        if: always() && steps.robo.outcome != 'skipped'
+        if: always() && steps.robo.outputs.bucket != ''
         timeout-minutes: 15
         run: |
           mkdir -p results
-          gsutil -m -q cp -r "${{ steps.robo.outputs.bucket }}/${{ steps.robo.outputs.dir }}" results/ || true
+          gcloud storage cp -r "gs://${{ steps.robo.outputs.bucket }}/run-${GITHUB_RUN_ID}" results/ || true
           python3 .github/scripts/summarise_results.py results outcome.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
