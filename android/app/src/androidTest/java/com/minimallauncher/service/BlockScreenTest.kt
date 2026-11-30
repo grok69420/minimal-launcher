@@ -72,7 +72,7 @@ class BlockScreenTest {
         // One section per window: "Window #N Window{hash u0 <title>}:" then its state.
         val sections = shell("dumpsys window windows").split(Regex("""\n\s*Window #\d+ """))
         val overlay = sections.firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
-        val visible = overlay != null && listOf("mHasSurface=true", "isOnScreen=true", "isVisible=true")
+        val visible = overlay != null && listOf("shown=true")
             .any { overlay.contains(it) }
         Log.i(TAG, "overlay window found=${overlay != null} visible=$visible")
         if (overlay == null && ++misses == 10) {
