@@ -62,7 +62,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun setBlockedApps(packages: ReadableArray, promise: Promise) {
         val toBlock = mutableSetOf<String>()
         for (i in 0 until packages.size()) {
-            toBlock.add(packages.getString(i))
+            packages.getString(i)?.let { toBlock.add(it) }
         }
         prefs().edit().putStringSet(BLOCKED_APPS_KEY, toBlock).apply()
         promise.resolve(null)
