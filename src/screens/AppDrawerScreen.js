@@ -15,6 +15,7 @@ import {
   setBlockedApps,
   launchApp,
 } from '../utils/nativeApi';
+import {reportTo} from '../utils/report';
 import {colors, radius, badgeColor} from '../theme';
 
 function AppBadge({name}) {
@@ -96,7 +97,7 @@ export default function AppDrawerScreen({navigate}) {
                 `${item.appName} is blocked. Open the Blocklist to allow it again.`,
               );
             } else {
-              launchApp(item.packageName).catch(() => {});
+              launchApp(item.packageName).catch(reportTo('drawer'));
             }
           }}
           onLongPress={() => toggleBlock(item)}>

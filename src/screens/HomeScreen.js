@@ -13,6 +13,7 @@ import {
   getPermissionStatus,
   startBlockerService,
 } from '../utils/nativeApi';
+import {reportTo} from '../utils/report';
 import {colors, radius} from '../theme';
 
 function Clock() {
@@ -51,17 +52,17 @@ export default function HomeScreen({navigate}) {
   const refresh = useCallback(() => {
     getBlockedApps()
       .then(list => setBlockedCount(list.length))
-      .catch(() => {});
+      .catch(reportTo('home'));
     isBlockingEnabled()
       .then(setEnabled)
-      .catch(() => {});
+      .catch(reportTo('home'));
     getPermissionStatus()
       .then(s => {
         const ready = !!(s.usageStats && s.overlay);
         setCoreReady(ready);
-        if (ready) startBlockerService().catch(() => {});
+        if (ready) startBlockerService().catch(reportTo('home'));
       })
-      .catch(() => {});
+      .catch(reportTo('home'));
   }, []);
 
   useEffect(() => {

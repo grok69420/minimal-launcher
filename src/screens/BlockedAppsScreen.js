@@ -20,6 +20,7 @@ import {
   clearPin,
 } from '../utils/nativeApi';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
+import {reportTo} from '../utils/report';
 import {colors, radius} from '../theme';
 
 export default function BlockedAppsScreen({navigate}) {
@@ -102,7 +103,7 @@ export default function BlockedAppsScreen({navigate}) {
           text: 'Remove',
           style: 'destructive',
           onPress: async () => {
-            await clearPin().catch(() => {});
+            await clearPin().catch(reportTo('blocklist'));
             setPinSet(false);
           },
         },

@@ -1,11 +1,13 @@
 import React, {useState, useEffect, useCallback} from 'react';
-import {StyleSheet, View, StatusBar} from 'react-native';
+import {StyleSheet, View, StatusBar, BackHandler} from 'react-native';
 import HomeScreen from './src/screens/HomeScreen';
 import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
 import PermissionsScreen from './src/screens/PermissionsScreen';
 import PinScreen from './src/screens/PinScreen';
 import FadeInView from './src/components/FadeInView';
+import ErrorBoundary from './src/components/ErrorBoundary';
+import {reportTo} from './src/utils/report';
 import {colors} from './src/theme';
 import {
   hasPin,
@@ -21,10 +23,20 @@ export default function App() {
   useEffect(() => {
     getPermissionStatus()
       .then(s => {
-        if (s.usageStats && s.overlay) startBlockerService().catch(() => {});
+        if (s.usageStats && s.overlay) startBlockerService().catch(reportTo('app'));
       })
-      .catch(() => {});
+      .catch(reportTo('app'));
   }, []);
+
+  // Android back: every screen returns home; on home it does nothing, because
+  // a launcher must never exit.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (screen !== 'home') setScreen('home');
+      return true;
+    });
+    return () => sub.remove();
+  }, [screen]);
 
   // Navigation with a PIN gate in front of the blocklist.
   const navigate = useCallback(async target => {
@@ -65,9 +77,11 @@ export default function App() {
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor={colors.bg} />
-      <FadeInView key={screen} style={styles.fill}>
-        {content}
-      </FadeInView>
+      <ErrorBoundary onRestart={() => setScreen('home')}>
+        <FadeInView key={screen} style={styles.fill}>
+          {content}
+        </FadeInView>
+      </ErrorBoundary>
     </View>
   );
 }
