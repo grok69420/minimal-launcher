@@ -5,8 +5,11 @@ name: Firebase Test Lab stress test
 # Signs in to Google Cloud with Workload Identity Federation (no key file):
 # only workflows from this repository can act as the service account below.
 on:
+  # App code changes on the main branch. The free plan's daily device
+  # quota is small, so this does not run on every pull request.
   push:
-    branches: [claude/project-thread-s4nnw4]
+    branches: [claude/festive-knuth-hdck3r]
+    paths: [App.js, index.js, 'src/**', 'android/**', package-lock.json]
   workflow_dispatch:
     inputs:
       max_devices:
@@ -105,3 +108,9 @@ jobs:
             results/**/*.png
             outcome.json
           if-no-files-found: ignore
+
+      - name: Fail if the crawl did not finish
+        if: steps.robo.outcome == 'failure'
+        run: |
+          echo "::error::Test Lab run failed; see the Run Robo crawls step (for example TEST_QUOTA_EXCEEDED on the free plan)."
+          exit 1

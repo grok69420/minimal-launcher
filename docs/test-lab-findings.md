@@ -36,3 +36,4 @@
 ### Test setup fixes found along the way
 - Creating a results bucket needs billing, which the free Firebase plan lacks; the workflow now uses Test Lab's default bucket.
 - An empty results path made the copy step copy from `/` and hang; the step now runs only when a bucket is known.
+- The second run the same day hit `TEST_QUOTA_EXCEEDED` (free plan daily device limit) but the job still showed green; it now fails visibly. To save quota the workflow runs on app-code pushes to the main branch and on manual dispatch, not on every pull request.
