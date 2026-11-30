@@ -26,6 +26,9 @@ class MainActivity : ReactActivity() {
         }
     }
 
-    // Launchers must never exit on back press
-    override fun onBackPressed() {}
+    // Back goes to JS first (App.js sends every screen home). Only when JS
+    // does not handle it does React Native call this; a launcher must never
+    // exit, so do nothing. Overriding onBackPressed() instead would stop JS
+    // from ever seeing the back button.
+    override fun invokeDefaultOnBackPressed() {}
 }
