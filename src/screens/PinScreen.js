@@ -1,6 +1,7 @@
 import React, {useState, useCallback} from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import PinPad from '../components/PinPad';
+import {reportTo} from '../utils/report';
 import {colors} from '../theme';
 import {verifyPin, setPin} from '../utils/nativeApi';
 
@@ -43,7 +44,7 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
         bump();
         return;
       }
-      await setPin(pin).catch(() => {});
+      await setPin(pin).catch(reportTo('pin'));
       setError('');
       onSuccess();
     },

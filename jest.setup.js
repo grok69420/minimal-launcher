@@ -1,0 +1,6 @@
+/* eslint-env jest */
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  captureException: jest.fn(),
+  withScope: jest.fn(fn => fn({setTag: jest.fn()})),
+}));

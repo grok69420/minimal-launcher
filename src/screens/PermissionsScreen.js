@@ -8,6 +8,7 @@ import {
   AppState,
 } from 'react-native';
 import FadeInView from '../components/FadeInView';
+import {reportTo} from '../utils/report';
 import {colors, radius} from '../theme';
 import {
   getPermissionStatus,
@@ -70,10 +71,10 @@ export default function PermissionsScreen({navigate}) {
       .then(s => {
         setStatus(s);
         if (s.usageStats && s.overlay) {
-          startBlockerService().catch(() => {});
+          startBlockerService().catch(reportTo('permissions'));
         }
       })
-      .catch(() => {});
+      .catch(reportTo('permissions'));
   }, []);
 
   useEffect(() => {
@@ -130,7 +131,7 @@ export default function PermissionsScreen({navigate}) {
                 ) : (
                   <TouchableOpacity
                     style={styles.grantBtn}
-                    onPress={() => p.open().catch(() => {})}>
+                    onPress={() => p.open().catch(reportTo('permissions'))}>
                     <Text style={styles.grantBtnText}>Grant</Text>
                   </TouchableOpacity>
                 )}
