@@ -36,6 +36,6 @@ test('keeps only the most recent errors', () => {
   expect(errs[0].message).toBe('e5');
 });
 
-test('telemetry stays off until a DSN is configured', () => {
-  expect(TELEMETRY.enabled).toBe(false);
+test('usage stats stay off until the user opts in', () => {
+  expect(TELEMETRY.usageStats).toBe(false);
 });

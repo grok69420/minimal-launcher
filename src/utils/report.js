@@ -1,7 +1,8 @@
 import {TELEMETRY} from '../config';
+import {captureError} from './telemetry';
 
-// Keeps the most recent errors in memory so failures are no longer silent.
-// When telemetry is switched on, this is the single place that forwards them.
+// Keeps the most recent errors in memory so failures are no longer silent,
+// and forwards them to crash reporting when it is running.
 const buffer = [];
 
 export function reportError(error, context = 'unknown') {
@@ -12,6 +13,7 @@ export function reportError(error, context = 'unknown') {
   };
   buffer.push(entry);
   if (buffer.length > TELEMETRY.maxBufferedErrors) buffer.shift();
+  captureError(error instanceof Error ? error : new Error(entry.message), context);
   if (__DEV__) {
     console.warn(`[${context}]`, entry.message);
   }

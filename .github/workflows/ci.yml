@@ -15,5 +15,5 @@ jobs:
           node-version: 18
           cache: npm
       - run: npm ci
-      - run: npx eslint App.js src __tests__
+      - run: npx eslint App.js index.js jest.setup.js src __tests__
       - run: npx jest --ci
