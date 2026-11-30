@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # Keeps the pinned GitHub Actions current (security fixes).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  # npm: security updates only. React Native upgrades are done by hand
+  # because they need native changes.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
