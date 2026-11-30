@@ -10,7 +10,7 @@ level medium) now runs on every pull request (`.github/workflows/gemini-review.y
 | Area | Finding | Fix |
 | --- | --- | --- |
 | Security | PIN stored as unsalted SHA-256; all 10,000 PINs reversible instantly | Salted PBKDF2 (120k rounds); old PINs upgraded on next correct entry |
-| Security | Unlimited PIN guesses | Lock after 5 misses: 30 s, doubling to 15 min |
+| Security | Unlimited PIN guesses | Lock after 5 misses: 30 s, doubling to 15 min, timed on the uptime clock so changing the phone clock doesn't end it |
 | Accessibility | Switches, Grant, Cancel, Back and PIN keys had no TalkBack label or role | Labels and roles on every control; test fails if one is missing |
 | Accessibility | Grant and back buttons under the 48dp touch target | `minHeight: 48` and `hitSlop` |
 | Accessibility | Wrong-PIN error not announced | `accessibilityLiveRegion` |
@@ -29,5 +29,4 @@ level medium) now runs on every pull request (`.github/workflows/gemini-review.y
 | Medium | Battery | Blocker polls usage events every 400 ms, all day | Poll only while the screen is on (listen for screen on/off), or move to an AccessibilityService event model |
 | Medium | Build | R8/ProGuard off for release, so the APK is larger and easier to read | Turn on `minifyEnabled` with keep rules, verified with a Test Lab run |
 | Medium | Privacy | `QUERY_ALL_PACKAGES` is broad; fine for sideloading, blocks a Play listing | Keep while APK-only; revisit if publishing on Play |
-| Low | Lockout | Lock timer uses wall-clock time, so changing the phone clock shortens it | Combine with `SystemClock.elapsedRealtime` |
 | Low | UX | Block overlay colours are hard-coded and do not follow the Bold colour modes | Pass the mode colour to the service |
