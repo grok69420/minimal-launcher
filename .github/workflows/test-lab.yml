@@ -21,15 +21,21 @@ on:
       account:
         description: Google account to run on (each free account has its own daily device quota)
         type: choice
-        options: [primary, second]
+        options: [primary, second, third]
         default: primary
+      test_type:
+        description: "robo: automatic crawl. blocker: block screen test (grants blocking permissions)"
+        type: choice
+        options: [robo, blocker]
+        default: robo
 
-# "second" is a separate free Google account, used when the primary
-# account's daily Test Lab quota is used up.
+# "second" and "third" are extra free projects (second on a separate Google
+# account), used when the primary project's daily Test Lab quota is used up.
 env:
-  GCP_PROJECT_ID: ${{ inputs.account == 'second' && 'phonetest-1796050719' || 'phone-5a4fc' }}
-  GCP_SA: ${{ inputs.account == 'second' && 'testlab-ci@phonetest-1796050719.iam.gserviceaccount.com' || 'testlab-ci@phone-5a4fc.iam.gserviceaccount.com' }}
-  GCP_WIF_PROVIDER: ${{ inputs.account == 'second' && 'projects/430713673391/locations/global/workloadIdentityPools/github/providers/github' || 'projects/865815117443/locations/global/workloadIdentityPools/github/providers/github' }}
+  GCP_PROJECT_ID: ${{ inputs.account == 'second' && 'phonetest-1796050719' || inputs.account == 'third' && 'phonetest-1796050392' || 'phone-5a4fc' }}
+  GCP_SA: ${{ inputs.account == 'second' && 'testlab-ci@phonetest-1796050719.iam.gserviceaccount.com' || inputs.account == 'third' && 'testlab-ci@phonetest-1796050392.iam.gserviceaccount.com' || 'testlab-ci@phone-5a4fc.iam.gserviceaccount.com' }}
+  GCP_WIF_PROVIDER: ${{ inputs.account == 'second' && 'projects/430713673391/locations/global/workloadIdentityPools/github/providers/github' || inputs.account == 'third' && 'projects/815851568572/locations/global/workloadIdentityPools/github/providers/github' || 'projects/865815117443/locations/global/workloadIdentityPools/github/providers/github' }}
+  TEST_TYPE: ${{ inputs.test_type || 'robo' }}
 
 permissions:
   contents: read
@@ -56,7 +62,12 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew --no-daemon assembleRelease
+        run: |
+          if [ "$TEST_TYPE" = blocker ]; then
+            ./gradlew --no-daemon assembleRelease assembleAndroidTest -PtestBuildType=release
+          else
+            ./gradlew --no-daemon assembleRelease
+          fi
 
       - uses: google-github-actions/auth@v2
         with:
@@ -76,7 +87,7 @@ jobs:
           python3 .github/scripts/pick_devices.py models.json "$MAX" > device_flags.txt
           cat device_flags.txt
 
-      - name: Run Robo crawls
+      - name: Run Test Lab
         id: robo
         continue-on-error: true
         timeout-minutes: 45
@@ -84,9 +95,14 @@ jobs:
           # Uses Test Lab's default results bucket: creating our own bucket
           # needs billing, which the free (Spark) plan does not have.
           set +e
-          # shellcheck disable=SC2046
+          if [ "$TEST_TYPE" = blocker ]; then
+            TYPE_FLAGS="--type instrumentation --test android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
+          else
+            TYPE_FLAGS="--type robo"
+          fi
+          # shellcheck disable=SC2046,SC2086
           gcloud firebase test android run \
-            --type robo \
+            $TYPE_FLAGS \
             --app android/app/build/outputs/apk/release/app-release.apk \
             --timeout "${{ inputs.timeout || '5m' }}" \
             --results-dir "run-${GITHUB_RUN_ID}" \
@@ -119,5 +135,5 @@ jobs:
       - name: Fail if the crawl did not finish
         if: steps.robo.outcome == 'failure'
         run: |
-          echo "::error::Test Lab run failed; see the Run Robo crawls step (for example TEST_QUOTA_EXCEEDED on the free plan)."
+          echo "::error::Test Lab run failed; see the Run Test Lab step (for example TEST_QUOTA_EXCEEDED on the free plan)."
           exit 1

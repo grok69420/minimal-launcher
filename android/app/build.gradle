@@ -40,7 +40,10 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
+    // The block screen test runs against the release build (no Metro needed).
+    testBuildType project.findProperty("testBuildType") ?: "debug"
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -66,6 +69,8 @@ android {
 dependencies {
     implementation("com.facebook.react:react-android")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

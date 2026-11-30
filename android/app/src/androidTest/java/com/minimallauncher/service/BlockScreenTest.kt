@@ -1,0 +1,95 @@
+package com.minimallauncher.service
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.UiAutomation
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * End-to-end check of the block screen: grants the permissions a user would
+ * grant by hand (Usage Access, Display over other apps), blocks the Settings
+ * app, opens it, and expects the "is blocked" overlay; then taps
+ * "Return Home" and expects the overlay to go away.
+ */
+@RunWith(AndroidJUnit4::class)
+class BlockScreenTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = instrumentation.targetContext
+    private val ui: UiAutomation = instrumentation.uiAutomation
+    private val pkg = context.packageName
+    private val blockedPkg = "com.android.settings"
+
+    private fun shell(cmd: String): String {
+        val pfd: ParcelFileDescriptor = ui.executeShellCommand(cmd)
+        return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+    }
+
+    @Before
+    fun setUp() {
+        shell("appops set $pkg GET_USAGE_STATS allow")
+        shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant $pkg android.permission.POST_NOTIFICATIONS")
+        context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit()
+            .putStringSet("blockedApps", setOf(blockedPkg))
+            .putBoolean("blockingEnabled", true)
+            .commit()
+        // Let accessibility queries see every window, including overlays.
+        ui.serviceInfo = ui.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
+    }
+
+    @After
+    fun tearDown() {
+        context.stopService(Intent(context, AppBlockerService::class.java))
+        context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    private fun findText(text: String) =
+        ui.windows.mapNotNull { it.root }
+            .flatMap { it.findAccessibilityNodeInfosByText(text) }
+            .firstOrNull()
+
+    private fun waitFor(timeoutMs: Long, check: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) {
+            if (check()) return true
+            SystemClock.sleep(500)
+        }
+        return check()
+    }
+
+    @Test
+    fun blockedAppShowsBlockScreenAndReturnHomeClearsIt() {
+        shell("am start -a android.settings.SETTINGS")
+        assertTrue(
+            "Block screen did not appear over the blocked app",
+            waitFor(20_000) { findText("is blocked") != null },
+        )
+
+        val button = findText("Return Home")
+        assertTrue("Return Home button missing", button != null)
+        button!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+
+        assertTrue(
+            "Block screen still showing after Return Home",
+            waitFor(10_000) { findText("is blocked") == null },
+        )
+        assertFalse(findText("Stay Focused") != null)
+    }
+}
