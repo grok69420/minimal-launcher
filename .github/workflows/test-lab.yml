@@ -2,10 +2,8 @@ name: Firebase Test Lab stress test
 
 # Builds the release APK and runs Robo crawls on a spread of Firebase Test Lab
 # virtual devices (oldest and newest Android version of each virtual model).
-# Needs repository secrets:
-#   GCP_SA_KEY      JSON key of a service account with roles
-#                   "Firebase Test Lab Admin" and "Storage Admin"
-#   GCP_PROJECT_ID  the Firebase / Google Cloud project id
+# Signs in to Google Cloud with Workload Identity Federation (no key file):
+# only workflows from this repository can act as the service account below.
 on:
   push:
     branches: [claude/project-thread-s4nnw4]
@@ -17,6 +15,15 @@ on:
       timeout:
         description: Robo crawl time per device
         default: "5m"
+
+env:
+  GCP_PROJECT_ID: phone-5a4fc
+  GCP_SA: testlab-ci@phone-5a4fc.iam.gserviceaccount.com
+  GCP_WIF_PROVIDER: projects/865815117443/locations/global/workloadIdentityPools/github/providers/github
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   test-lab:
@@ -43,7 +50,8 @@ jobs:
 
       - uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_SA }}
 
       - uses: google-github-actions/setup-gcloud@v2
 
@@ -52,7 +60,7 @@ jobs:
         env:
           MAX: ${{ inputs.max_devices || '10' }}
         run: |
-          gcloud config set project "${{ secrets.GCP_PROJECT_ID }}"
+          gcloud config set project "${{ env.GCP_PROJECT_ID }}"
           gcloud firebase test android models list \
             --filter='form=VIRTUAL' --format=json > models.json
           python3 .github/scripts/pick_devices.py models.json "$MAX" > device_flags.txt
@@ -61,8 +69,9 @@ jobs:
       - name: Run Robo crawls
         id: robo
         continue-on-error: true
+        timeout-minutes: 45
         run: |
-          BUCKET="gs://${{ secrets.GCP_PROJECT_ID }}-testlab-results"
+          BUCKET="gs://${{ env.GCP_PROJECT_ID }}-testlab-results"
           gsutil ls "$BUCKET" >/dev/null 2>&1 || gsutil mb "$BUCKET"
           echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
           echo "dir=run-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
@@ -78,7 +87,8 @@ jobs:
           cat outcome.json
 
       - name: Collect crashes from logcat
-        if: always()
+        if: always() && steps.robo.outcome != 'skipped'
+        timeout-minutes: 15
         run: |
           mkdir -p results
           gsutil -m -q cp -r "${{ steps.robo.outputs.bucket }}/${{ steps.robo.outputs.dir }}" results/ || true
