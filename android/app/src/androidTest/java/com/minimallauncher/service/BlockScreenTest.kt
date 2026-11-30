@@ -1,6 +1,5 @@
 package com.minimallauncher.service
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
@@ -18,10 +17,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * End-to-end check of the block screen: grants the permissions a user would
- * grant by hand (Usage Access, Display over other apps), blocks the Settings
- * app, opens it, and expects the "is blocked" overlay; then taps
- * "Return Home" and expects the overlay to go away.
+ * End-to-end check of the block screen on a real Android build: grants the
+ * permissions a user would grant by hand (Usage Access, Display over other
+ * apps), blocks the Settings app, opens it, and uses the phone's navigation
+ * buttons (Back, Recents, Home) the way a user trying to get around the block
+ * would. The blocked app must never be on screen without the block screen.
  */
 @RunWith(AndroidJUnit4::class)
 class BlockScreenTest {
@@ -46,10 +46,6 @@ class BlockScreenTest {
             .putStringSet("blockedApps", setOf(blockedPkg))
             .putBoolean("blockingEnabled", true)
             .commit()
-        // Let accessibility queries see every window, including overlays.
-        ui.serviceInfo = ui.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        }
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
@@ -61,37 +57,40 @@ class BlockScreenTest {
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private fun findText(text: String) =
-        ui.windows.mapNotNull { it.root }
-            .flatMap { it.findAccessibilityNodeInfosByText(text) }
-            .firstOrNull()
-            ?: ui.rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.firstOrNull()
+    /** Window state of the block screen (a window titled with the bare package name), or null. */
+    private fun overlaySection(): String? =
+        shell("dumpsys window windows").split(Regex("""\n\s*Window #\d+ """))
+            .firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
 
-    /** The block screen is a window of this app (titled with the bare package name) over another app. */
-    private fun overlayWindowVisible(): Boolean {
-        // One section per window: "Window #N Window{hash u0 <title>}:" then its state.
-        val sections = shell("dumpsys window windows").split(Regex("""\n\s*Window #\d+ """))
-        val overlay = sections.firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
-        val visible = overlay != null && listOf("shown=true")
-            .any { overlay.contains(it) }
-        Log.i(TAG, "overlay window found=${overlay != null} visible=$visible")
-        if (overlay == null && ++misses == 10) {
-            Log.i(TAG, "window headers: " + sections.joinToString(" | ") { it.lineSequence().first().take(120) })
+    /** Share of screen pixels in the block screen's background colour (#0B0B10). */
+    private fun blockColourShare(): Double {
+        val shot = ui.takeScreenshot() ?: return 0.0
+        var hits = 0
+        var total = 0
+        for (y in 0 until shot.height step 16) for (x in 0 until shot.width step 16) {
+            val c = shot.getPixel(x, y)
+            val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+            if (Math.abs(r - 0x0B) <= 4 && Math.abs(g - 0x0B) <= 4 && Math.abs(b - 0x10) <= 4) hits++
+            total++
         }
-        if (overlay != null && !loggedSection) {
-            loggedSection = true
-            Log.i(TAG, overlay.lineSequence().take(25).joinToString("\n"))
+        shot.recycle()
+        return hits.toDouble() / total
+    }
+
+    /** Block screen window exists and is actually drawn on screen. */
+    private fun overlayWindowVisible(): Boolean {
+        val section = overlaySection()
+        val share = if (section != null) blockColourShare() else 0.0
+        val visible = section != null && share > 0.4
+        Log.i(TAG, "overlay window found=${section != null} colourShare=${"%.2f".format(share)} visible=$visible")
+        if (section != null && !visible && ++misses % 10 == 0) {
+            Log.i(TAG, section.lineSequence().filter { "Draw" in it || "shown" in it || "Visib" in it }.joinToString("\n"))
         }
         return visible
     }
-    private var loggedSection = false
-    private var misses = 0
 
-    private fun logWindows() {
-        ui.windows.forEach { w ->
-            Log.i(TAG, "window type=${w.type} title=${w.title} root=${w.root?.className}")
-        }
-    }
+    private fun overlayWindowGone(): Boolean = overlaySection() == null
+    private var misses = 0
 
     private fun waitFor(timeoutMs: Long, check: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + timeoutMs
@@ -102,26 +101,77 @@ class BlockScreenTest {
         return check()
     }
 
-    @Test
-    fun blockedAppShowsBlockScreenAndReturnHomeClearsIt() {
+    /** Package of the activity the user is looking at, from the activity manager. */
+    private fun topPackage(): String? {
+        val dump = shell("dumpsys activity activities")
+        val line = dump.lineSequence().firstOrNull {
+            it.contains("topResumedActivity") || it.contains("mResumedActivity")
+        } ?: return null
+        return Regex("""u0 ([\w.]+)/""").find(line)?.groupValues?.get(1)
+    }
+
+    private fun key(name: String) {
+        Log.i(TAG, "pressing $name")
+        shell("input keyevent $name")
+    }
+
+    private fun openBlockedApp() {
         shell("am start -a android.settings.SETTINGS")
         assertTrue(
             "Block screen did not appear over the blocked app",
             waitFor(20_000) { overlayWindowVisible() },
         )
-        logWindows()
+    }
 
-        val button = findText("Return Home")
-        if (button != null) {
-            button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-        } else {
-            Log.w(TAG, "Return Home not reachable by accessibility; pressing Home instead")
-            shell("input keyevent KEYCODE_HOME")
+    /** The blocked app must never be on screen without the block screen over it. */
+    private fun assertBlockedAppCovered(afterAction: String) {
+        // Give the blocker a few poll ticks to react, then check for a while.
+        SystemClock.sleep(2_000)
+        val end = SystemClock.uptimeMillis() + 5_000
+        while (SystemClock.uptimeMillis() < end) {
+            val top = topPackage()
+            if (top == blockedPkg) {
+                assertTrue(
+                    "Blocked app usable without block screen after $afterAction",
+                    waitFor(3_000) { overlayWindowVisible() },
+                )
+            }
+            SystemClock.sleep(500)
         }
+        Log.i(TAG, "after $afterAction top=${topPackage()} overlay=${overlayWindowVisible()}")
+    }
 
+    @Test
+    fun backButtonDoesNotUnblockApp() {
+        openBlockedApp()
+        key("KEYCODE_BACK")
+        assertBlockedAppCovered("Back")
+        key("KEYCODE_BACK")
+        assertBlockedAppCovered("second Back")
+    }
+
+    @Test
+    fun recentsButtonDoesNotUnblockApp() {
+        openBlockedApp()
+        key("KEYCODE_APP_SWITCH")
+        SystemClock.sleep(1_500)
+        assertBlockedAppCovered("Recents")
+        // Pick the blocked app again from Recents (it is the most recent task).
+        key("KEYCODE_APP_SWITCH")
+        assertBlockedAppCovered("Recents twice (switch back)")
+        shell("am start -a android.settings.SETTINGS")
+        assertTrue("Block screen did not come back when reopening the blocked app",
+            waitFor(20_000) { overlayWindowVisible() })
+    }
+
+    @Test
+    fun homeButtonLeavesBlockedAppAndClearsBlockScreen() {
+        openBlockedApp()
+        key("KEYCODE_HOME")
         assertTrue(
-            "Block screen still showing after leaving the blocked app",
-            waitFor(10_000) { !overlayWindowVisible() },
+            "Block screen still showing after Home",
+            waitFor(10_000) { overlayWindowGone() },
         )
+        assertTrue("Blocked app still in front after Home", topPackage() != blockedPkg)
     }
 }
