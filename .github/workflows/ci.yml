@@ -45,4 +45,5 @@ jobs:
       - run: npm ci
       - name: Unit tests and debug APK
         working-directory: android
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        # The repo default (2 GB) ran out of heap in Jetify on a CI runner.
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug
