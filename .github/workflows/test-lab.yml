@@ -1,0 +1,95 @@
+name: Firebase Test Lab stress test
+
+# Builds the release APK and runs Robo crawls on a spread of Firebase Test Lab
+# virtual devices (oldest and newest Android version of each virtual model).
+# Needs repository secrets:
+#   GCP_SA_KEY      JSON key of a service account with roles
+#                   "Firebase Test Lab Admin" and "Storage Admin"
+#   GCP_PROJECT_ID  the Firebase / Google Cloud project id
+on:
+  push:
+    branches: [claude/project-thread-s4nnw4]
+  workflow_dispatch:
+    inputs:
+      max_devices:
+        description: Max device/version combinations to test
+        default: "10"
+      timeout:
+        description: Robo crawl time per device
+        default: "5m"
+
+jobs:
+  test-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Pick devices
+        id: devices
+        env:
+          MAX: ${{ inputs.max_devices || '10' }}
+        run: |
+          gcloud config set project "${{ secrets.GCP_PROJECT_ID }}"
+          gcloud firebase test android models list \
+            --filter='form=VIRTUAL' --format=json > models.json
+          python3 .github/scripts/pick_devices.py models.json "$MAX" > device_flags.txt
+          cat device_flags.txt
+
+      - name: Run Robo crawls
+        id: robo
+        continue-on-error: true
+        run: |
+          BUCKET="gs://${{ secrets.GCP_PROJECT_ID }}-testlab-results"
+          gsutil ls "$BUCKET" >/dev/null 2>&1 || gsutil mb "$BUCKET"
+          echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
+          echo "dir=run-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2046
+          gcloud firebase test android run \
+            --type robo \
+            --app android/app/build/outputs/apk/release/app-release.apk \
+            --timeout "${{ inputs.timeout || '5m' }}" \
+            --results-bucket "$BUCKET" \
+            --results-dir "run-${GITHUB_RUN_ID}" \
+            $(cat device_flags.txt) \
+            --format=json > outcome.json
+          cat outcome.json
+
+      - name: Collect crashes from logcat
+        if: always()
+        run: |
+          mkdir -p results
+          gsutil -m -q cp -r "${{ steps.robo.outputs.bucket }}/${{ steps.robo.outputs.dir }}" results/ || true
+          python3 .github/scripts/summarise_results.py results outcome.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-lab-results
+          path: |
+            results/**/logcat
+            results/**/*.png
+            outcome.json
+          if-no-files-found: ignore
