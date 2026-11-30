@@ -120,7 +120,8 @@ export default function AppDrawerScreen({navigate, mode}) {
           accessibilityLabel="Search apps"
           value={search}
           onChangeText={setSearch}
-          autoFocus
+          // No autoFocus: an open keyboard takes the first Back press, so
+          // Back looked broken. Tap the field to search.
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="go"

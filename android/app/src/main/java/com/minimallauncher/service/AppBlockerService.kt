@@ -20,9 +20,12 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -178,7 +181,17 @@ class AppBlockerService : Service() {
 
         val label = labelFor(blockedPackage)
 
-        val container = LinearLayout(this).apply {
+        // Back on the block screen does the same as Return Home, so the
+        // phone's Back button never leaves the user stuck.
+        val container = object : LinearLayout(this) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.action == KeyEvent.ACTION_UP) goHomeAndClear()
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }.apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.parseColor(BG))
@@ -266,6 +279,15 @@ class AppBlockerService : Service() {
             windowManager.addView(container, params)
             overlayView = container
             overlayPackage = blockedPackage
+            // Android 13+ with predictive back sends Back here instead of
+            // as a key event.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val callback = OnBackInvokedCallback { goHomeAndClear() }
+                container.findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    callback,
+                )
+            }
         } catch (e: Exception) {
             // Overlay permission not granted — fall back to bouncing home.
             overlayView = null
@@ -292,7 +314,11 @@ class AppBlockerService : Service() {
     }
 
     private fun bringLauncherToFront() {
+        // A Home intent, so the launcher also returns to its home screen
+        // instead of whatever screen it was last left on.
         val intent = Intent(this, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_HOME)
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or

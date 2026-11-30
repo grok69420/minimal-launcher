@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useCallback} from 'react';
-import {StyleSheet, StatusBar, BackHandler} from 'react-native';
+import {StyleSheet, StatusBar, BackHandler, DeviceEventEmitter} from 'react-native';
 import HomeScreen from './src/screens/HomeScreen';
 import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
@@ -12,6 +12,7 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {reportTo} from './src/utils/report';
 import {colors} from './src/theme';
 import {MODES, scheduledMode} from './src/utils/modes';
+import {backTarget, HOME_PRESSED_EVENT} from './src/utils/navigation';
 import {
   hasPin,
   getPermissionStatus,
@@ -65,15 +66,26 @@ function Launcher() {
       .catch(reportTo('app'));
   }, []);
 
-  // Android back: every screen returns home; on home it does nothing, because
-  // a launcher must never exit.
+  // Android Back: see backTarget. Always handled, so a launcher never exits.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (screen !== 'home') setScreen('home');
+      const target = backTarget(screen);
+      if (target) setScreen(target);
       return true;
     });
     return () => sub.remove();
   }, [screen]);
+
+  // Android Home while the launcher is open: back to the home screen, and
+  // homePresses lets the home screen close any open sheet.
+  const [homePresses, setHomePresses] = useState(0);
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(HOME_PRESSED_EVENT, () => {
+      setScreen('home');
+      setHomePresses(n => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   // Navigation with a PIN gate in front of the blocklist.
   const navigate = useCallback(async target => {
@@ -97,6 +109,7 @@ function Launcher() {
         scheduledKey={scheduledKey}
         now={now}
         onPickMode={pickMode}
+        homePresses={homePresses}
       />
     );
   else if (screen === 'drawer')
