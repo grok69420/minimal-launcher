@@ -67,7 +67,9 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
   return (
     <View style={styles.container}>
       <View style={styles.center}>
-        <Text style={styles.lock}>🔒</Text>
+        <Text style={styles.lock} importantForAccessibility="no">
+          🔒
+        </Text>
         <PinPad
           title={title}
           subtitle={subtitle}
@@ -78,7 +80,10 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
       </View>
 
       {onCancel ? (
-        <TouchableOpacity style={styles.cancel} onPress={onCancel}>
+        <TouchableOpacity
+          style={styles.cancel}
+          onPress={onCancel}
+          accessibilityRole="button">
           <Text style={styles.cancelText}>Cancel</Text>
         </TouchableOpacity>
       ) : null}

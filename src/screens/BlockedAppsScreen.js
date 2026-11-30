@@ -133,6 +133,7 @@ export default function BlockedAppsScreen({navigate}) {
       {!coreReady && (
         <TouchableOpacity
           style={styles.permBanner}
+          accessibilityRole="button"
           onPress={() => navigate('permissions')}>
           <Text style={styles.permTitle}>⚠️  Blocking is inactive</Text>
           <Text style={styles.permBody}>
@@ -149,6 +150,7 @@ export default function BlockedAppsScreen({navigate}) {
           </Text>
         </View>
         <Switch
+          accessibilityLabel="Blocking enabled"
           value={enabled}
           onValueChange={toggleEnabled}
           trackColor={{true: colors.accent, false: colors.border}}
@@ -159,6 +161,7 @@ export default function BlockedAppsScreen({navigate}) {
       <TouchableOpacity
         style={styles.card}
         activeOpacity={0.7}
+        accessibilityRole="button"
         onPress={handlePinAction}>
         <View style={styles.cardTextWrap}>
           <Text style={styles.cardLabel}>
@@ -173,7 +176,10 @@ export default function BlockedAppsScreen({navigate}) {
         <Text style={styles.chevron}>›</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.defaultsBtn} onPress={blockDefaults}>
+      <TouchableOpacity
+        style={styles.defaultsBtn}
+        accessibilityRole="button"
+        onPress={blockDefaults}>
         <Text style={styles.defaultsBtnText}>🛡️  Block common distracting apps</Text>
       </TouchableOpacity>
     </View>
@@ -182,7 +188,12 @@ export default function BlockedAppsScreen({navigate}) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigate('home')} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => navigate('home')}
+          style={styles.backBtn}
+          hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
+          accessibilityRole="button"
+          accessibilityLabel="Back to home">
           <Text style={styles.backText}>← Back</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Blocklist</Text>
@@ -209,6 +220,7 @@ export default function BlockedAppsScreen({navigate}) {
                   {item.appName}
                 </Text>
                 <Switch
+                  accessibilityLabel={`Block ${item.appName}`}
                   value={item.isBlocked}
                   onValueChange={() => toggleApp(item.packageName)}
                   trackColor={{true: colors.accent, false: colors.border}}
