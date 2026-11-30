@@ -139,31 +139,40 @@ class AppBlockerService : Service() {
         }
     }
 
-    // Last app seen coming to the foreground. Kept across polls so an app
-    // that was opened before this service (re)started is still recognised:
-    // usage events only report the moment an app is resumed.
-    private var lastForeground: String? = null
+    // Activities currently resumed ("package/class" -> time resumed), kept
+    // across polls. Keyed by activity, not package: when an app moves from
+    // one of its screens to another, the old screen stops after the new one
+    // has resumed.
+    // Usage events only report changes, so an app opened before this service
+    // (re)started, or one that comes back from Recents, must be tracked here.
+    // Opening Recents resumes the launcher without pausing the app; going
+    // back to the app then only pauses the launcher, with no new resume event.
+    private val resumed = LinkedHashMap<String, Long>()
     private var lastQueryEnd = 0L
 
     private fun getForegroundPackage(): String? {
         val now = System.currentTimeMillis()
-        val start = if (lastQueryEnd == 0L) now - FIRST_LOOKBACK_MS else lastQueryEnd - 1000
+        val start = if (lastQueryEnd == 0L) now - FIRST_LOOKBACK_MS else lastQueryEnd - 2000
         val events = usageStatsManager.queryEvents(start, now)
         val event = UsageEvents.Event()
-        var lastTime = 0L
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED &&
-                event.timeStamp >= lastTime
-            ) {
-                lastTime = event.timeStamp
-                lastForeground = event.packageName
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> resumed[activityKey(event)] = event.timeStamp
+                UsageEvents.Event.ACTIVITY_PAUSED,
+                UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    val key = activityKey(event)
+                    val since = resumed[key]
+                    if (since != null && since <= event.timeStamp) resumed.remove(key)
+                }
             }
         }
         lastQueryEnd = now
-        return lastForeground
+        return resumed.maxByOrNull { it.value }?.key?.substringBefore('/')
     }
+
+    private fun activityKey(event: UsageEvents.Event) = "${event.packageName}/${event.className}"
 
     // ---- Block overlay ----------------------------------------------------
 

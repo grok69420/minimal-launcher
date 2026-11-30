@@ -184,6 +184,9 @@ class BlockScreenTest {
      *  Android restarted the service: the app must still get covered. */
     @Test
     fun blockedAppAlreadyOpenWhenBlockerStartsIsCovered() {
+        // Let the service started in setUp reach startForeground first:
+        // stopping it earlier makes Android kill the app.
+        SystemClock.sleep(2_000)
         context.stopService(Intent(context, AppBlockerService::class.java))
         launchBlockedApp()
         SystemClock.sleep(3_000)
