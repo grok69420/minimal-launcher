@@ -39,6 +39,7 @@ class AppBlockerService : Service() {
         private const val POLL_INTERVAL_MS = 400L
         private const val PREFS_NAME = "AppBlocker"
         private const val FIRST_LOOKBACK_MS = 60 * 60 * 1000L
+        private const val QUERY_OVERLAP_MS = 2000L
         private const val BLOCKED_APPS_KEY = "blockedApps"
         private const val BLOCKING_ENABLED_KEY = "blockingEnabled"
 
@@ -139,37 +140,53 @@ class AppBlockerService : Service() {
         }
     }
 
-    // Activities currently resumed ("package/class" -> time resumed), kept
-    // across polls. Keyed by activity, not package: when an app moves from
-    // one of its screens to another, the old screen stops after the new one
-    // has resumed.
-    // Usage events only report changes, so an app opened before this service
-    // (re)started, or one that comes back from Recents, must be tracked here.
-    // Opening Recents resumes the launcher without pausing the app; going
-    // back to the app then only pauses the launcher, with no new resume event.
-    private val resumed = LinkedHashMap<String, Long>()
+    // Activities currently resumed: "package/class" -> (open instances, time
+    // last resumed), kept across polls. Usage events only report changes, so
+    // an app opened before this service (re)started, or one that comes back
+    // from Recents, must be tracked here. Opening Recents resumes the launcher
+    // without pausing the app; going back to the app then only pauses the
+    // launcher, with no new resume event.
+    // Counted per class, because two instances of one screen can overlap: a
+    // new one resumes, then the old one stops or is finished. Every resume is
+    // matched by exactly one pause, so stops are ignored.
+    private class Resumed(var count: Int, var since: Long)
+    private val resumed = HashMap<String, Resumed>()
     private var lastQueryEnd = 0L
+    // Events can be recorded shortly after their time stamp, so each query
+    // overlaps the last one; events already counted are skipped.
+    private var seen = HashSet<String>()
 
     private fun getForegroundPackage(): String? {
         val now = System.currentTimeMillis()
-        val start = if (lastQueryEnd == 0L) now - FIRST_LOOKBACK_MS else lastQueryEnd - 2000
+        val start = if (lastQueryEnd == 0L) now - FIRST_LOOKBACK_MS else lastQueryEnd - QUERY_OVERLAP_MS
         val events = usageStatsManager.queryEvents(start, now)
         val event = UsageEvents.Event()
+        val keepFrom = now - QUERY_OVERLAP_MS
+        val nowSeen = HashSet<String>()
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> resumed[activityKey(event)] = event.timeStamp
-                UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED -> {
+            val type = event.eventType
+            if (type != UsageEvents.Event.ACTIVITY_RESUMED && type != UsageEvents.Event.ACTIVITY_PAUSED) continue
+            val id = "${event.timeStamp}/$type/${activityKey(event)}"
+            if (event.timeStamp >= keepFrom) nowSeen.add(id)
+            if (id in seen) continue
+            when (type) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    val entry = resumed.getOrPut(activityKey(event)) { Resumed(0, 0L) }
+                    entry.count++
+                    entry.since = event.timeStamp
+                }
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
                     val key = activityKey(event)
-                    val since = resumed[key]
-                    if (since != null && since <= event.timeStamp) resumed.remove(key)
+                    val entry = resumed[key] ?: continue
+                    if (--entry.count <= 0) resumed.remove(key)
                 }
             }
         }
         lastQueryEnd = now
-        return resumed.maxByOrNull { it.value }?.key?.substringBefore('/')
+        seen = nowSeen
+        return resumed.maxByOrNull { it.value.since }?.key?.substringBefore('/')
     }
 
     private fun activityKey(event: UsageEvents.Event) = "${event.packageName}/${event.className}"
