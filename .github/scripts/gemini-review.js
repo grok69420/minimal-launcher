@@ -75,6 +75,18 @@ function extractText(response) {
   return text;
 }
 
+// Gemini answers 429 or 503 when busy; retry those with growing waits.
+const RETRYABLE = new Set([429, 500, 503]);
+async function postWithRetry(url, options, {fetchFn = fetch, retries = 4, baseDelayMs = 15000} = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetchFn(url, options);
+    if (!RETRYABLE.has(res.status) || attempt >= retries) return res;
+    const wait = baseDelayMs * 2 ** attempt;
+    console.error(`Gemini API ${res.status}; retrying in ${wait / 1000}s`);
+    await new Promise(r => setTimeout(r, wait));
+  }
+}
+
 async function main() {
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
@@ -85,7 +97,7 @@ async function main() {
   const diffFile = process.argv[2];
   const diff = diffFile ? fs.readFileSync(diffFile, 'utf8') : '';
   const files = listFiles(root).map(p => ({path: p, content: fs.readFileSync(path.join(root, p), 'utf8')}));
-  const res = await fetch(`${API}/${MODEL}:generateContent`, {
+  const res = await postWithRetry(`${API}/${MODEL}:generateContent`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
     body: JSON.stringify(buildRequest(buildPrompt({files, diff}))),
@@ -95,7 +107,7 @@ async function main() {
   console.log(`# Gemini review (${MODEL}, thinking: ${THINKING_LEVEL})\n\n${extractText(JSON.parse(raw))}`);
 }
 
-module.exports = {listFiles, buildPrompt, buildRequest, extractText, MAX_CHARS};
+module.exports = {listFiles, buildPrompt, buildRequest, extractText, postWithRetry, MAX_CHARS};
 
 if (require.main === module) {
   main().catch(err => {

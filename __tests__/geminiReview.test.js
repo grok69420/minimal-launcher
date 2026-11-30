@@ -4,6 +4,7 @@ const {
   buildPrompt,
   buildRequest,
   extractText,
+  postWithRetry,
   MAX_CHARS,
 } = require('../.github/scripts/gemini-review');
 
@@ -40,4 +41,25 @@ test('drops thought parts and fails loudly on an empty answer', () => {
   });
   expect(text).toBe('Review');
   expect(() => extractText({candidates: []})).toThrow(/no text/);
+});
+
+test('retries when Gemini is busy, but not on other errors', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const busyThenOk = jest
+    .fn()
+    .mockResolvedValueOnce({status: 503})
+    .mockResolvedValueOnce({status: 429})
+    .mockResolvedValueOnce({status: 200});
+  const res = await postWithRetry('u', {}, {fetchFn: busyThenOk, baseDelayMs: 1});
+  expect(res.status).toBe(200);
+  expect(busyThenOk).toHaveBeenCalledTimes(3);
+
+  const badKey = jest.fn().mockResolvedValue({status: 400});
+  expect((await postWithRetry('u', {}, {fetchFn: badKey, baseDelayMs: 1})).status).toBe(400);
+  expect(badKey).toHaveBeenCalledTimes(1);
+
+  const alwaysBusy = jest.fn().mockResolvedValue({status: 503});
+  await postWithRetry('u', {}, {fetchFn: alwaysBusy, retries: 2, baseDelayMs: 1});
+  expect(alwaysBusy).toHaveBeenCalledTimes(3);
+  console.error.mockRestore();
 });
