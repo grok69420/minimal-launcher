@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 /**
  * End-to-end check of the block screen on a real Android build: grants the
  * permissions a user would grant by hand (Usage Access, Display over other
- * apps), blocks the Settings app, opens it, and uses the phone's navigation
+ * apps), blocks an installed app, opens it, and uses the phone's navigation
  * buttons (Back, Recents, Home) the way a user trying to get around the block
  * would. The blocked app must never be on screen without the block screen.
  */
@@ -29,7 +29,16 @@ class BlockScreenTest {
     private val context: Context = instrumentation.targetContext
     private val ui: UiAutomation = instrumentation.uiAutomation
     private val pkg = context.packageName
-    private val blockedPkg = "com.android.settings"
+    // Not Settings: Android hides other apps' overlays on its Settings
+    // screens on purpose, so the block screen can never cover Settings.
+    private val blockedPkg: String by lazy {
+        listOf(
+            "com.android.chrome", "com.google.android.deskclock", "com.android.deskclock",
+            "com.google.android.calculator", "com.android.calculator2",
+            "com.google.android.contacts", "com.android.contacts", "com.android.camera2",
+        ).first { context.packageManager.getLaunchIntentForPackage(it) != null }
+            .also { Log.i(TAG, "blocking $it") }
+    }
     private val TAG = "BlockScreenTest"
 
     private fun shell(cmd: String): String {
@@ -48,6 +57,7 @@ class BlockScreenTest {
             .commit()
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
+        shell("input keyevent KEYCODE_HOME")
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
     }
 
@@ -116,11 +126,17 @@ class BlockScreenTest {
     }
 
     private fun openBlockedApp() {
-        shell("am start -a android.settings.SETTINGS")
+        launchBlockedApp()
         assertTrue(
             "Block screen did not appear over the blocked app",
             waitFor(20_000) { overlayWindowVisible() },
         )
+    }
+
+    private fun launchBlockedApp() {
+        val intent = context.packageManager.getLaunchIntentForPackage(blockedPkg)!!
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 
     /** The blocked app must never be on screen without the block screen over it. */
@@ -159,9 +175,23 @@ class BlockScreenTest {
         // Pick the blocked app again from Recents (it is the most recent task).
         key("KEYCODE_APP_SWITCH")
         assertBlockedAppCovered("Recents twice (switch back)")
-        shell("am start -a android.settings.SETTINGS")
+        launchBlockedApp()
         assertTrue("Block screen did not come back when reopening the blocked app",
             waitFor(20_000) { overlayWindowVisible() })
+    }
+
+    /** Blocker (re)started while the blocked app is already open, e.g. after
+     *  Android restarted the service: the app must still get covered. */
+    @Test
+    fun blockedAppAlreadyOpenWhenBlockerStartsIsCovered() {
+        context.stopService(Intent(context, AppBlockerService::class.java))
+        launchBlockedApp()
+        SystemClock.sleep(3_000)
+        ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
+        assertTrue(
+            "Block screen did not cover an app that was already open",
+            waitFor(20_000) { overlayWindowVisible() },
+        )
     }
 
     @Test

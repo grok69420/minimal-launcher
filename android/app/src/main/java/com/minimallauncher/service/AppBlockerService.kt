@@ -38,6 +38,7 @@ class AppBlockerService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val POLL_INTERVAL_MS = 400L
         private const val PREFS_NAME = "AppBlocker"
+        private const val FIRST_LOOKBACK_MS = 60 * 60 * 1000L
         private const val BLOCKED_APPS_KEY = "blockedApps"
         private const val BLOCKING_ENABLED_KEY = "blockingEnabled"
 
@@ -138,23 +139,30 @@ class AppBlockerService : Service() {
         }
     }
 
+    // Last app seen coming to the foreground. Kept across polls so an app
+    // that was opened before this service (re)started is still recognised:
+    // usage events only report the moment an app is resumed.
+    private var lastForeground: String? = null
+    private var lastQueryEnd = 0L
+
     private fun getForegroundPackage(): String? {
         val now = System.currentTimeMillis()
-        val events = usageStatsManager.queryEvents(now - 5000, now)
+        val start = if (lastQueryEnd == 0L) now - FIRST_LOOKBACK_MS else lastQueryEnd - 1000
+        val events = usageStatsManager.queryEvents(start, now)
         val event = UsageEvents.Event()
-        var lastPackage: String? = null
         var lastTime = 0L
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED &&
-                event.timeStamp > lastTime
+                event.timeStamp >= lastTime
             ) {
                 lastTime = event.timeStamp
-                lastPackage = event.packageName
+                lastForeground = event.packageName
             }
         }
-        return lastPackage
+        lastQueryEnd = now
+        return lastForeground
     }
 
     // ---- Block overlay ----------------------------------------------------
