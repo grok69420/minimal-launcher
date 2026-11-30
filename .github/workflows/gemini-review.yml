@@ -30,7 +30,9 @@ jobs:
 
       - name: Diff against the base branch
         if: github.event_name == 'pull_request'
-        run: git diff "origin/${{ github.base_ref }}...HEAD" > pr.diff
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git diff "origin/${BASE_REF}...HEAD" > pr.diff
 
       - name: Ask Gemini
         env:

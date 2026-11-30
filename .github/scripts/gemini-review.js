@@ -90,9 +90,9 @@ async function main() {
     headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
     body: JSON.stringify(buildRequest(buildPrompt({files, diff}))),
   });
-  const json = await res.json();
-  if (!res.ok) throw new Error(`Gemini API ${res.status}: ${JSON.stringify(json.error || json)}`);
-  console.log(`# Gemini review (${MODEL}, thinking: ${THINKING_LEVEL})\n\n${extractText(json)}`);
+  const raw = await res.text();
+  if (!res.ok) throw new Error(`Gemini API ${res.status}: ${raw.slice(0, 500)}`);
+  console.log(`# Gemini review (${MODEL}, thinking: ${THINKING_LEVEL})\n\n${extractText(JSON.parse(raw))}`);
 }
 
 module.exports = {listFiles, buildPrompt, buildRequest, extractText, MAX_CHARS};

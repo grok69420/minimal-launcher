@@ -44,10 +44,10 @@ const unlabelled = tree =>
       return texts.length === 0;
     });
 
-test('PIN pad keys are labelled buttons and the blank key is hidden', () => {
+test('PIN pad keys are labelled buttons and the blank cell is not a button', () => {
   const tree = render(<PinPad title="t" onComplete={jest.fn()} resetSignal={0} />);
   const keys = tree.root.findAllByType(TouchableOpacity);
-  const labels = keys.filter(k => k.props.accessible).map(k => k.props.accessibilityLabel);
+  const labels = keys.map(k => k.props.accessibilityLabel);
   expect(labels).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Delete']);
   keys.forEach(k => expect(k.props.accessibilityRole).toBe('button'));
   expect(tree.root.findByProps({accessibilityLabel: '0 of 4 digits entered'})).toBeTruthy();

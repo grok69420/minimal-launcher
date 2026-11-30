@@ -208,6 +208,8 @@ const styles = StyleSheet.create({
   },
   cardDesc: {color: colors.textDim, fontSize: 12.5, lineHeight: 17, marginTop: 4},
   grantBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: colors.accent,
     borderRadius: radius.pill,
     paddingHorizontal: 18,
