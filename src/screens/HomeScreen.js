@@ -1,5 +1,13 @@
 import React, {useState, useEffect, useRef, useCallback} from 'react';
-import {View, Text, Pressable, PanResponder, StyleSheet, AppState} from 'react-native';
+import {
+  View,
+  Text,
+  Pressable,
+  PanResponder,
+  StyleSheet,
+  AppState,
+  useWindowDimensions,
+} from 'react-native';
 import {
   getInstalledApps,
   getBlockedApps,
@@ -11,6 +19,7 @@ import {
 import {reportTo} from '../utils/report';
 import {clockParts, modeEndsAt} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
+import {homeLayout} from '../utils/homeLayout';
 import ModeSheet from '../components/ModeSheet';
 
 export default function HomeScreen({navigate, mode, scheduledKey, now, onPickMode}) {
@@ -19,6 +28,7 @@ export default function HomeScreen({navigate, mode, scheduledKey, now, onPickMod
   const [enabled, setEnabled] = useState(true);
   const [coreReady, setCoreReady] = useState(true);
   const [modesOpen, setModesOpen] = useState(false);
+  const {height} = useWindowDimensions();
 
   const refresh = useCallback(() => {
     Promise.all([getInstalledApps(), getBlockedApps()])
@@ -62,7 +72,9 @@ export default function HomeScreen({navigate, mode, scheduledKey, now, onPickMod
     month: 'long',
   });
   const ends = modeEndsAt(mode.key);
-  const favs = pickFavourites(apps, blocked);
+  const layout = homeLayout(height, !coreReady);
+  const clockStyle = {fontSize: layout.clockSize, lineHeight: layout.clockLine};
+  const favs = pickFavourites(apps, blocked, layout.favCount);
   const fg = {color: mode.fg};
 
   return (
@@ -85,8 +97,8 @@ export default function HomeScreen({navigate, mode, scheduledKey, now, onPickMod
       </View>
 
       <View accessible accessibilityLabel={`${hh}:${mm}, ${dateStr}`}>
-        <Text style={[styles.clock, fg]}>{hh}</Text>
-        <Text style={[styles.clock, fg]}>{mm}</Text>
+        <Text style={[styles.clock, clockStyle, fg]}>{hh}</Text>
+        <Text style={[styles.clock, clockStyle, fg]}>{mm}</Text>
         <Text style={[styles.date, fg]}>{dateStr}</Text>
       </View>
 
@@ -165,8 +177,6 @@ const styles = StyleSheet.create({
   chipText: {fontSize: 14, fontWeight: '600'},
   meta: {fontSize: 13, fontWeight: '500'},
   clock: {
-    fontSize: 168,
-    lineHeight: 150,
     fontWeight: '700',
     letterSpacing: -8,
     includeFontPadding: false,

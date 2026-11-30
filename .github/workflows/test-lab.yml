@@ -1,0 +1,116 @@
+name: Firebase Test Lab stress test
+
+# Builds the release APK and runs Robo crawls on a spread of Firebase Test Lab
+# virtual devices (oldest and newest Android version of each virtual model).
+# Signs in to Google Cloud with Workload Identity Federation (no key file):
+# only workflows from this repository can act as the service account below.
+on:
+  # App code changes on the main branch. The free plan's daily device
+  # quota is small, so this does not run on every pull request.
+  push:
+    branches: [claude/festive-knuth-hdck3r]
+    paths: [App.js, index.js, 'src/**', 'android/**', package-lock.json]
+  workflow_dispatch:
+    inputs:
+      max_devices:
+        description: Max device/version combinations to test
+        default: "10"
+      timeout:
+        description: Robo crawl time per device
+        default: "5m"
+
+env:
+  GCP_PROJECT_ID: phone-5a4fc
+  GCP_SA: testlab-ci@phone-5a4fc.iam.gserviceaccount.com
+  GCP_WIF_PROVIDER: projects/865815117443/locations/global/workloadIdentityPools/github/providers/github
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Pick devices
+        id: devices
+        env:
+          MAX: ${{ inputs.max_devices || '10' }}
+        run: |
+          gcloud config set project "${{ env.GCP_PROJECT_ID }}"
+          gcloud firebase test android models list \
+            --filter='form=VIRTUAL' --format=json > models.json
+          python3 .github/scripts/pick_devices.py models.json "$MAX" > device_flags.txt
+          cat device_flags.txt
+
+      - name: Run Robo crawls
+        id: robo
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          # Uses Test Lab's default results bucket: creating our own bucket
+          # needs billing, which the free (Spark) plan does not have.
+          set +e
+          # shellcheck disable=SC2046
+          gcloud firebase test android run \
+            --type robo \
+            --app android/app/build/outputs/apk/release/app-release.apk \
+            --timeout "${{ inputs.timeout || '5m' }}" \
+            --results-dir "run-${GITHUB_RUN_ID}" \
+            $(cat device_flags.txt) \
+            --format=json > outcome.json 2> run.log
+          status=$?
+          cat run.log outcome.json
+          BUCKET=$(grep -o 'storage/browser/[^/]*' run.log | head -1 | cut -d/ -f3)
+          echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
+          exit $status
+
+      - name: Collect crashes from logcat
+        if: always() && steps.robo.outputs.bucket != ''
+        timeout-minutes: 15
+        run: |
+          mkdir -p results
+          gcloud storage cp -r "gs://${{ steps.robo.outputs.bucket }}/run-${GITHUB_RUN_ID}" results/ || true
+          python3 .github/scripts/summarise_results.py results outcome.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-lab-results
+          path: |
+            results/**/logcat
+            results/**/*.png
+            outcome.json
+          if-no-files-found: ignore
+
+      - name: Fail if the crawl did not finish
+        if: steps.robo.outcome == 'failure'
+        run: |
+          echo "::error::Test Lab run failed; see the Run Robo crawls step (for example TEST_QUOTA_EXCEEDED on the free plan)."
+          exit 1
