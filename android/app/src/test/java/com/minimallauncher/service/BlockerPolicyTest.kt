@@ -6,10 +6,8 @@ import org.junit.Test
 
 class BlockerPolicyTest {
     @Test
-    fun pollsOnlyWhenScreenIsOnAndUnlocked() {
-        assertTrue(BlockerPolicy.shouldPoll(screenInteractive = true, keyguardLocked = false))
-        assertFalse(BlockerPolicy.shouldPoll(screenInteractive = true, keyguardLocked = true))
-        assertFalse(BlockerPolicy.shouldPoll(screenInteractive = false, keyguardLocked = false))
-        assertFalse(BlockerPolicy.shouldPoll(screenInteractive = false, keyguardLocked = true))
+    fun pollsWheneverTheScreenIsOnEvenOnTheLockScreen() {
+        assertTrue(BlockerPolicy.shouldPoll(screenInteractive = true))
+        assertFalse(BlockerPolicy.shouldPoll(screenInteractive = false))
     }
 }

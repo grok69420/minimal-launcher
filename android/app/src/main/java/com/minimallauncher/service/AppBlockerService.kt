@@ -1,6 +1,5 @@
 package com.minimallauncher.service
 
-import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -57,13 +56,20 @@ class AppBlockerService : Service() {
 
     private val pollRunnable = object : Runnable {
         override fun run() {
-            checkAndBlock()
-            handler.postDelayed(this, POLL_INTERVAL_MS)
+            if (!polling) return
+            try {
+                checkAndBlock()
+            } catch (e: RuntimeException) {
+                // One bad tick (e.g. overlay permission revoked mid-use) must
+                // not stop blocking for good; try again on the next tick.
+            } finally {
+                if (polling) handler.postDelayed(this, POLL_INTERVAL_MS)
+            }
         }
     }
 
-    // Apps can only be opened while the screen is on and unlocked, so poll
-    // only then. Saves battery overnight and while the phone sits locked.
+    // No app can be opened while the screen is off, so poll only while it
+    // is on. Not gated on the lock screen: apps can show over it.
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = updatePolling()
     }
@@ -72,18 +78,13 @@ class AppBlockerService : Service() {
 
     private fun updatePolling() {
         val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        if (BlockerPolicy.shouldPoll(power.isInteractive, keyguard.isKeyguardLocked)) {
-            startPolling()
-        } else {
-            stopPolling()
-        }
+        if (BlockerPolicy.shouldPoll(power.isInteractive)) startPolling() else stopPolling()
     }
 
     private fun startPolling() {
-        if (polling) return
         polling = true
-        // Check at once: the user may be opening a blocked app right now.
+        // Check at once (screen on, unlock, service restart): the user may be
+        // opening a blocked app right now.
         handler.removeCallbacks(pollRunnable)
         handler.post(pollRunnable)
     }
@@ -228,6 +229,7 @@ class AppBlockerService : Service() {
             }
             setPadding(dp(48), dp(16), dp(48), dp(16))
             minHeight = dp(48)
+            minWidth = dp(48)
             isFocusable = true
             setOnClickListener { goHomeAndClear() }
             // TalkBack announces it as a button.
