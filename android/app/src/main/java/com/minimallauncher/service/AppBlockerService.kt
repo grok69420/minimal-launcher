@@ -6,7 +6,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -16,12 +18,17 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.minimallauncher.MainActivity
 
 class AppBlockerService : Service() {
@@ -49,9 +56,42 @@ class AppBlockerService : Service() {
 
     private val pollRunnable = object : Runnable {
         override fun run() {
-            checkAndBlock()
-            handler.postDelayed(this, POLL_INTERVAL_MS)
+            if (!polling) return
+            try {
+                checkAndBlock()
+            } catch (e: RuntimeException) {
+                // One bad tick (e.g. overlay permission revoked mid-use) must
+                // not stop blocking for good; try again on the next tick.
+            } finally {
+                if (polling) handler.postDelayed(this, POLL_INTERVAL_MS)
+            }
         }
+    }
+
+    // No app can be opened while the screen is off, so poll only while it
+    // is on. Not gated on the lock screen: apps can show over it.
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = updatePolling()
+    }
+    private var receiverRegistered = false
+    private var polling = false
+
+    private fun updatePolling() {
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (BlockerPolicy.shouldPoll(power.isInteractive)) startPolling() else stopPolling()
+    }
+
+    private fun startPolling() {
+        polling = true
+        // Check at once (screen on, unlock, service restart): the user may be
+        // opening a blocked app right now.
+        handler.removeCallbacks(pollRunnable)
+        handler.post(pollRunnable)
+    }
+
+    private fun stopPolling() {
+        polling = false
+        handler.removeCallbacks(pollRunnable)
     }
 
     override fun onCreate() {
@@ -61,12 +101,19 @@ class AppBlockerService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         myPackageName = packageName
         createNotificationChannel()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        // Protected system broadcasts still reach a not-exported receiver.
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION_ID, buildNotification())
-        handler.removeCallbacks(pollRunnable)
-        handler.post(pollRunnable)
+        updatePolling()
         return START_STICKY
     }
 
@@ -142,6 +189,7 @@ class AppBlockerService : Service() {
             text = "🔒" // lock
             textSize = 60f
             gravity = Gravity.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
         val title = TextView(this).apply {
@@ -180,7 +228,17 @@ class AppBlockerService : Service() {
                 setColor(Color.parseColor(ACCENT))
             }
             setPadding(dp(48), dp(16), dp(48), dp(16))
+            minHeight = dp(48)
+            minWidth = dp(48)
+            isFocusable = true
             setOnClickListener { goHomeAndClear() }
+            // TalkBack announces it as a button.
+            ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Button::class.java.name
+                }
+            })
         }
 
         container.addView(icon)
@@ -284,7 +342,15 @@ class AppBlockerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        handler.removeCallbacks(pollRunnable)
+        stopPolling()
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(screenReceiver)
+            } catch (e: IllegalArgumentException) {
+                // already unregistered
+            }
+            receiverRegistered = false
+        }
         removeOverlay()
         super.onDestroy()
     }

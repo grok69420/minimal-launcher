@@ -50,7 +50,10 @@ export default function PinPad({title, subtitle, error, onComplete, resetSignal}
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
-      <Animated.View style={[styles.dots, {transform: [{translateX: shake}]}]}>
+      <Animated.View
+        accessible
+        accessibilityLabel={`${digits.length} of ${PIN_LENGTH} digits entered`}
+        style={[styles.dots, {transform: [{translateX: shake}]}]}>
         {Array.from({length: PIN_LENGTH}).map((_, i) => (
           <View
             key={i}
@@ -63,18 +66,26 @@ export default function PinPad({title, subtitle, error, onComplete, resetSignal}
         ))}
       </Animated.View>
 
-      <Text style={styles.error}>{error || ' '}</Text>
+      <Text style={styles.error} accessibilityLiveRegion="polite">
+        {error || ' '}
+      </Text>
 
       <View style={styles.pad}>
-        {KEYS.map((key, i) => (
-          <TouchableOpacity
-            key={i}
-            activeOpacity={key ? 0.6 : 1}
-            style={styles.key}
-            onPress={() => press(key)}>
-            <Text style={styles.keyText}>{key}</Text>
-          </TouchableOpacity>
-        ))}
+        {KEYS.map((key, i) =>
+          key ? (
+            <TouchableOpacity
+              key={i}
+              activeOpacity={0.6}
+              style={styles.key}
+              accessibilityRole="button"
+              accessibilityLabel={key === '⌫' ? 'Delete' : key}
+              onPress={() => press(key)}>
+              <Text style={styles.keyText}>{key}</Text>
+            </TouchableOpacity>
+          ) : (
+            <View key={i} style={styles.key} importantForAccessibility="no" />
+          ),
+        )}
       </View>
     </View>
   );

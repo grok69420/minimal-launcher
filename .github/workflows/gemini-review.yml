@@ -1,0 +1,47 @@
+name: Gemini review
+
+# Independent review by Gemini 4 Hydrogen (thinking level "medium").
+# Needs the repository secret GEMINI_API_KEY (from Google AI Studio); without
+# it the job skips. Pull requests get a review of their diff; a manual run
+# audits the whole app. The review appears in the run's summary page.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Diff against the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git diff "origin/${BASE_REF}...HEAD" > pr.diff
+
+      - name: Ask Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node .github/scripts/gemini-review.js ${{ github.event_name == 'pull_request' && 'pr.diff' || '' }} > review.md
+          cat review.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gemini-review
+          path: review.md

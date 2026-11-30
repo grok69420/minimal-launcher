@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -16,7 +17,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.minimallauncher.service.AppBlockerService
-import java.security.MessageDigest
+import com.minimallauncher.security.PinSecurity
 
 class AppBlockerModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -26,6 +27,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val BLOCKED_APPS_KEY = "blockedApps"
         const val BLOCKING_ENABLED_KEY = "blockingEnabled"
         const val PIN_HASH_KEY = "pinHash"
+        const val PIN_FAILURES_KEY = "pinFailures"
+        const val PIN_LOCK_KEY = "pinLock"
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -274,11 +277,6 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     // ---- Security PIN -----------------------------------------------------
 
-    private fun sha256(input: String): String {
-        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
-        return bytes.joinToString("") { "%02x".format(it) }
-    }
-
     @ReactMethod
     fun hasPin(promise: Promise) {
         promise.resolve(!prefs().getString(PIN_HASH_KEY, null).isNullOrEmpty())
@@ -286,19 +284,70 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun setPin(pin: String, promise: Promise) {
-        prefs().edit().putString(PIN_HASH_KEY, sha256(pin)).apply()
+        prefs().edit()
+            .putString(PIN_HASH_KEY, PinSecurity.hash(pin))
+            .remove(PIN_FAILURES_KEY)
+            .remove(PIN_LOCK_KEY)
+            .apply()
         promise.resolve(true)
     }
 
+    /**
+     * Resolves true or false. After 5 wrong PINs in a row it rejects with
+     * code ERR_PIN_LOCKED and the wait in milliseconds as the message, and
+     * keeps rejecting until the wait is over.
+     */
     @ReactMethod
     fun verifyPin(pin: String, promise: Promise) {
-        val stored = prefs().getString(PIN_HASH_KEY, null)
-        promise.resolve(stored != null && stored == sha256(pin))
+        val prefs = prefs()
+        val now = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
+        val boot = bootCount()
+        val remaining = PinSecurity.remainingLockMs(
+            PinSecurity.decodeLock(prefs.getString(PIN_LOCK_KEY, null)), now, elapsed, boot,
+        )
+        if (remaining > 0) {
+            promise.reject("ERR_PIN_LOCKED", remaining.toString())
+            return
+        }
+        val stored = prefs.getString(PIN_HASH_KEY, null)
+        if (PinSecurity.verify(pin, stored)) {
+            val edit = prefs.edit().remove(PIN_FAILURES_KEY).remove(PIN_LOCK_KEY)
+            // Upgrade PINs saved by older builds to the salted hash.
+            if (PinSecurity.isLegacy(stored)) edit.putString(PIN_HASH_KEY, PinSecurity.hash(pin))
+            edit.apply()
+            promise.resolve(true)
+            return
+        }
+        val failures = prefs.getInt(PIN_FAILURES_KEY, 0) + 1
+        val lockMs = PinSecurity.lockDurationMs(failures)
+        prefs.edit()
+            .putInt(PIN_FAILURES_KEY, failures)
+            .putString(
+                PIN_LOCK_KEY,
+                if (lockMs > 0) PinSecurity.encodeLock(PinSecurity.Lock(lockMs, now, elapsed, boot)) else null,
+            )
+            .apply()
+        if (lockMs > 0) promise.reject("ERR_PIN_LOCKED", lockMs.toString())
+        else promise.resolve(false)
     }
+
+    // Changes on every reboot (API 24+); null where unavailable.
+    private fun bootCount(): Int? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Settings.Global.getInt(reactApplicationContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
+                .takeIf { it >= 0 }
+        } else {
+            null
+        }
 
     @ReactMethod
     fun clearPin(promise: Promise) {
-        prefs().edit().remove(PIN_HASH_KEY).apply()
+        prefs().edit()
+            .remove(PIN_HASH_KEY)
+            .remove(PIN_FAILURES_KEY)
+            .remove(PIN_LOCK_KEY)
+            .apply()
         promise.resolve(true)
     }
 

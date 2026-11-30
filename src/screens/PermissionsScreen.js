@@ -90,7 +90,12 @@ export default function PermissionsScreen({navigate}) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigate('home')} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => navigate('home')}
+          style={styles.backBtn}
+          hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
+          accessibilityRole="button"
+          accessibilityLabel="Back to home">
           <Text style={styles.backText}>← Back</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Permissions</Text>
@@ -102,7 +107,7 @@ export default function PermissionsScreen({navigate}) {
         <FadeInView>
           <View
             style={[styles.statusBanner, coreReady ? styles.bannerOk : styles.bannerWarn]}>
-            <Text style={styles.statusEmoji}>{coreReady ? '✅' : '⚠️'}</Text>
+            <Text style={styles.statusEmoji} importantForAccessibility="no">{coreReady ? '✅' : '⚠️'}</Text>
             <Text style={styles.statusText}>
               {coreReady
                 ? 'Blocking is fully active. You’re protected.'
@@ -114,7 +119,9 @@ export default function PermissionsScreen({navigate}) {
             const granted = !!status[p.key];
             return (
               <View key={p.key} style={styles.card}>
-                <Text style={styles.cardIcon}>{p.icon}</Text>
+                <Text style={styles.cardIcon} importantForAccessibility="no">
+                  {p.icon}
+                </Text>
                 <View style={styles.cardBody}>
                   <View style={styles.cardTitleRow}>
                     <Text style={styles.cardTitle}>{p.title}</Text>
@@ -125,12 +132,17 @@ export default function PermissionsScreen({navigate}) {
                   <Text style={styles.cardDesc}>{p.desc}</Text>
                 </View>
                 {granted ? (
-                  <View style={styles.grantedPill}>
+                  <View
+                    style={styles.grantedPill}
+                    accessible
+                    accessibilityLabel={`${p.title} granted`}>
                     <Text style={styles.grantedText}>✓</Text>
                   </View>
                 ) : (
                   <TouchableOpacity
                     style={styles.grantBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Grant ${p.title}`}
                     onPress={() => p.open().catch(reportTo('permissions'))}>
                     <Text style={styles.grantBtnText}>Grant</Text>
                   </TouchableOpacity>
@@ -196,6 +208,8 @@ const styles = StyleSheet.create({
   },
   cardDesc: {color: colors.textDim, fontSize: 12.5, lineHeight: 17, marginTop: 4},
   grantBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: colors.accent,
     borderRadius: radius.pill,
     paddingHorizontal: 18,
