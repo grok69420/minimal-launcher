@@ -1,5 +1,6 @@
 import React, {useState, useEffect, useRef, useCallback} from 'react';
 import {
+  Alert,
   View,
   Text,
   Pressable,
@@ -15,12 +16,34 @@ import {
   getPermissionStatus,
   startBlockerService,
   launchApp,
+  openDefault,
+  lockScreen,
+  openAccessibilitySettings,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import {openApp} from '../utils/apps';
 import {clockParts, modeEndsAt} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
 import {homeLayout} from '../utils/homeLayout';
 import ModeSheet from '../components/ModeSheet';
+import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
+
+// Open the app the user chose for a role, or the system default.
+export function openRole(pkg, kind) {
+  const p = pkg ? launchApp(pkg).catch(() => openDefault(kind)) : openDefault(kind);
+  return p.catch(reportTo(`home.${kind}`));
+}
+
+// Which way a finished swipe went, or null.
+export function swipeDirection(dx, dy) {
+  if (Math.abs(dy) >= Math.abs(dx)) {
+    if (dy < -60) return 'up';
+    return null;
+  }
+  if (dx > 80) return 'right';
+  if (dx < -80) return 'left';
+  return null;
+}
 
 export default function HomeScreen({
   navigate,
@@ -29,6 +52,10 @@ export default function HomeScreen({
   now,
   onPickMode,
   homePresses = 0,
+  settings = DEFAULT_SETTINGS,
+  focusUntil = 0,
+  onStartTimer,
+  onStopTimer,
 }) {
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
@@ -64,15 +91,48 @@ export default function HomeScreen({
     return () => sub.remove();
   }, [refresh]);
 
+  // The responder is made once, so it reads the latest settings from a ref.
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dy) > 15 && Math.abs(g.dy) > Math.abs(g.dx),
+      onMoveShouldSetPanResponder: (_, g) => Math.max(Math.abs(g.dx), Math.abs(g.dy)) > 15,
       onPanResponderRelease: (_, g) => {
-        if (g.dy < -60) navigate('drawer');
+        const s = settingsRef.current;
+        const dir = swipeDirection(g.dx, g.dy);
+        if (dir === 'up') {
+          if (s.swipeUp === 'web') openDefault('websearch').catch(reportTo('home.search'));
+          else navigate(s.swipeUp === 'search' ? 'search' : 'drawer');
+        } else if (dir === 'right') openRole(s.phoneApp, 'phone');
+        else if (dir === 'left') openRole(s.cameraApp, 'camera');
       },
     }),
   ).current;
+
+  // Double tap on an empty part of the home screen locks the phone.
+  const lastTap = useRef(0);
+  const onBackgroundTap = () => {
+    if (!settings.doubleTapLock) return;
+    const t = Date.now();
+    if (t - lastTap.current > 350) {
+      lastTap.current = t;
+      return;
+    }
+    lastTap.current = 0;
+    lockScreen().catch(() =>
+      Alert.alert(
+        'Turn on the focus helper',
+        'Double-tap to lock needs the Minimal Launcher focus helper in Accessibility settings (Android 9 or newer).',
+        [
+          {text: 'Not now', style: 'cancel'},
+          {
+            text: 'Open settings',
+            onPress: () => openAccessibilitySettings().catch(reportTo('home.a11y')),
+          },
+        ],
+      ),
+    );
+  };
 
   const {hh, mm} = clockParts(now);
   const dateStr = now.toLocaleDateString(undefined, {
@@ -80,14 +140,41 @@ export default function HomeScreen({
     day: 'numeric',
     month: 'long',
   });
-  const ends = modeEndsAt(mode.key);
+  const timerEnd = focusUntil ? clockParts(new Date(focusUntil)) : null;
+  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : modeEndsAt(mode.key);
   const layout = homeLayout(height, !coreReady);
-  const clockStyle = {fontSize: layout.clockSize, lineHeight: layout.clockLine};
-  const favs = pickFavourites(apps, blocked, layout.favCount);
+  const clockStyle = {
+    fontSize: layout.clockSize,
+    lineHeight: layout.clockLine,
+  };
+  const named = withNames(
+    apps.filter(a => !a.work),
+    settings.names,
+  );
+  const hidden = new Set(settings.hidden);
+  const favs = settings.homeApps
+    ? settings.homeApps
+        .map(p => named.find(a => a.packageName === p))
+        .filter(a => a && !blocked.has(a.packageName))
+        .slice(0, layout.favCount)
+    : pickFavourites(
+        named.filter(a => !hidden.has(a.packageName)),
+        blocked,
+        layout.favCount,
+      );
   const fg = {color: mode.fg};
+  const favFont = textStyle(settings, 30);
+  const dateFont = textStyle(settings, 16);
+  const family = favFont.fontFamily ? {fontFamily: favFont.fontFamily} : null;
 
   return (
     <View style={[styles.container, {backgroundColor: mode.bg}]} {...pan.panHandlers}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onBackgroundTap}
+        accessible={false}
+        importantForAccessibility="no"
+      />
       <View style={styles.topBar}>
         <Pressable
           onPress={() => setModesOpen(true)}
@@ -105,11 +192,15 @@ export default function HomeScreen({
         </Text>
       </View>
 
-      <View accessible accessibilityLabel={`${hh}:${mm}, ${dateStr}`}>
-        <Text style={[styles.clock, clockStyle, fg]}>{hh}</Text>
-        <Text style={[styles.clock, clockStyle, fg]}>{mm}</Text>
-        <Text style={[styles.date, fg]}>{dateStr}</Text>
-      </View>
+      <Pressable
+        onPress={() => openRole(settings.clockApp, 'clock')}
+        accessibilityRole="button"
+        accessibilityLabel={`${hh}:${mm}, ${dateStr}`}
+        accessibilityHint="Opens the clock app">
+        <Text style={[styles.clock, clockStyle, family, fg]}>{hh}</Text>
+        <Text style={[styles.clock, clockStyle, family, fg]}>{mm}</Text>
+        <Text style={[styles.date, dateFont, fg]}>{dateStr}</Text>
+      </Pressable>
 
       {!coreReady ? (
         <Pressable
@@ -128,10 +219,10 @@ export default function HomeScreen({
         {favs.map(a => (
           <Pressable
             key={a.packageName}
-            onPress={() => launchApp(a.packageName).catch(reportTo('home.launch'))}
+            onPress={() => openApp(a).catch(reportTo('home.launch'))}
             accessibilityRole="button"
             style={styles.fav}>
-            <Text style={[styles.favText, fg]}>{a.appName}</Text>
+            <Text style={[styles.favText, favFont, fg]}>{a.appName}</Text>
           </Pressable>
         ))}
       </View>
@@ -150,10 +241,10 @@ export default function HomeScreen({
           <Text style={[styles.linkText, fg]}>Blocklist</Text>
         </Pressable>
         <Pressable
-          onPress={() => navigate('permissions')}
+          onPress={() => navigate('settings')}
           accessibilityRole="button"
           style={styles.link}>
-          <Text style={[styles.linkText, fg]}>Setup</Text>
+          <Text style={[styles.linkText, fg]}>Settings</Text>
         </Pressable>
       </View>
 
@@ -166,14 +257,32 @@ export default function HomeScreen({
           setModesOpen(false);
         }}
         onClose={() => setModesOpen(false)}
+        focusUntil={focusUntil}
+        onStartTimer={
+          onStartTimer &&
+          (m => {
+            onStartTimer(m);
+            setModesOpen(false);
+          })
+        }
+        onStopTimer={onStopTimer}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, paddingHorizontal: 28, paddingTop: 52, paddingBottom: 28},
-  topBar: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  container: {
+    flex: 1,
+    paddingHorizontal: 28,
+    paddingTop: 52,
+    paddingBottom: 28,
+  },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   chip: {
     minHeight: 44,
     flexDirection: 'row',
@@ -192,7 +301,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   date: {fontSize: 16, fontWeight: '500', marginTop: 14},
-  warn: {marginTop: 20, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14},
+  warn: {
+    marginTop: 20,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
   warnText: {fontSize: 15, fontWeight: '600'},
   spacer: {flex: 1},
   fav: {minHeight: 48, justifyContent: 'center'},

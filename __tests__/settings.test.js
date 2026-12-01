@@ -1,0 +1,131 @@
+import React from 'react';
+import {Text} from 'react-native';
+import renderer, {act} from 'react-test-renderer';
+import {
+  DEFAULT_SETTINGS,
+  parseSettings,
+  withNames,
+  themedMode,
+  textStyle,
+} from '../src/utils/settings';
+import {swipeDirection} from '../src/screens/HomeScreen';
+import HomeScreen from '../src/screens/HomeScreen';
+import SettingsScreen from '../src/screens/SettingsScreen';
+import {MODES} from '../src/utils/modes';
+import {launchApp, openDefault} from '../src/utils/nativeApi';
+
+jest.mock('../src/utils/nativeApi', () => ({
+  getInstalledApps: jest.fn(() =>
+    Promise.resolve([
+      {packageName: 'a.notes', appName: 'Notes'},
+      {packageName: 'b.mail', appName: 'Mail'},
+      {packageName: 'c.maps', appName: 'Maps'},
+    ]),
+  ),
+  getBlockedApps: jest.fn(() => Promise.resolve([])),
+  isBlockingEnabled: jest.fn(() => Promise.resolve(true)),
+  getPermissionStatus: jest.fn(() => Promise.resolve({usageStats: true, overlay: true})),
+  startBlockerService: jest.fn(() => Promise.resolve()),
+  launchApp: jest.fn(() => Promise.resolve()),
+  openDefault: jest.fn(() => Promise.resolve()),
+}));
+
+const texts = tree => tree.root.findAllByType(Text).map(t => [].concat(t.props.children).join(''));
+const flush = () => act(() => new Promise(r => setImmediate(r)));
+
+test('bad or missing saved settings fall back to the defaults', () => {
+  expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
+  expect(parseSettings('not json')).toEqual(DEFAULT_SETTINGS);
+  expect(parseSettings('[1]')).toEqual(DEFAULT_SETTINGS);
+  expect(parseSettings('{"font":"serif"}').font).toBe('serif');
+});
+
+test('renamed apps use the new name and sort by it', () => {
+  const apps = [
+    {packageName: 'a', appName: 'Alpha'},
+    {packageName: 'b', appName: 'Beta'},
+  ];
+  expect(withNames(apps, {b: 'Aardvark'}).map(a => a.appName)).toEqual(['Aardvark', 'Alpha']);
+});
+
+test('a single-colour theme replaces the mode colours but keeps the mode', () => {
+  const m = themedMode(MODES.sleep, 'black');
+  expect(m.name).toBe('Sleep');
+  expect(m.bg).toBe('#000000');
+  expect(themedMode(MODES.sleep, 'modes')).toBe(MODES.sleep);
+});
+
+test('text style applies the font and size', () => {
+  expect(textStyle({font: 'serif', textScale: 1.3}, 20)).toEqual({
+    fontSize: 26,
+    fontFamily: 'serif',
+  });
+  expect(textStyle(DEFAULT_SETTINGS, 20)).toEqual({fontSize: 20});
+});
+
+test('swipes are read by their main direction', () => {
+  expect(swipeDirection(0, -100)).toBe('up');
+  expect(swipeDirection(120, 10)).toBe('right');
+  expect(swipeDirection(-120, 10)).toBe('left');
+  expect(swipeDirection(30, 20)).toBeNull();
+  expect(swipeDirection(0, 100)).toBeNull();
+});
+
+test('home shows chosen apps by their new names, and the clock opens the clock app', async () => {
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    homeApps: ['c.maps', 'a.notes'],
+    names: {'c.maps': 'Directions'},
+    clockApp: 'x.clock',
+  };
+  let tree;
+  act(() => {
+    tree = renderer.create(
+      <HomeScreen
+        navigate={jest.fn()}
+        mode={MODES.focus}
+        scheduledKey="focus"
+        now={new Date(2026, 11, 1, 9, 5)}
+        onPickMode={jest.fn()}
+        settings={settings}
+      />,
+    );
+  });
+  await flush();
+  const t = texts(tree);
+  expect(t).toEqual(expect.arrayContaining(['Directions', 'Notes', 'Settings']));
+  expect(t).not.toContain('Mail');
+  const clock = tree.root.findAll(n => n.props.accessibilityHint === 'Opens the clock app')[0];
+  await act(async () => clock.props.onPress());
+  expect(launchApp).toHaveBeenCalledWith('x.clock');
+  expect(openDefault).not.toHaveBeenCalled();
+  act(() => tree.unmount());
+});
+
+test('settings lists every option with its current value', async () => {
+  let tree;
+  act(() => {
+    tree = renderer.create(
+      <SettingsScreen navigate={jest.fn()} mode={MODES.evening} settings={DEFAULT_SETTINGS} />,
+    );
+  });
+  await flush();
+  const t = texts(tree);
+  expect(t).toEqual(
+    expect.arrayContaining([
+      'Swipe up',
+      'All apps',
+      'Home screen apps',
+      'Automatic',
+      'Clock app',
+      'System default',
+      'Hidden apps',
+      'Colours',
+      'Change with the mode',
+      'Font',
+      'Text size',
+      'Default',
+    ]),
+  );
+  act(() => tree.unmount());
+});

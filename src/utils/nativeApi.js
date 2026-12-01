@@ -10,28 +10,22 @@ export const launchApp = packageName => AppBlockerModule.launchApp(packageName);
 export const getBlockedApps = () => AppBlockerModule.getBlockedApps();
 export const setBlockedApps = packages => AppBlockerModule.setBlockedApps(packages);
 export const isBlockingEnabled = () => AppBlockerModule.isBlockingEnabled();
-export const setBlockingEnabled = enabled =>
-  AppBlockerModule.setBlockingEnabled(enabled);
+export const setBlockingEnabled = enabled => AppBlockerModule.setBlockingEnabled(enabled);
 export const startBlockerService = () => AppBlockerModule.startBlockerService();
 
 // ---- Permissions ----------------------------------------------------------
 export const getPermissionStatus = () => AppBlockerModule.getPermissionStatus();
 
-export const hasUsageStatsPermission = () =>
-  AppBlockerModule.hasUsageStatsPermission();
-export const openUsageStatsSettings = () =>
-  AppBlockerModule.openUsageStatsSettings();
+export const hasUsageStatsPermission = () => AppBlockerModule.hasUsageStatsPermission();
+export const openUsageStatsSettings = () => AppBlockerModule.openUsageStatsSettings();
 
 export const hasOverlayPermission = () => AppBlockerModule.hasOverlayPermission();
 export const openOverlaySettings = () => AppBlockerModule.openOverlaySettings();
 
-export const hasNotificationPermission = () =>
-  AppBlockerModule.hasNotificationPermission();
-export const requestNotificationPermission = () =>
-  AppBlockerModule.requestNotificationPermission();
+export const hasNotificationPermission = () => AppBlockerModule.hasNotificationPermission();
+export const requestNotificationPermission = () => AppBlockerModule.requestNotificationPermission();
 
-export const isBatteryOptimizationIgnored = () =>
-  AppBlockerModule.isBatteryOptimizationIgnored();
+export const isBatteryOptimizationIgnored = () => AppBlockerModule.isBatteryOptimizationIgnored();
 export const requestIgnoreBatteryOptimization = () =>
   AppBlockerModule.requestIgnoreBatteryOptimization();
 
@@ -43,3 +37,48 @@ export const hasPin = () => AppBlockerModule.hasPin();
 export const setPin = pin => AppBlockerModule.setPin(pin);
 export const verifyPin = pin => AppBlockerModule.verifyPin(pin);
 export const clearPin = () => AppBlockerModule.clearPin();
+
+// ---- Launcher settings (one JSON string per key) --------------------------
+export const getSetting = key => AppBlockerModule.getSetting(key);
+export const setSetting = (key, value) => AppBlockerModule.setSetting(key, value);
+
+// ---- System apps and shortcuts ---------------------------------------------
+// kind: 'clock' | 'phone' | 'camera' | 'websearch'
+export const openDefault = kind => AppBlockerModule.openDefault(kind);
+export const getShortcuts = packageName => InstalledAppsModule.getShortcuts(packageName);
+export const startShortcut = (packageName, id) =>
+  InstalledAppsModule.startShortcut(packageName, id);
+
+// ---- Timed blocks and the focus timer --------------------------------------
+export const blockFor = (packageName, minutes) => AppBlockerModule.blockFor(packageName, minutes);
+export const clearTempBlock = packageName => AppBlockerModule.clearTempBlock(packageName);
+export const getTempBlocks = () => AppBlockerModule.getTempBlocks();
+export const startFocusTimer = minutes => AppBlockerModule.startFocusTimer(minutes);
+export const stopFocusTimer = () => AppBlockerModule.stopFocusTimer();
+export const getFocusState = () => AppBlockerModule.getFocusState();
+
+// ---- Accessibility helper (double-tap lock, shorts, websites) ------------
+export const isAccessibilityEnabled = () => AppBlockerModule.isAccessibilityEnabled();
+export const openAccessibilitySettings = () => AppBlockerModule.openAccessibilitySettings();
+export const lockScreen = () => AppBlockerModule.lockScreen();
+
+// ---- Notification filter and grayscale -------------------------------------
+export const isNotificationAccessEnabled = () => AppBlockerModule.isNotificationAccessEnabled();
+export const openNotificationAccessSettings = () =>
+  AppBlockerModule.openNotificationAccessSettings();
+export const getFilteredNotifications = () =>
+  AppBlockerModule.getFilteredNotifications().then(raw => {
+    try {
+      const list = JSON.parse(raw || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  });
+export const clearFilteredNotifications = () => AppBlockerModule.clearFilteredNotifications();
+export const canSetGrayscale = () => AppBlockerModule.canSetGrayscale();
+export const setGrayscale = on => AppBlockerModule.setGrayscale(on);
+
+// ---- Work profile -----------------------------------------------------------
+export const launchProfileApp = (packageName, className, user) =>
+  InstalledAppsModule.launchProfileApp(packageName, className, user);
