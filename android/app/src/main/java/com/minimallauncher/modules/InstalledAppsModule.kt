@@ -1,9 +1,10 @@
 package com.minimallauncher.modules
 
-import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.LauncherApps
 import android.os.Build
 import android.os.Process
+import android.os.UserManager
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -15,30 +16,58 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
 
     override fun getName(): String = "InstalledAppsModule"
 
+    /**
+     * Apps from every profile on the phone: the user's own and a work
+     * profile if there is one. Work apps carry work=true and the profile's
+     * serial number in user.
+     */
     @ReactMethod
     fun getInstalledApps(promise: Promise) {
         try {
-            val pm = reactApplicationContext.packageManager
-            val intent = Intent(Intent.ACTION_MAIN, null).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
-            val resolvedApps = pm.queryIntentActivities(intent, 0)
+            val apps = launcherApps() ?: throw IllegalStateException("No LauncherApps")
+            val users = reactApplicationContext.getSystemService(UserManager::class.java)
+            val me = Process.myUserHandle()
             val myPackage = reactApplicationContext.packageName
+            val profiles = users?.userProfiles ?: listOf(me)
             val result = Arguments.createArray()
-
-            for (info in resolvedApps) {
-                val packageName = info.activityInfo.packageName
-                if (packageName == myPackage) continue
-
-                val app = Arguments.createMap().apply {
-                    putString("packageName", packageName)
-                    putString("appName", info.loadLabel(pm).toString())
+            for (user in profiles) {
+                val work = user != me
+                val serial = users?.getSerialNumberForUser(user) ?: 0L
+                val seen = HashSet<String>()
+                for (info in apps.getActivityList(null, user)) {
+                    val packageName = info.componentName.packageName
+                    if (!work && packageName == myPackage) continue
+                    if (!seen.add(packageName)) continue
+                    result.pushMap(
+                        Arguments.createMap().apply {
+                            putString("packageName", packageName)
+                            putString("appName", info.label.toString())
+                            putString("className", info.componentName.className)
+                            if (work) {
+                                putBoolean("work", true)
+                                putDouble("user", serial.toDouble())
+                            }
+                        },
+                    )
                 }
-                result.pushMap(app)
             }
             promise.resolve(result)
         } catch (e: Exception) {
             promise.reject("ERR_APPS", e)
+        }
+    }
+
+    /** Opens an app in another profile (the work profile). */
+    @ReactMethod
+    fun launchProfileApp(packageName: String, className: String, serial: Double, promise: Promise) {
+        try {
+            val users = reactApplicationContext.getSystemService(UserManager::class.java)
+            val user = users?.getUserForSerialNumber(serial.toLong())
+                ?: return promise.reject("ERR_LAUNCH", "Profile not found")
+            launcherApps()?.startMainActivity(ComponentName(packageName, className), user, null, null)
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject("ERR_LAUNCH", e)
         }
     }
 

@@ -78,3 +78,7 @@ export const getFilteredNotifications = () =>
 export const clearFilteredNotifications = () => AppBlockerModule.clearFilteredNotifications();
 export const canSetGrayscale = () => AppBlockerModule.canSetGrayscale();
 export const setGrayscale = on => AppBlockerModule.setGrayscale(on);
+
+// ---- Work profile -----------------------------------------------------------
+export const launchProfileApp = (packageName, className, user) =>
+  InstalledAppsModule.launchProfileApp(packageName, className, user);

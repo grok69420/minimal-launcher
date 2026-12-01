@@ -4,14 +4,23 @@ import {
   getInstalledApps,
   getBlockedApps,
   setBlockedApps,
-  launchApp,
   blockFor,
   clearTempBlock,
   getTempBlocks,
 } from '../utils/nativeApi';
 import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
+import {openApp, appKey} from '../utils/apps';
 import AppSheet from '../components/AppSheet';
+import FolderSheet from '../components/FolderSheet';
+import {
+  folderOf,
+  moveToFolder,
+  addFolder,
+  updateFolder,
+  removeFolder,
+  blocklistForFolder,
+} from '../utils/folders';
 import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
 
 const noop = () => {};
@@ -29,6 +38,8 @@ export default function AppDrawerScreen({
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [sheetApp, setSheetApp] = useState(null);
+  const [openFolder, setOpenFolder] = useState(null);
+  const [folderSheetId, setFolderSheetId] = useState(null);
   const [temp, setTemp] = useState({});
   const loadTemp = useCallback(() => {
     if (typeof getTempBlocks !== 'function') return;
@@ -55,6 +66,69 @@ export default function AppDrawerScreen({
   const apps = showHidden ? named : named.filter(a => !hiddenSet.has(a.packageName));
   const q = search.trim().toLowerCase();
   const filtered = q ? apps.filter(a => a.appName.toLowerCase().includes(q)) : apps;
+  const folders = useMemo(() => settings.folders || [], [settings.folders]);
+
+  // Without a search: folders first (an open one shows its apps under it),
+  // then the apps in no folder.
+  const listData = useMemo(() => {
+    if (q) return filtered;
+    const inFolder = new Set(folders.flatMap(f => f.apps));
+    const rows = [];
+    folders.forEach(f => {
+      const members = apps.filter(a => f.apps.includes(a.packageName));
+      rows.push({type: 'folder', folder: f, count: members.length});
+      if (openFolder === f.id) members.forEach(a => rows.push({...a, inFolder: true}));
+    });
+    return rows.concat(apps.filter(a => !inFolder.has(a.packageName)));
+  }, [q, filtered, folders, apps, openFolder]);
+
+  // Saves a new blocklist; on a strict-mode refusal, puts the old one back.
+  const saveBlocked = useCallback(
+    (next, where) => {
+      const prev = blocked;
+      setBlocked(next);
+      return setBlockedApps([...next]).then(
+        () => true,
+        e => {
+          setBlocked(prev);
+          if (!explainStrict(e)) reportTo(where)(e);
+          return false;
+        },
+      );
+    },
+    [blocked],
+  );
+
+  const moveApp = useCallback(
+    (app, folderId, list = folders) => {
+      updateSettings({folders: moveToFolder(list, app.packageName, folderId)});
+      const target = list.find(f => f.id === folderId);
+      if (target && target.blocked && !blocked.has(app.packageName)) {
+        saveBlocked(new Set([...blocked, app.packageName]), 'drawer.folderBlock');
+      }
+      setSheetApp(null);
+    },
+    [folders, blocked, saveBlocked, updateSettings],
+  );
+
+  const newFolder = useCallback(
+    (app, name) => {
+      const made = addFolder(folders, name);
+      moveApp(app, made.id, made.folders);
+    },
+    [folders, moveApp],
+  );
+
+  const folderSheet = folders.find(f => f.id === folderSheetId) || null;
+  const toggleFolderBlock = useCallback(
+    folder => {
+      const on = !folder.blocked;
+      saveBlocked(blocklistForFolder(blocked, folder, on), 'drawer.folderBlock').then(ok => {
+        if (ok) updateSettings({folders: updateFolder(folders, folder.id, {blocked: on})});
+      });
+    },
+    [blocked, folders, saveBlocked, updateSettings],
+  );
 
   const rename = useCallback(
     (app, name) => {
@@ -86,7 +160,7 @@ export default function AppDrawerScreen({
         return;
       }
       setSheetApp(null);
-      launchApp(app.packageName).catch(reportTo('drawer.launch'));
+      openApp(app).catch(reportTo('drawer.launch'));
     },
     [blocked, temp],
   );
@@ -146,6 +220,27 @@ export default function AppDrawerScreen({
 
   const renderItem = useCallback(
     ({item}) => {
+      if (item.type === 'folder') {
+        const f = item.folder;
+        const isOpen = openFolder === f.id;
+        return (
+          <Pressable
+            onPress={() => setOpenFolder(isOpen ? null : f.id)}
+            onLongPress={() => setFolderSheetId(f.id)}
+            accessibilityRole="button"
+            accessibilityState={{expanded: isOpen}}
+            accessibilityHint="Long-press for folder options"
+            style={styles.rowMain}>
+            <Text style={[styles.folderName, nameStyle, fg]} numberOfLines={1}>
+              {isOpen ? '▾ ' : '▸ '}
+              {f.name}
+            </Text>
+            <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>
+              {f.blocked ? 'Blocked' : item.count}
+            </Text>
+          </Pressable>
+        );
+      }
       const until = temp[item.packageName] > Date.now() ? temp[item.packageName] : 0;
       const isBlocked = blocked.has(item.packageName) || !!until;
       return (
@@ -155,7 +250,7 @@ export default function AppDrawerScreen({
             onLongPress={() => setSheetApp(item)}
             accessibilityRole="button"
             accessibilityHint={isBlocked ? 'Blocked app' : undefined}
-            style={[styles.rowMain, isBlocked && styles.dim]}>
+            style={[styles.rowMain, item.inFolder && styles.indent, isBlocked && styles.dim]}>
             <Text style={[styles.appName, nameStyle, fg]} numberOfLines={1}>
               {item.appName}
             </Text>
@@ -163,6 +258,9 @@ export default function AppDrawerScreen({
               <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>
                 {until ? `${minutesLeft(until)} min` : 'Blocked'}
               </Text>
+            ) : null}
+            {item.work ? (
+              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Work</Text>
             ) : null}
             {hiddenSet.has(item.packageName) ? (
               <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Hidden</Text>
@@ -178,7 +276,7 @@ export default function AppDrawerScreen({
         </View>
       );
     },
-    [blocked, temp, open, fg, mode.panelFg, nameStyle, hiddenSet],
+    [blocked, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
   );
 
   return (
@@ -198,8 +296,8 @@ export default function AppDrawerScreen({
           accessibilityLabel="Search apps"
           value={search}
           onChangeText={setSearch}
-          // No autoFocus: an open keyboard takes the first Back press, so
-          // Back looked broken. Tap the field to search.
+          // Only when swipe-up is set to search: an open keyboard takes the
+          // first Back press, so Back can look broken.
           autoFocus={autoFocus}
           autoCorrect={false}
           autoCapitalize="none"
@@ -213,8 +311,8 @@ export default function AppDrawerScreen({
         {loading ? 'Loading apps' : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
       </Text>
       <FlatList
-        data={filtered}
-        keyExtractor={item => item.packageName}
+        data={listData}
+        keyExtractor={item => (item.type === 'folder' ? `folder:${item.folder.id}` : appKey(item))}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -246,7 +344,24 @@ export default function AppDrawerScreen({
         tempUntil={sheetApp ? tempUntil(sheetApp.packageName) : 0}
         onBlockFor={minutes => sheetApp && blockAWhile(sheetApp, minutes)}
         onClearTemp={() => sheetApp && unblockTemp(sheetApp)}
+        folders={folders}
+        folderId={sheetApp ? (folderOf(folders, sheetApp.packageName) || {}).id || null : null}
+        onMoveToFolder={id => sheetApp && moveApp(sheetApp, id)}
+        onNewFolder={name => sheetApp && newFolder(sheetApp, name)}
         onClose={() => setSheetApp(null)}
+      />
+      <FolderSheet
+        folder={folderSheet}
+        onRename={name =>
+          folderSheet && updateSettings({folders: updateFolder(folders, folderSheet.id, {name})})
+        }
+        onToggleBlock={() => folderSheet && toggleFolderBlock(folderSheet)}
+        onDelete={() => {
+          if (!folderSheet) return;
+          updateSettings({folders: removeFolder(folders, folderSheet.id)});
+          setFolderSheetId(null);
+        }}
+        onClose={() => setFolderSheetId(null)}
       />
     </View>
   );
@@ -296,6 +411,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dim: {opacity: 0.55},
+  indent: {paddingLeft: 40},
+  folderName: {fontSize: 22, fontWeight: '800', flexShrink: 1},
   appName: {fontSize: 22, fontWeight: '500', flexShrink: 1},
   tag: {
     fontSize: 11,

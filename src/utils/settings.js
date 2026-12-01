@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS = {
   notifAllowed: [], // apps whose notifications still show
   grayscale: 'off', // 'off' | 'always' | 'apps'
   grayApps: [],
+  folders: [], // see utils/folders.js
 };
 
 export const NOTIF_FILTERS = [

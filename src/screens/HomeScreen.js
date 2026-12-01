@@ -21,6 +21,7 @@ import {
   openAccessibilitySettings,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import {openApp} from '../utils/apps';
 import {clockParts, modeEndsAt} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
 import {homeLayout} from '../utils/homeLayout';
@@ -146,7 +147,10 @@ export default function HomeScreen({
     fontSize: layout.clockSize,
     lineHeight: layout.clockLine,
   };
-  const named = withNames(apps, settings.names);
+  const named = withNames(
+    apps.filter(a => !a.work),
+    settings.names,
+  );
   const hidden = new Set(settings.hidden);
   const favs = settings.homeApps
     ? settings.homeApps
@@ -215,7 +219,7 @@ export default function HomeScreen({
         {favs.map(a => (
           <Pressable
             key={a.packageName}
-            onPress={() => launchApp(a.packageName).catch(reportTo('home.launch'))}
+            onPress={() => openApp(a).catch(reportTo('home.launch'))}
             accessibilityRole="button"
             style={styles.fav}>
             <Text style={[styles.favText, favFont, fg]}>{a.appName}</Text>

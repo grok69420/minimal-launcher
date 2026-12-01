@@ -81,7 +81,8 @@ export default function SettingsScreen({
 
   useEffect(() => {
     getInstalledApps()
-      .then(list => setApps(list))
+      // Pickers work by package, so one entry per app.
+      .then(list => setApps(list.filter(a => !a.work)))
       .catch(reportTo('settings.apps'));
   }, []);
 

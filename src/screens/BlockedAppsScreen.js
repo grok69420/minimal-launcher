@@ -41,7 +41,7 @@ export default function BlockedAppsScreen({navigate}) {
       hasPin(),
     ])
       .then(([appList, blockedList, blockOn, perm, pin]) => {
-        setApps(appList.sort((a, b) => a.appName.localeCompare(b.appName)));
+        setApps(appList.filter(a => !a.work).sort((a, b) => a.appName.localeCompare(b.appName)));
         setBlocked(new Set(blockedList));
         setEnabled(blockOn);
         setCoreReady(!!(perm.usageStats && perm.overlay));

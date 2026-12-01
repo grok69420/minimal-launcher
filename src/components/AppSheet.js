@@ -20,8 +20,14 @@ export default function AppSheet({
   tempUntil = 0,
   onBlockFor,
   onClearTemp,
+  folders,
+  folderId = null,
+  onMoveToFolder,
+  onNewFolder,
   onClose,
 }) {
+  const [pickFolder, setPickFolder] = useState(false);
+  const [newFolder, setNewFolder] = useState('');
   const [pickTime, setPickTime] = useState(false);
   const [shortcuts, setShortcuts] = useState([]);
   const [renaming, setRenaming] = useState(false);
@@ -31,6 +37,8 @@ export default function AppSheet({
   useEffect(() => {
     setRenaming(false);
     setPickTime(false);
+    setPickFolder(false);
+    setNewFolder('');
     setShortcuts([]);
     if (!pkg || blocked || typeof getShortcuts !== 'function') return;
     let live = true;
@@ -142,6 +150,52 @@ export default function AppSheet({
       ) : null}
       {onRename && customName ? (
         <SheetRow label="Use the original name" onPress={() => saveName('')} />
+      ) : null}
+      {onMoveToFolder ? (
+        <SheetRow
+          label="Folder"
+          onPress={() => setPickFolder(v => !v)}
+          accessibilityState={{expanded: pickFolder}}
+          right={
+            <Text style={styles.value}>
+              {(folders.find(f => f.id === folderId) || {name: 'None'}).name}
+            </Text>
+          }
+        />
+      ) : null}
+      {pickFolder ? (
+        <>
+          {folderId ? (
+            <SheetRow label="    Take out of the folder" onPress={() => onMoveToFolder(null)} />
+          ) : null}
+          {folders
+            .filter(f => f.id !== folderId)
+            .map(f => (
+              <SheetRow
+                key={f.id}
+                label={`    Move to ${f.name}`}
+                onPress={() => onMoveToFolder(f.id)}
+              />
+            ))}
+          <View style={styles.renameRow}>
+            <TextInput
+              style={styles.input}
+              value={newFolder}
+              onChangeText={setNewFolder}
+              placeholder="New folder name"
+              placeholderTextColor="#5C5C5C"
+              accessibilityLabel="New folder name"
+              returnKeyType="done"
+              onSubmitEditing={() => newFolder.trim() && onNewFolder(newFolder)}
+            />
+            <Pressable
+              onPress={() => newFolder.trim() && onNewFolder(newFolder)}
+              accessibilityRole="button"
+              style={styles.save}>
+              <Text style={styles.saveText}>Add</Text>
+            </Pressable>
+          </View>
+        </>
       ) : null}
       {onToggleHide ? (
         <SheetRow
