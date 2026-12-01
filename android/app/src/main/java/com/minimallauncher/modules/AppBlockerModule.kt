@@ -1,12 +1,16 @@
 package com.minimallauncher.modules
 
 import android.app.AppOpsManager
+import android.app.SearchManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.AlarmClock
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -17,6 +21,11 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.minimallauncher.service.AppBlockerService
+import com.minimallauncher.service.FocusAccessibilityService
+import com.minimallauncher.service.FocusRules
+import com.minimallauncher.service.Grayscale
+import com.minimallauncher.service.NotificationFilterService
+import com.minimallauncher.service.LauncherConfig
 import com.minimallauncher.security.PinSecurity
 
 class AppBlockerModule(reactContext: ReactApplicationContext) :
@@ -29,6 +38,9 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val PIN_HASH_KEY = "pinHash"
         const val PIN_FAILURES_KEY = "pinFailures"
         const val PIN_LOCK_KEY = "pinLock"
+        const val SETTING_PREFIX = "setting."
+        const val ERR_STRICT = "ERR_STRICT"
+        const val STRICT_MESSAGE = "Strict mode is on. Blocking can't be loosened until this mode ends."
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -64,7 +76,13 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         for (i in 0 until packages.size()) {
             packages.getString(i)?.let { toBlock.add(it) }
         }
-        prefs().edit().putStringSet(BLOCKED_APPS_KEY, toBlock).apply()
+        val prefs = prefs()
+        val old = prefs.getStringSet(BLOCKED_APPS_KEY, emptySet()) ?: emptySet()
+        if (FocusRules.relaxes(old, toBlock) && LauncherConfig.isStrictNow(prefs)) {
+            promise.reject(ERR_STRICT, STRICT_MESSAGE)
+            return
+        }
+        prefs.edit().putStringSet(BLOCKED_APPS_KEY, toBlock).apply()
         promise.resolve(null)
     }
 
@@ -75,6 +93,10 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun setBlockingEnabled(enabled: Boolean, promise: Promise) {
+        if (!enabled && LauncherConfig.isStrictNow(prefs())) {
+            promise.reject(ERR_STRICT, STRICT_MESSAGE)
+            return
+        }
         prefs().edit().putBoolean(BLOCKING_ENABLED_KEY, enabled).apply()
         if (enabled) startService()
         promise.resolve(null)
@@ -271,6 +293,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             putBoolean("notifications", notificationsGranted())
             putBoolean("batteryOptIgnored", batteryOptIgnored())
             putBoolean("defaultLauncher", defaultLauncherGranted())
+            putBoolean("accessibility", accessibilityGranted())
         }
         promise.resolve(map)
     }
@@ -349,6 +372,211 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             .remove(PIN_LOCK_KEY)
             .apply()
         promise.resolve(true)
+    }
+
+    // ---- Launcher settings ------------------------------------------------
+    // JSON strings owned by JS. Kept in the blocker's prefs so the service
+    // can read the parts it needs.
+
+    @ReactMethod
+    fun getSetting(key: String, promise: Promise) {
+        promise.resolve(prefs().getString(SETTING_PREFIX + key, null))
+    }
+
+    @ReactMethod
+    fun setSetting(key: String, value: String?, promise: Promise) {
+        val prefs = prefs()
+        // Strict mode can't be switched off while it is running.
+        if (key == "launcher" && LauncherConfig.isStrictNow(prefs)) {
+            val old = LauncherConfig.read(prefs).strictModes
+            if (FocusRules.relaxes(old, LauncherConfig.parse(value).strictModes)) {
+                promise.reject(ERR_STRICT, STRICT_MESSAGE)
+                return
+            }
+        }
+        val edit = prefs.edit()
+        if (value == null) edit.remove(SETTING_PREFIX + key) else edit.putString(SETTING_PREFIX + key, value)
+        edit.apply()
+        promise.resolve(true)
+    }
+
+    // ---- Timed blocks and the focus timer ---------------------------------
+
+    @ReactMethod
+    fun blockFor(packageName: String, minutes: Int, promise: Promise) {
+        val now = System.currentTimeMillis()
+        LauncherConfig.addTempBlock(prefs(), packageName, now + minutes * 60_000L, now)
+        startService()
+        promise.resolve(null)
+    }
+
+    @ReactMethod
+    fun clearTempBlock(packageName: String, promise: Promise) {
+        val prefs = prefs()
+        val now = System.currentTimeMillis()
+        if (LauncherConfig.isStrictNow(prefs, now)) {
+            promise.reject(ERR_STRICT, STRICT_MESSAGE)
+            return
+        }
+        val next = LauncherConfig.tempBlocks(prefs, now) - packageName
+        prefs.edit().putStringSet(LauncherConfig.TEMP_BLOCKS_KEY, FocusRules.encodeTemp(next)).apply()
+        promise.resolve(null)
+    }
+
+    /** Resolves {package: blocked-until in ms} for timed blocks still running. */
+    @ReactMethod
+    fun getTempBlocks(promise: Promise) {
+        val map = Arguments.createMap()
+        LauncherConfig.tempBlocks(prefs(), System.currentTimeMillis())
+            .forEach { (pkg, until) -> map.putDouble(pkg, until.toDouble()) }
+        promise.resolve(map)
+    }
+
+    @ReactMethod
+    fun startFocusTimer(minutes: Int, promise: Promise) {
+        val until = System.currentTimeMillis() + minutes * 60_000L
+        prefs().edit()
+            .putLong(LauncherConfig.FOCUS_UNTIL_KEY, until)
+            .putBoolean(LauncherConfig.FOCUS_NOTIFIED_KEY, false)
+            .apply()
+        startService()
+        promise.resolve(until.toDouble())
+    }
+
+    /** Stopping early is refused when the user turned strict mode on. */
+    @ReactMethod
+    fun stopFocusTimer(promise: Promise) {
+        val prefs = prefs()
+        if (LauncherConfig.read(prefs).strictModes.isNotEmpty()) {
+            promise.reject(ERR_STRICT, "Strict mode is on, so the focus timer runs to the end.")
+            return
+        }
+        prefs.edit().putLong(LauncherConfig.FOCUS_UNTIL_KEY, 0L).apply()
+        promise.resolve(null)
+    }
+
+    /** Resolves {focusUntil, strict}. focusUntil is 0 when no timer runs. */
+    @ReactMethod
+    fun getFocusState(promise: Promise) {
+        val prefs = prefs()
+        val now = System.currentTimeMillis()
+        val until = LauncherConfig.focusUntil(prefs)
+        promise.resolve(
+            Arguments.createMap().apply {
+                putDouble("focusUntil", if (until > now) until.toDouble() else 0.0)
+                putBoolean("strict", LauncherConfig.isStrictNow(prefs, now))
+            },
+        )
+    }
+
+    // ---- Accessibility helper ----------------------------------------------
+
+    private fun accessibilityGranted(): Boolean {
+        val enabled = Settings.Secure.getString(
+            reactApplicationContext.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ) ?: return false
+        val me = android.content.ComponentName(reactApplicationContext, FocusAccessibilityService::class.java)
+        return enabled.split(':').any {
+            android.content.ComponentName.unflattenFromString(it) == me
+        }
+    }
+
+    @ReactMethod
+    fun isAccessibilityEnabled(promise: Promise) {
+        promise.resolve(accessibilityGranted())
+    }
+
+    @ReactMethod
+    fun openAccessibilitySettings(promise: Promise) {
+        try {
+            launchIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject("ERR_SETTINGS", e)
+        }
+    }
+
+    /** Rejects ERR_NO_ACCESSIBILITY when the helper is off or Android is older than 9. */
+    @ReactMethod
+    fun lockScreen(promise: Promise) {
+        val service = FocusAccessibilityService.instance
+        if (service != null && service.lockScreen()) promise.resolve(true)
+        else promise.reject("ERR_NO_ACCESSIBILITY", "Turn on the focus helper in Accessibility settings.")
+    }
+
+    // ---- Notification filter -------------------------------------------------
+
+    private fun notificationAccessGranted(): Boolean =
+        androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(reactApplicationContext)
+            .contains(reactApplicationContext.packageName)
+
+    @ReactMethod
+    fun isNotificationAccessEnabled(promise: Promise) {
+        promise.resolve(notificationAccessGranted())
+    }
+
+    @ReactMethod
+    fun openNotificationAccessSettings(promise: Promise) {
+        try {
+            launchIntent(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject("ERR_SETTINGS", e)
+        }
+    }
+
+    /** Resolves the hidden notifications as a JSON string, newest first. */
+    @ReactMethod
+    fun getFilteredNotifications(promise: Promise) {
+        promise.resolve(prefs().getString(NotificationFilterService.FILTERED_KEY, "[]"))
+    }
+
+    @ReactMethod
+    fun clearFilteredNotifications(promise: Promise) {
+        prefs().edit().remove(NotificationFilterService.FILTERED_KEY).apply()
+        promise.resolve(null)
+    }
+
+    // ---- Grayscale --------------------------------------------------------
+
+    /** Whether the one-time adb grant for grayscale has been done. */
+    @ReactMethod
+    fun canSetGrayscale(promise: Promise) {
+        promise.resolve(Grayscale.canWrite(reactApplicationContext))
+    }
+
+    @ReactMethod
+    fun setGrayscale(on: Boolean, promise: Promise) {
+        if (Grayscale.set(reactApplicationContext, on)) promise.resolve(true)
+        else promise.reject("ERR_GRAYSCALE", "Grayscale needs a one-time permission from a computer.")
+    }
+
+    // ---- System default apps ----------------------------------------------
+
+    @ReactMethod
+    fun openDefault(kind: String, promise: Promise) {
+        val intents = when (kind) {
+            "clock" -> listOf(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+            "phone" -> listOf(Intent(Intent.ACTION_DIAL))
+            "camera" -> listOf(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+            "websearch" -> listOf(
+                Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, ""),
+                Intent(Intent.ACTION_ASSIST),
+            )
+            else -> return promise.reject("ERR_KIND", "Unknown kind: $kind")
+        }
+        for (intent in intents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                reactApplicationContext.startActivity(intent)
+                promise.resolve(null)
+                return
+            } catch (e: ActivityNotFoundException) {
+                // try the next one
+            }
+        }
+        promise.reject("ERR_LAUNCH", "No app for $kind")
     }
 
     // ---- Launch an app ----------------------------------------------------

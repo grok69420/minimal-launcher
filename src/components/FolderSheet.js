@@ -1,0 +1,77 @@
+import React, {useState, useEffect} from 'react';
+import {View, Text, TextInput, Pressable, StyleSheet} from 'react-native';
+import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
+
+// Folder actions: rename, block every app in it, delete.
+export default function FolderSheet({folder, onRename, onToggleBlock, onDelete, onClose}) {
+  const [name, setName] = useState('');
+  const [renaming, setRenaming] = useState(false);
+  const id = folder ? folder.id : null;
+  useEffect(() => setRenaming(false), [id]);
+  if (!folder) return null;
+  const save = () => {
+    onRename(name.trim() || folder.name);
+    setRenaming(false);
+  };
+  return (
+    <BottomSheet
+      visible={!!folder}
+      onClose={onClose}
+      title={folder.name}
+      subtitle={`${folder.apps.length} ${folder.apps.length === 1 ? 'app' : 'apps'}`}>
+      <SheetRow
+        label="Block every app in this folder"
+        onPress={onToggleBlock}
+        accessibilityState={{checked: !!folder.blocked}}
+        right={<Toggle on={!!folder.blocked} />}
+      />
+      {renaming ? (
+        <View style={styles.renameRow}>
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={setName}
+            autoFocus
+            accessibilityLabel="Folder name"
+            returnKeyType="done"
+            onSubmitEditing={save}
+          />
+          <Pressable onPress={save} accessibilityRole="button" style={styles.save}>
+            <Text style={styles.saveText}>Save</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <SheetRow
+          label="Rename"
+          onPress={() => {
+            setName(folder.name);
+            setRenaming(true);
+          }}
+        />
+      )}
+      <SheetRow label="Delete folder (apps stay installed)" onPress={onDelete} />
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  renameRow: {flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8},
+  input: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 2,
+    borderColor: '#141414',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    color: '#141414',
+  },
+  save: {
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    backgroundColor: '#141414',
+    justifyContent: 'center',
+  },
+  saveText: {color: '#FFFFFF', fontSize: 15, fontWeight: '700'},
+});

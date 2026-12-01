@@ -1,9 +1,18 @@
 import React from 'react';
-import {Modal, View, Pressable, Text, StyleSheet} from 'react-native';
+import {
+  Modal,
+  View,
+  Pressable,
+  Text,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+} from 'react-native';
 
 // Plain bottom sheet used for blocking and mode choice, instead of system
 // pop-up dialogs.
-export default function BottomSheet({visible, onClose, title, subtitle, children}) {
+export default function BottomSheet({visible, onClose, title, subtitle, children, scroll = false}) {
+  const {height} = useWindowDimensions();
   return (
     <Modal
       visible={visible}
@@ -22,7 +31,13 @@ export default function BottomSheet({visible, onClose, title, subtitle, children
           <View style={styles.handle} />
           {title ? <Text style={styles.title}>{title}</Text> : null}
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          {children}
+          {scroll ? (
+            <ScrollView style={{maxHeight: height * 0.6}} keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+          ) : (
+            children
+          )}
         </View>
       </View>
     </Modal>
