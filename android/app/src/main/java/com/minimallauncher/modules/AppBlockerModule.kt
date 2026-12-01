@@ -23,6 +23,8 @@ import com.facebook.react.bridge.ReadableArray
 import com.minimallauncher.service.AppBlockerService
 import com.minimallauncher.service.FocusAccessibilityService
 import com.minimallauncher.service.FocusRules
+import com.minimallauncher.service.Grayscale
+import com.minimallauncher.service.NotificationFilterService
 import com.minimallauncher.service.LauncherConfig
 import com.minimallauncher.security.PinSecurity
 
@@ -501,6 +503,53 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         val service = FocusAccessibilityService.instance
         if (service != null && service.lockScreen()) promise.resolve(true)
         else promise.reject("ERR_NO_ACCESSIBILITY", "Turn on the focus helper in Accessibility settings.")
+    }
+
+    // ---- Notification filter -------------------------------------------------
+
+    private fun notificationAccessGranted(): Boolean =
+        androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(reactApplicationContext)
+            .contains(reactApplicationContext.packageName)
+
+    @ReactMethod
+    fun isNotificationAccessEnabled(promise: Promise) {
+        promise.resolve(notificationAccessGranted())
+    }
+
+    @ReactMethod
+    fun openNotificationAccessSettings(promise: Promise) {
+        try {
+            launchIntent(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject("ERR_SETTINGS", e)
+        }
+    }
+
+    /** Resolves the hidden notifications as a JSON string, newest first. */
+    @ReactMethod
+    fun getFilteredNotifications(promise: Promise) {
+        promise.resolve(prefs().getString(NotificationFilterService.FILTERED_KEY, "[]"))
+    }
+
+    @ReactMethod
+    fun clearFilteredNotifications(promise: Promise) {
+        prefs().edit().remove(NotificationFilterService.FILTERED_KEY).apply()
+        promise.resolve(null)
+    }
+
+    // ---- Grayscale --------------------------------------------------------
+
+    /** Whether the one-time adb grant for grayscale has been done. */
+    @ReactMethod
+    fun canSetGrayscale(promise: Promise) {
+        promise.resolve(Grayscale.canWrite(reactApplicationContext))
+    }
+
+    @ReactMethod
+    fun setGrayscale(on: Boolean, promise: Promise) {
+        if (Grayscale.set(reactApplicationContext, on)) promise.resolve(true)
+        else promise.reject("ERR_GRAYSCALE", "Grayscale needs a one-time permission from a computer.")
     }
 
     // ---- System default apps ----------------------------------------------

@@ -38,3 +38,20 @@ test('minutes left rounds up and never shows 0', () => {
   expect(isStrictError({code: 'ERR_STRICT'})).toBe(true);
   expect(isStrictError(new Error('x'))).toBe(false);
 });
+
+test('turning the notification filter on keeps calls, messages and the clock', () => {
+  const {defaultAllowed} = require('../src/utils/settings');
+  const apps = [
+    {packageName: 'com.google.android.dialer'},
+    {packageName: 'com.google.android.apps.messaging'},
+    {packageName: 'com.whatsapp'},
+    {packageName: 'com.instagram.android'},
+    {packageName: 'com.google.android.deskclock'},
+  ].map(a => ({...a, appName: a.packageName}));
+  expect(defaultAllowed(apps)).toEqual([
+    'com.google.android.dialer',
+    'com.google.android.apps.messaging',
+    'com.whatsapp',
+    'com.google.android.deskclock',
+  ]);
+});

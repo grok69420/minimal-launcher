@@ -13,6 +13,12 @@ class LauncherConfig(
     val rules: Map<String, AppRule>,
     val blockShorts: Boolean = false,
     val blockSites: Boolean = false,
+    /** "off", "always" or "apps". */
+    val grayscale: String = "off",
+    val grayApps: Set<String> = emptySet(),
+    /** "off", "always" or "focus" (focus and sleep hours, or a focus timer). */
+    val notifFilter: String = "off",
+    val notifAllowed: Set<String> = emptySet(),
 ) {
     companion object {
         const val PREFS_NAME = "AppBlocker"
@@ -56,10 +62,22 @@ class LauncherConfig(
                     rules,
                     blockShorts = json.optBoolean("blockShorts", false),
                     blockSites = json.optBoolean("blockSites", false),
+                    grayscale = json.optString("grayscale", "off"),
+                    grayApps = strings(json, "grayApps"),
+                    notifFilter = json.optString("notifFilter", "off"),
+                    notifAllowed = strings(json, "notifAllowed"),
                 )
             } catch (e: Exception) {
                 LauncherConfig(emptySet(), emptyMap())
             }
+        }
+
+        private fun strings(json: JSONObject, key: String): Set<String> {
+            val out = mutableSetOf<String>()
+            json.optJSONArray(key)?.let { arr ->
+                for (i in 0 until arr.length()) out.add(arr.optString(i))
+            }
+            return out
         }
 
         fun tempBlocks(prefs: SharedPreferences, now: Long): Map<String, Long> =

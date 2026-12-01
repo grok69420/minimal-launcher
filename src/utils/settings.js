@@ -17,7 +17,45 @@ export const DEFAULT_SETTINGS = {
   doubleTapLock: false,
   blockShorts: false, // YouTube Shorts and Instagram Reels
   blockSites: false, // websites of blocked apps, in browsers
+  notifFilter: 'off', // 'off' | 'always' | 'focus'
+  notifAllowed: [], // apps whose notifications still show
+  grayscale: 'off', // 'off' | 'always' | 'apps'
+  grayApps: [],
 };
+
+export const NOTIF_FILTERS = [
+  {value: 'off', label: 'Off'},
+  {value: 'always', label: 'Always'},
+  {value: 'focus', label: 'During focus and sleep hours'},
+];
+
+export const GRAYSCALE = [
+  {value: 'off', label: 'Off'},
+  {value: 'always', label: 'Always'},
+  {value: 'apps', label: 'Only in chosen apps'},
+];
+
+export const GRAYSCALE_ADB =
+  'adb shell pm grant com.minimallauncher android.permission.WRITE_SECURE_SETTINGS';
+
+// Apps that should keep notifying when the filter is first turned on.
+const KEEP_NOTIFYING = [
+  'dialer',
+  'messaging',
+  'mms',
+  'contacts',
+  'calendar',
+  'deskclock',
+  'clock',
+  'whatsapp',
+  'telegram',
+  'signal',
+];
+export function defaultAllowed(apps) {
+  return apps
+    .map(a => a.packageName)
+    .filter(p => KEEP_NOTIFYING.some(word => p.toLowerCase().includes(word)));
+}
 
 const KEY = 'launcher';
 export const MAX_HOME_APPS = 7;

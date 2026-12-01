@@ -148,6 +148,11 @@ class AppBlockerService : Service() {
         val now = System.currentTimeMillis()
         notifyFocusDone(prefs, now)
         val focusRunning = LauncherConfig.focusUntil(prefs) > now
+        val config = LauncherConfig.read(prefs)
+        val foregroundPackage = getForegroundPackage()
+        if (foregroundPackage != null && foregroundPackage !in passThrough) {
+            applyGrayscale(config, foregroundPackage)
+        }
         if (!prefs.getBoolean(BLOCKING_ENABLED_KEY, true) && !focusRunning) {
             currentApp = null
             removeOverlay()
@@ -155,9 +160,7 @@ class AppBlockerService : Service() {
             return
         }
 
-        val foregroundPackage = getForegroundPackage() ?: return
-        if (foregroundPackage in passThrough) return
-        val config = LauncherConfig.read(prefs)
+        if (foregroundPackage == null || foregroundPackage in passThrough) return
         if (foregroundPackage != currentApp) onAppChanged(prefs, config, foregroundPackage, now)
         if (foregroundPackage == myPackageName) {
             removeOverlay()
@@ -208,7 +211,21 @@ class AppBlockerService : Service() {
         sessionLimitMs = 0L
     }
 
-    private var focusDoneShown = false
+    // Last grayscale state this service set, so the setting is only written
+    // when it changes.
+    private var grayApplied: Boolean? = null
+
+    private fun applyGrayscale(config: LauncherConfig, foreground: String) {
+        val wanted = Grayscale.wanted(config.grayscale, config.grayApps, foreground)
+        if (wanted == null) {
+            // Switched off in the launcher: undo what this service did.
+            if (grayApplied == true) Grayscale.set(this, false)
+            grayApplied = null
+            return
+        }
+        if (wanted == grayApplied) return
+        if (Grayscale.set(this, wanted)) grayApplied = wanted
+    }
 
     private fun notifyFocusDone(prefs: android.content.SharedPreferences, now: Long) {
         val until = LauncherConfig.focusUntil(prefs)

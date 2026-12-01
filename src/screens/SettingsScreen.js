@@ -1,9 +1,15 @@
 import React, {useState, useEffect, useMemo} from 'react';
-import {View, Text, Pressable, ScrollView, StyleSheet, AppState} from 'react-native';
+import {View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert} from 'react-native';
 import {
   getInstalledApps,
   isAccessibilityEnabled,
   openAccessibilitySettings,
+  isNotificationAccessEnabled,
+  openNotificationAccessSettings,
+  getFilteredNotifications,
+  clearFilteredNotifications,
+  canSetGrayscale,
+  setGrayscale,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import ChoiceSheet from '../components/ChoiceSheet';
@@ -18,7 +24,12 @@ import {
   FONT_ORDER,
   TEXT_SCALES,
   withNames,
+  NOTIF_FILTERS,
+  GRAYSCALE,
+  GRAYSCALE_ADB,
+  defaultAllowed,
 } from '../utils/settings';
+import NotificationsSheet from '../components/NotificationsSheet';
 import {STRICT_CHOICES, strictChoice} from '../utils/rules';
 
 const noop = () => {};
@@ -34,11 +45,27 @@ export default function SettingsScreen({
   const [open, setOpen] = useState(null);
   const [helperOn, setHelperOn] = useState(false);
 
+  const [notifAccess, setNotifAccess] = useState(false);
+  const [hiddenNotifs, setHiddenNotifs] = useState([]);
+  const [grayAllowed, setGrayAllowed] = useState(false);
+
   const checkHelper = () =>
     Promise.resolve()
-      .then(() => isAccessibilityEnabled())
-      .then(v => setHelperOn(!!v))
-      .catch(reportTo('settings.a11y'));
+      .then(() =>
+        Promise.all([
+          isAccessibilityEnabled(),
+          isNotificationAccessEnabled(),
+          getFilteredNotifications(),
+          canSetGrayscale(),
+        ]),
+      )
+      .then(([a11y, notif, list, gray]) => {
+        setHelperOn(!!a11y);
+        setNotifAccess(!!notif);
+        setHiddenNotifs(list || []);
+        setGrayAllowed(!!gray);
+      })
+      .catch(reportTo('settings.status'));
   useEffect(() => {
     checkHelper();
     const sub = AppState.addEventListener('change', s => s === 'active' && checkHelper());
@@ -76,6 +103,17 @@ export default function SettingsScreen({
     },
     font: {title: 'Font', options: fonts},
     textScale: {title: 'Text size', options: TEXT_SCALES},
+    notifFilter: {
+      title: 'Notification filter',
+      subtitle:
+        'Hides notifications from apps you didn’t allow. Calls and alarms always come through.',
+      options: NOTIF_FILTERS,
+    },
+    grayscale: {
+      title: 'Grayscale',
+      subtitle: 'Turns the screen black and white, so apps are less tempting.',
+      options: GRAYSCALE,
+    },
     strict: {
       title: 'Strict mode',
       subtitle:
@@ -98,7 +136,25 @@ export default function SettingsScreen({
   const fg = {color: mode.panelFg};
 
   const pick = (key, value) => {
-    if (key === 'strict') {
+    if (key === 'notifFilter') {
+      const patch = {notifFilter: value};
+      if (value !== 'off' && !settings.notifAllowed.length)
+        patch.notifAllowed = defaultAllowed(apps);
+      updateSettings(patch);
+      if (value !== 'off' && !notifAccess) {
+        openNotificationAccessSettings().catch(reportTo('settings.notif'));
+      }
+    } else if (key === 'grayscale') {
+      updateSettings({grayscale: value});
+      if (value !== 'off' && !grayAllowed) {
+        Alert.alert(
+          'One step on a computer',
+          `Android only lets a computer allow grayscale. Connect the phone with USB debugging on and run:\n\n${GRAYSCALE_ADB}\n\nYou only need to do this once.`,
+        );
+      } else if (value !== 'apps') {
+        setGrayscale(value === 'always').catch(reportTo('settings.gray'));
+      }
+    } else if (key === 'strict') {
       const c = STRICT_CHOICES.find(x => x.value === value);
       updateSettings({strictModes: c ? c.modes : []});
     } else updateSettings({[key]: value});
@@ -203,6 +259,58 @@ export default function SettingsScreen({
           onPress={() => setOpen('hidden')}
         />
 
+        <SettingSection fg={mode.panelFg} title="Distractions" />
+        <SettingRow
+          fg={mode.panelFg}
+          label="Notification filter"
+          value={labelOf(NOTIF_FILTERS, settings.notifFilter)}
+          onPress={() => setOpen('notifFilter')}
+        />
+        {settings.notifFilter !== 'off' ? (
+          <>
+            <SettingRow
+              fg={mode.panelFg}
+              label="Apps that can notify"
+              value={String(settings.notifAllowed.length)}
+              onPress={() => setOpen('notifAllowed')}
+            />
+            <SettingRow
+              fg={mode.panelFg}
+              label="Hidden notifications"
+              value={String(hiddenNotifs.length)}
+              onPress={() => setOpen('hiddenNotifs')}
+            />
+            {!notifAccess ? (
+              <SettingRow
+                fg={mode.panelFg}
+                label="Notification access"
+                value="Off, tap to turn on"
+                onPress={() => openNotificationAccessSettings().catch(reportTo('settings.notif'))}
+              />
+            ) : null}
+          </>
+        ) : null}
+        <SettingRow
+          fg={mode.panelFg}
+          label="Grayscale"
+          value={labelOf(GRAYSCALE, settings.grayscale)}
+          onPress={() => setOpen('grayscale')}
+        />
+        {settings.grayscale === 'apps' ? (
+          <SettingRow
+            fg={mode.panelFg}
+            label="Grayscale apps"
+            value={String(settings.grayApps.length)}
+            onPress={() => setOpen('grayApps')}
+          />
+        ) : null}
+        {settings.grayscale !== 'off' && !grayAllowed ? (
+          <Text style={[styles.note, {color: mode.panelFg}]} selectable>
+            Grayscale needs a one-time step on a computer. With USB debugging on, run:{'\n'}
+            {GRAYSCALE_ADB}
+          </Text>
+        ) : null}
+
         <SettingSection fg={mode.panelFg} title="Look" />
         <SettingRow
           fg={mode.panelFg}
@@ -278,6 +386,37 @@ export default function SettingsScreen({
         multi
         selected={settings.hidden}
         onPick={v => pick('hidden', v)}
+        onClose={() => setOpen(null)}
+      />
+      <AppPickerSheet
+        visible={open === 'notifAllowed'}
+        title="Apps that can notify"
+        subtitle="Everything else is hidden while the filter is on."
+        apps={named}
+        multi
+        selected={settings.notifAllowed}
+        onPick={v => pick('notifAllowed', v)}
+        onClose={() => setOpen(null)}
+      />
+      <AppPickerSheet
+        visible={open === 'grayApps'}
+        title="Grayscale apps"
+        subtitle="The screen turns black and white while one of these is open."
+        apps={named}
+        multi
+        selected={settings.grayApps}
+        onPick={v => pick('grayApps', v)}
+        onClose={() => setOpen(null)}
+      />
+      <NotificationsSheet
+        visible={open === 'hiddenNotifs'}
+        items={hiddenNotifs}
+        appName={pkg => (named.find(x => x.packageName === pkg) || {appName: pkg}).appName}
+        onClear={() =>
+          clearFilteredNotifications()
+            .then(() => setHiddenNotifs([]))
+            .catch(reportTo('settings.clearNotifs'))
+        }
         onClose={() => setOpen(null)}
       />
     </View>
