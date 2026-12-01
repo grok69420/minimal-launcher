@@ -29,6 +29,21 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 errors = []
 
+# Field types the Android app (Model.kt) expects; anything else makes it reject the download.
+_S = {
+    "modules":  dict(ints=["order"], known={"title","vol","blurb"}),
+    "lessons":  dict(ints=["order"], link_list=["sources"], str_lists=["body","keyPoints"], known={"module","title","summary","updated","plain"}),
+    "cases":    dict(ints=["year"], one_link=["src"], str_lists=["tags"], known={"name","court","date","citation","module","status","facts","held","why"}),
+    "gaps":     dict(ints=["order"], link_list=["src"], known={"module","title","status","gap","used","closed","today"}),
+    "stories":  dict(ints=["order","year"], link_list=["src"], known={"short","name","who","country","kind","outcome","what","move","lesson","apply","status","checked"}),
+    "traps":    dict(ints=["order"], known={"clause","looks","risk","ask","india","seen"}),
+    "quiz":     dict(ints=["a"], str_lists=["opts"], known={"module","q","why"}),
+    "updates":  dict(one_link=["src"], known={"date","kind","module","title","summary"}),
+    "glossary": dict(str_lists=["aliases"], known={"term","plain"}),
+    "palettes": dict(ints=["order"], link_list=["src"], known={"brand","title","mood","use","guardrail","basis"}),
+}
+SHAPE = {c: {**v, "non_str": set()} for c, v in _S.items()}
+
 def err(msg): errors.append(msg)
 
 def links(v):
@@ -68,6 +83,21 @@ def main(base_path, patch_dir, out_path):
             if c != "modules" and "module" in d and d["module"] not in mods: err(f"{c}/{i}: unknown module {d['module']}")
             for l in links(d.get("src")) + links(d.get("sources")):
                 if not isinstance(l, dict) or not str(l.get("u", "")).startswith("https://"): err(f"{c}/{i}: link must be https: {l}")
+        # Shape checks that mirror the app's data model (Model.kt). A wrong JSON type makes the app
+        # reject the WHOLE download, so the phone silently stays on an old library (bug of 27 Nov-1 Dec 2026).
+        for d in lib[c]:
+            i = d.get("id")
+            for f in SHAPE.get(c, {}).get("one_link", []):
+                if f in d and d[f] is not None and not isinstance(d[f], dict): err(f"{c}/{i}: {f} must be ONE link object {{t,u}}, not {type(d[f]).__name__} (the app model allows only one)")
+            for f in SHAPE.get(c, {}).get("link_list", []):
+                if f in d and not (isinstance(d[f], list) and all(isinstance(x, dict) for x in d[f])): err(f"{c}/{i}: {f} must be a list of link objects")
+            for f in SHAPE.get(c, {}).get("ints", []):
+                if f in d and (isinstance(d[f], bool) or not isinstance(d[f], int)): err(f"{c}/{i}: {f} must be a whole number")
+            for f in SHAPE.get(c, {}).get("str_lists", []):
+                if f in d and not (isinstance(d[f], list) and all(isinstance(x, str) for x in d[f])): err(f"{c}/{i}: {f} must be a list of text")
+            for f, v in d.items():
+                if f not in SHAPE.get(c, {}).get("non_str", set()) and f != "id" and f in SHAPE.get(c, {}).get("known", set()) and not isinstance(v, str):
+                    err(f"{c}/{i}: {f} must be text")
         if c == "quiz":
             for d in lib[c]:
                 if not isinstance(d.get("opts"), list) or not isinstance(d.get("a"), int) or not 0 <= d["a"] < len(d["opts"]):
