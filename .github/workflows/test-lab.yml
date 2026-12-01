@@ -115,7 +115,7 @@ jobs:
             M=$(grep -o 'matrix-[a-z0-9]*' run.log | head -1)
             [ -n "$M" ] && curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
               "https://testing.googleapis.com/v1/projects/$GCP_PROJECT_ID/testMatrices/$M" \
-              | python3 -c 'import json,sys; d=json.load(sys.stdin); print("MATRIX", d.get("state"), d.get("invalidMatrixDetails"), d.get("outcomeSummary"))'
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); print("MATRIX", json.dumps({k: d.get(k) for k in ("state", "invalidMatrixDetails", "outcomeSummary", "extendedInvalidMatrixDetails")}), json.dumps([(e.get("state"), e.get("environment")) for e in d.get("testExecutions", [])])[:1500])'
           fi
           BUCKET=$(grep -o 'storage/browser/[^/]*' run.log | head -1 | cut -d/ -f3)
           echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
