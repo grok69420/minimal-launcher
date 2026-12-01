@@ -5,6 +5,7 @@ import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
 import PermissionsScreen from './src/screens/PermissionsScreen';
 import PinScreen from './src/screens/PinScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 import FadeInView from './src/components/FadeInView';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import SystemBarsFrame from './src/components/SystemBarsFrame';
@@ -13,11 +14,8 @@ import {reportTo} from './src/utils/report';
 import {colors} from './src/theme';
 import {MODES, scheduledMode} from './src/utils/modes';
 import {backTarget, HOME_PRESSED_EVENT} from './src/utils/navigation';
-import {
-  hasPin,
-  getPermissionStatus,
-  startBlockerService,
-} from './src/utils/nativeApi';
+import {DEFAULT_SETTINGS, loadSettings, saveSettings, themedMode} from './src/utils/settings';
+import {hasPin, getPermissionStatus, startBlockerService} from './src/utils/nativeApi';
 
 export default function App() {
   return (
@@ -32,6 +30,18 @@ function Launcher() {
   const [pendingAfterPin, setPendingAfterPin] = useState('blocked');
   const [now, setNow] = useState(new Date());
   const [modeOverride, setModeOverride] = useState(null);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    loadSettings().then(setSettings).catch(reportTo('settings.load'));
+  }, []);
+  const updateSettings = useCallback(patch => {
+    setSettings(s => {
+      const next = {...s, ...patch};
+      saveSettings(next).catch(reportTo('settings.save'));
+      return next;
+    });
+  }, []);
 
   // Tick the clock and re-evaluate the focus-mode schedule.
   useEffect(() => {
@@ -48,7 +58,7 @@ function Launcher() {
       setOverrideFor(null);
     }
   }, [scheduledKey, overrideFor]);
-  const mode = MODES[modeOverride || scheduledKey];
+  const mode = themedMode(MODES[modeOverride || scheduledKey], settings.theme);
   const pickMode = useCallback(
     key => {
       setModeOverride(key === scheduledKey ? null : key);
@@ -110,13 +120,30 @@ function Launcher() {
         now={now}
         onPickMode={pickMode}
         homePresses={homePresses}
+        settings={settings}
       />
     );
-  else if (screen === 'drawer')
-    content = <AppDrawerScreen navigate={navigate} mode={mode} />;
+  else if (screen === 'drawer' || screen === 'search')
+    content = (
+      <AppDrawerScreen
+        navigate={navigate}
+        mode={mode}
+        settings={settings}
+        updateSettings={updateSettings}
+        autoFocus={screen === 'search'}
+      />
+    );
+  else if (screen === 'settings')
+    content = (
+      <SettingsScreen
+        navigate={navigate}
+        mode={mode}
+        settings={settings}
+        updateSettings={updateSettings}
+      />
+    );
   else if (screen === 'blocked') content = <BlockedAppsScreen navigate={navigate} />;
-  else if (screen === 'permissions')
-    content = <PermissionsScreen navigate={navigate} />;
+  else if (screen === 'permissions') content = <PermissionsScreen navigate={navigate} />;
   else if (screen === 'pinVerify')
     content = (
       <PinScreen
@@ -135,13 +162,15 @@ function Launcher() {
     );
 
   const barColor =
-    screen === 'home' ? mode.bg : screen === 'drawer' ? mode.panel : colors.bg;
+    screen === 'home'
+      ? mode.bg
+      : ['drawer', 'search', 'settings'].includes(screen)
+      ? mode.panel
+      : colors.bg;
   return (
     <SystemBarsFrame color={barColor}>
       <StatusBar
-        barStyle={
-          screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'
-        }
+        barStyle={screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'}
       />
       <ErrorBoundary onRestart={() => setScreen('home')}>
         <FadeInView key={screen} style={styles.fill}>

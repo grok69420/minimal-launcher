@@ -1,0 +1,139 @@
+import {getSetting, setSetting} from './nativeApi';
+
+// Launcher preferences, saved as one JSON string on the device.
+export const DEFAULT_SETTINGS = {
+  swipeUp: 'apps', // 'apps' | 'search' | 'web'
+  clockApp: null, // package, or null for the system clock
+  phoneApp: null,
+  cameraApp: null,
+  homeApps: null, // list of packages, or null to pick automatically
+  names: {}, // package -> name the user chose
+  hidden: [], // packages left out of the app list
+  theme: 'modes',
+  font: 'system',
+  textScale: 1,
+};
+
+const KEY = 'launcher';
+export const MAX_HOME_APPS = 7;
+
+export function parseSettings(raw) {
+  let value = {};
+  try {
+    value = raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    value = {};
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) value = {};
+  return {...DEFAULT_SETTINGS, ...value};
+}
+
+export const loadSettings = () =>
+  Promise.resolve()
+    .then(() => getSetting(KEY))
+    .then(parseSettings);
+export const saveSettings = settings => setSetting(KEY, JSON.stringify(settings));
+
+// Apps with the user's names, sorted by the name shown.
+export function withNames(apps, names = {}) {
+  return apps
+    .map(a => (names[a.packageName] ? {...a, appName: names[a.packageName]} : a))
+    .sort((a, b) => a.appName.localeCompare(b.appName));
+}
+
+export const SWIPE_UP = [
+  {value: 'apps', label: 'All apps'},
+  {value: 'search', label: 'Search apps'},
+  {value: 'web', label: 'Web search'},
+];
+
+// 'modes' keeps each focus mode's own colour; the others use one colour all
+// day.
+export const THEMES = {
+  modes: {label: 'Change with the mode'},
+  orange: {
+    label: 'Orange',
+    colors: {
+      bg: '#FF5A1F',
+      fg: '#141414',
+      panel: '#141414',
+      panelFg: '#FF5A1F',
+    },
+  },
+  blue: {
+    label: 'Blue',
+    colors: {
+      bg: '#2B4BFF',
+      fg: '#FFFFFF',
+      panel: '#0E1A66',
+      panelFg: '#FFFFFF',
+    },
+  },
+  green: {
+    label: 'Green',
+    colors: {
+      bg: '#00C26E',
+      fg: '#141414',
+      panel: '#0B2A1C',
+      panelFg: '#5CF0AE',
+    },
+  },
+  pink: {
+    label: 'Pink',
+    colors: {
+      bg: '#FF4FA3',
+      fg: '#141414',
+      panel: '#2A0B1C',
+      panelFg: '#FF8CC4',
+    },
+  },
+  black: {
+    label: 'Black',
+    colors: {
+      bg: '#000000',
+      fg: '#FFFFFF',
+      panel: '#000000',
+      panelFg: '#FFFFFF',
+    },
+  },
+  paper: {
+    label: 'Paper',
+    colors: {
+      bg: '#F2EFE6',
+      fg: '#141414',
+      panel: '#141414',
+      panelFg: '#F2EFE6',
+    },
+  },
+};
+export const THEME_ORDER = ['modes', 'orange', 'blue', 'green', 'pink', 'black', 'paper'];
+
+export function themedMode(mode, theme) {
+  const t = THEMES[theme];
+  return t && t.colors ? {...mode, ...t.colors} : mode;
+}
+
+// Font families every Android phone ships.
+export const FONTS = {
+  system: {label: 'System', family: undefined},
+  light: {label: 'Light', family: 'sans-serif-light'},
+  condensed: {label: 'Condensed', family: 'sans-serif-condensed'},
+  serif: {label: 'Serif', family: 'serif'},
+  mono: {label: 'Mono', family: 'monospace'},
+};
+export const FONT_ORDER = ['system', 'light', 'condensed', 'serif', 'mono'];
+
+export const TEXT_SCALES = [
+  {value: 0.85, label: 'Small'},
+  {value: 1, label: 'Default'},
+  {value: 1.15, label: 'Large'},
+  {value: 1.3, label: 'Extra large'},
+];
+
+// Text style for a base size, with the user's font and size.
+export function textStyle(settings, size) {
+  const family = (FONTS[settings.font] || FONTS.system).family;
+  const style = {fontSize: Math.round(size * (settings.textScale || 1))};
+  if (family) style.fontFamily = family;
+  return style;
+}

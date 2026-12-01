@@ -1,12 +1,16 @@
 package com.minimallauncher.modules
 
 import android.app.AppOpsManager
+import android.app.SearchManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.AlarmClock
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -29,6 +33,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val PIN_HASH_KEY = "pinHash"
         const val PIN_FAILURES_KEY = "pinFailures"
         const val PIN_LOCK_KEY = "pinLock"
+        const val SETTING_PREFIX = "setting."
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -349,6 +354,50 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             .remove(PIN_LOCK_KEY)
             .apply()
         promise.resolve(true)
+    }
+
+    // ---- Launcher settings ------------------------------------------------
+    // JSON strings owned by JS. Kept in the blocker's prefs so the service
+    // can read the parts it needs.
+
+    @ReactMethod
+    fun getSetting(key: String, promise: Promise) {
+        promise.resolve(prefs().getString(SETTING_PREFIX + key, null))
+    }
+
+    @ReactMethod
+    fun setSetting(key: String, value: String?, promise: Promise) {
+        val edit = prefs().edit()
+        if (value == null) edit.remove(SETTING_PREFIX + key) else edit.putString(SETTING_PREFIX + key, value)
+        edit.apply()
+        promise.resolve(true)
+    }
+
+    // ---- System default apps ----------------------------------------------
+
+    @ReactMethod
+    fun openDefault(kind: String, promise: Promise) {
+        val intents = when (kind) {
+            "clock" -> listOf(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+            "phone" -> listOf(Intent(Intent.ACTION_DIAL))
+            "camera" -> listOf(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+            "websearch" -> listOf(
+                Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, ""),
+                Intent(Intent.ACTION_ASSIST),
+            )
+            else -> return promise.reject("ERR_KIND", "Unknown kind: $kind")
+        }
+        for (intent in intents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                reactApplicationContext.startActivity(intent)
+                promise.resolve(null)
+                return
+            } catch (e: ActivityNotFoundException) {
+                // try the next one
+            }
+        }
+        promise.reject("ERR_LAUNCH", "No app for $kind")
     }
 
     // ---- Launch an app ----------------------------------------------------

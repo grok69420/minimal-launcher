@@ -1,24 +1,21 @@
 import React, {useState, useEffect, useCallback, useRef, useMemo} from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  Pressable,
-  TextInput,
-  StyleSheet,
-  PanResponder,
-} from 'react-native';
-import {
-  getInstalledApps,
-  getBlockedApps,
-  setBlockedApps,
-  launchApp,
-} from '../utils/nativeApi';
+import {View, Text, FlatList, Pressable, TextInput, StyleSheet, PanResponder} from 'react-native';
+import {getInstalledApps, getBlockedApps, setBlockedApps, launchApp} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import AppSheet from '../components/AppSheet';
+import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
 
-export default function AppDrawerScreen({navigate, mode}) {
-  const [apps, setApps] = useState([]);
+const noop = () => {};
+
+export default function AppDrawerScreen({
+  navigate,
+  mode,
+  settings = DEFAULT_SETTINGS,
+  updateSettings = noop,
+  autoFocus = false,
+}) {
+  const [rawApps, setApps] = useState([]);
+  const [showHidden, setShowHidden] = useState(false);
   const [blocked, setBlocked] = useState(new Set());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -27,15 +24,42 @@ export default function AppDrawerScreen({navigate, mode}) {
   useEffect(() => {
     Promise.all([getInstalledApps(), getBlockedApps()])
       .then(([appList, blockedList]) => {
-        setApps(appList.sort((a, b) => a.appName.localeCompare(b.appName)));
+        setApps(appList);
         setBlocked(new Set(blockedList));
       })
       .catch(reportTo('drawer.load'))
       .finally(() => setLoading(false));
   }, []);
 
+  const hiddenSet = useMemo(() => new Set(settings.hidden), [settings.hidden]);
+  const named = useMemo(() => withNames(rawApps, settings.names), [rawApps, settings.names]);
+  const hiddenCount = named.filter(a => hiddenSet.has(a.packageName)).length;
+  const apps = showHidden ? named : named.filter(a => !hiddenSet.has(a.packageName));
   const q = search.trim().toLowerCase();
   const filtered = q ? apps.filter(a => a.appName.toLowerCase().includes(q)) : apps;
+
+  const rename = useCallback(
+    (app, name) => {
+      const names = {...settings.names};
+      if (name) names[app.packageName] = name;
+      else delete names[app.packageName];
+      updateSettings({names});
+      setSheetApp(null);
+    },
+    [settings.names, updateSettings],
+  );
+
+  const toggleHide = useCallback(
+    app => {
+      const pkg = app.packageName;
+      const hidden = settings.hidden.includes(pkg)
+        ? settings.hidden.filter(p => p !== pkg)
+        : [...settings.hidden, pkg];
+      updateSettings({hidden});
+      setSheetApp(null);
+    },
+    [settings.hidden, updateSettings],
+  );
 
   const open = useCallback(
     app => {
@@ -62,8 +86,7 @@ export default function AppDrawerScreen({navigate, mode}) {
 
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        g.dy > 15 && Math.abs(g.dy) > Math.abs(g.dx),
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 15 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderRelease: (_, g) => {
         if (g.dy > 80) navigate('home');
       },
@@ -71,6 +94,7 @@ export default function AppDrawerScreen({navigate, mode}) {
   ).current;
 
   const fg = useMemo(() => ({color: mode.panelFg}), [mode.panelFg]);
+  const nameStyle = useMemo(() => textStyle(settings, 22), [settings]);
 
   const renderItem = useCallback(
     ({item}) => {
@@ -83,11 +107,14 @@ export default function AppDrawerScreen({navigate, mode}) {
             accessibilityRole="button"
             accessibilityHint={isBlocked ? 'Blocked app' : undefined}
             style={[styles.rowMain, isBlocked && styles.dim]}>
-            <Text style={[styles.appName, fg]} numberOfLines={1}>
+            <Text style={[styles.appName, nameStyle, fg]} numberOfLines={1}>
               {item.appName}
             </Text>
             {isBlocked ? (
               <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Blocked</Text>
+            ) : null}
+            {hiddenSet.has(item.packageName) ? (
+              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Hidden</Text>
             ) : null}
           </Pressable>
           <Pressable
@@ -100,7 +127,7 @@ export default function AppDrawerScreen({navigate, mode}) {
         </View>
       );
     },
-    [blocked, open, fg, mode.panelFg],
+    [blocked, open, fg, mode.panelFg, nameStyle, hiddenSet],
   );
 
   return (
@@ -122,6 +149,7 @@ export default function AppDrawerScreen({navigate, mode}) {
           onChangeText={setSearch}
           // No autoFocus: an open keyboard takes the first Back press, so
           // Back looked broken. Tap the field to search.
+          autoFocus={autoFocus}
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="go"
@@ -131,9 +159,7 @@ export default function AppDrawerScreen({navigate, mode}) {
         />
       </View>
       <Text style={[styles.count, fg]}>
-        {loading
-          ? 'Loading apps'
-          : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
+        {loading ? 'Loading apps' : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
       </Text>
       <FlatList
         data={filtered}
@@ -142,12 +168,28 @@ export default function AppDrawerScreen({navigate, mode}) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
+        ListFooterComponent={
+          hiddenCount > 0 && !q ? (
+            <Pressable
+              onPress={() => setShowHidden(v => !v)}
+              accessibilityRole="button"
+              style={styles.hiddenToggle}>
+              <Text style={[styles.count, fg]}>
+                {showHidden ? 'Leave out hidden apps' : `Show ${hiddenCount} hidden`}
+              </Text>
+            </Pressable>
+          ) : null
+        }
       />
       <AppSheet
         app={sheetApp}
         blocked={!!sheetApp && blocked.has(sheetApp.packageName)}
+        hidden={!!sheetApp && hiddenSet.has(sheetApp.packageName)}
+        customName={!!sheetApp && !!settings.names[sheetApp.packageName]}
         onOpen={() => sheetApp && open(sheetApp)}
         onToggleBlock={() => sheetApp && toggleBlock(sheetApp)}
+        onRename={name => sheetApp && rename(sheetApp, name)}
+        onToggleHide={() => sheetApp && toggleHide(sheetApp)}
         onClose={() => setSheetApp(null)}
       />
     </View>
@@ -156,8 +198,18 @@ export default function AppDrawerScreen({navigate, mode}) {
 
 const styles = StyleSheet.create({
   container: {flex: 1, paddingTop: 48},
-  header: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8},
-  back: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   backText: {fontSize: 28, lineHeight: 30},
   search: {
     flex: 1,
@@ -199,6 +251,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  more: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  hiddenToggle: {minHeight: 48, justifyContent: 'center'},
+  more: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   moreText: {fontSize: 20, fontWeight: '700'},
 });

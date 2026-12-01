@@ -43,3 +43,14 @@ export const hasPin = () => AppBlockerModule.hasPin();
 export const setPin = pin => AppBlockerModule.setPin(pin);
 export const verifyPin = pin => AppBlockerModule.verifyPin(pin);
 export const clearPin = () => AppBlockerModule.clearPin();
+
+// ---- Launcher settings (one JSON string per key) --------------------------
+export const getSetting = key => AppBlockerModule.getSetting(key);
+export const setSetting = (key, value) => AppBlockerModule.setSetting(key, value);
+
+// ---- System apps and shortcuts ---------------------------------------------
+// kind: 'clock' | 'phone' | 'camera' | 'websearch'
+export const openDefault = kind => AppBlockerModule.openDefault(kind);
+export const getShortcuts = packageName => InstalledAppsModule.getShortcuts(packageName);
+export const startShortcut = (packageName, id) =>
+  InstalledAppsModule.startShortcut(packageName, id);

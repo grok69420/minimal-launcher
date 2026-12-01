@@ -12,6 +12,8 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 jest.mock('../src/utils/nativeApi', () => ({
+  getSetting: jest.fn(() => Promise.resolve(null)),
+  setSetting: jest.fn(() => Promise.resolve(true)),
   getInstalledApps: jest.fn(() => Promise.resolve([{packageName: 'a.notes', appName: 'Notes'}])),
   getBlockedApps: jest.fn(() => Promise.resolve([])),
   setBlockedApps: jest.fn(() => Promise.resolve()),
