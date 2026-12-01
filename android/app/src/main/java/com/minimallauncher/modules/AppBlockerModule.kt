@@ -21,6 +21,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.minimallauncher.service.AppBlockerService
+import com.minimallauncher.service.FocusAccessibilityService
 import com.minimallauncher.service.FocusRules
 import com.minimallauncher.service.LauncherConfig
 import com.minimallauncher.security.PinSecurity
@@ -290,6 +291,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             putBoolean("notifications", notificationsGranted())
             putBoolean("batteryOptIgnored", batteryOptIgnored())
             putBoolean("defaultLauncher", defaultLauncherGranted())
+            putBoolean("accessibility", accessibilityGranted())
         }
         promise.resolve(map)
     }
@@ -463,6 +465,42 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
                 putBoolean("strict", LauncherConfig.isStrictNow(prefs, now))
             },
         )
+    }
+
+    // ---- Accessibility helper ----------------------------------------------
+
+    private fun accessibilityGranted(): Boolean {
+        val enabled = Settings.Secure.getString(
+            reactApplicationContext.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ) ?: return false
+        val me = android.content.ComponentName(reactApplicationContext, FocusAccessibilityService::class.java)
+        return enabled.split(':').any {
+            android.content.ComponentName.unflattenFromString(it) == me
+        }
+    }
+
+    @ReactMethod
+    fun isAccessibilityEnabled(promise: Promise) {
+        promise.resolve(accessibilityGranted())
+    }
+
+    @ReactMethod
+    fun openAccessibilitySettings(promise: Promise) {
+        try {
+            launchIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject("ERR_SETTINGS", e)
+        }
+    }
+
+    /** Rejects ERR_NO_ACCESSIBILITY when the helper is off or Android is older than 9. */
+    @ReactMethod
+    fun lockScreen(promise: Promise) {
+        val service = FocusAccessibilityService.instance
+        if (service != null && service.lockScreen()) promise.resolve(true)
+        else promise.reject("ERR_NO_ACCESSIBILITY", "Turn on the focus helper in Accessibility settings.")
     }
 
     // ---- System default apps ----------------------------------------------

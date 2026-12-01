@@ -8,7 +8,12 @@ import java.util.Calendar
  * The parts of the launcher settings (saved by JS as JSON) that blocking
  * needs, plus the timed blocks and focus timer that native code owns.
  */
-class LauncherConfig(val strictModes: Set<String>, val rules: Map<String, AppRule>) {
+class LauncherConfig(
+    val strictModes: Set<String>,
+    val rules: Map<String, AppRule>,
+    val blockShorts: Boolean = false,
+    val blockSites: Boolean = false,
+) {
     companion object {
         const val PREFS_NAME = "AppBlocker"
         const val SETTINGS_KEY = "setting.launcher"
@@ -46,7 +51,12 @@ class LauncherConfig(val strictModes: Set<String>, val rules: Map<String, AppRul
                         )
                     }
                 }
-                LauncherConfig(strict, rules)
+                LauncherConfig(
+                    strict,
+                    rules,
+                    blockShorts = json.optBoolean("blockShorts", false),
+                    blockSites = json.optBoolean("blockSites", false),
+                )
             } catch (e: Exception) {
                 LauncherConfig(emptySet(), emptyMap())
             }

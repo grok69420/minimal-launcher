@@ -1,5 +1,6 @@
 import React, {useState, useEffect, useRef, useCallback} from 'react';
 import {
+  Alert,
   View,
   Text,
   Pressable,
@@ -16,6 +17,8 @@ import {
   startBlockerService,
   launchApp,
   openDefault,
+  lockScreen,
+  openAccessibilitySettings,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import {clockParts, modeEndsAt} from '../utils/modes';
@@ -105,6 +108,31 @@ export default function HomeScreen({
     }),
   ).current;
 
+  // Double tap on an empty part of the home screen locks the phone.
+  const lastTap = useRef(0);
+  const onBackgroundTap = () => {
+    if (!settings.doubleTapLock) return;
+    const t = Date.now();
+    if (t - lastTap.current > 350) {
+      lastTap.current = t;
+      return;
+    }
+    lastTap.current = 0;
+    lockScreen().catch(() =>
+      Alert.alert(
+        'Turn on the focus helper',
+        'Double-tap to lock needs the Minimal Launcher focus helper in Accessibility settings (Android 9 or newer).',
+        [
+          {text: 'Not now', style: 'cancel'},
+          {
+            text: 'Open settings',
+            onPress: () => openAccessibilitySettings().catch(reportTo('home.a11y')),
+          },
+        ],
+      ),
+    );
+  };
+
   const {hh, mm} = clockParts(now);
   const dateStr = now.toLocaleDateString(undefined, {
     weekday: 'long',
@@ -137,6 +165,12 @@ export default function HomeScreen({
 
   return (
     <View style={[styles.container, {backgroundColor: mode.bg}]} {...pan.panHandlers}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onBackgroundTap}
+        accessible={false}
+        importantForAccessibility="no"
+      />
       <View style={styles.topBar}>
         <Pressable
           onPress={() => setModesOpen(true)}

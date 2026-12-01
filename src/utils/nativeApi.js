@@ -63,3 +63,8 @@ export const getTempBlocks = () => AppBlockerModule.getTempBlocks();
 export const startFocusTimer = minutes => AppBlockerModule.startFocusTimer(minutes);
 export const stopFocusTimer = () => AppBlockerModule.stopFocusTimer();
 export const getFocusState = () => AppBlockerModule.getFocusState();
+
+// ---- Accessibility helper (double-tap lock, shorts, websites) ------------
+export const isAccessibilityEnabled = () => AppBlockerModule.isAccessibilityEnabled();
+export const openAccessibilitySettings = () => AppBlockerModule.openAccessibilitySettings();
+export const lockScreen = () => AppBlockerModule.lockScreen();

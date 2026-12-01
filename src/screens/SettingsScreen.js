@@ -1,6 +1,10 @@
 import React, {useState, useEffect, useMemo} from 'react';
-import {View, Text, Pressable, ScrollView, StyleSheet} from 'react-native';
-import {getInstalledApps} from '../utils/nativeApi';
+import {View, Text, Pressable, ScrollView, StyleSheet, AppState} from 'react-native';
+import {
+  getInstalledApps,
+  isAccessibilityEnabled,
+  openAccessibilitySettings,
+} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import ChoiceSheet from '../components/ChoiceSheet';
 import AppPickerSheet from '../components/AppPickerSheet';
@@ -28,6 +32,25 @@ export default function SettingsScreen({
 }) {
   const [apps, setApps] = useState([]);
   const [open, setOpen] = useState(null);
+  const [helperOn, setHelperOn] = useState(false);
+
+  const checkHelper = () =>
+    Promise.resolve()
+      .then(() => isAccessibilityEnabled())
+      .then(v => setHelperOn(!!v))
+      .catch(reportTo('settings.a11y'));
+  useEffect(() => {
+    checkHelper();
+    const sub = AppState.addEventListener('change', s => s === 'active' && checkHelper());
+    return () => sub.remove();
+  }, []);
+
+  // Turning on a helper feature sends the user to switch the helper on first.
+  const toggleHelper = key => {
+    const on = !settings[key];
+    updateSettings({[key]: on});
+    if (on && !helperOn) openAccessibilitySettings().catch(reportTo('settings.a11y'));
+  };
 
   useEffect(() => {
     getInstalledApps()
@@ -107,6 +130,38 @@ export default function SettingsScreen({
         />
         <Text style={[styles.note, fg]}>
           Swipe right for the phone, swipe left for the camera, and tap the clock for alarms.
+        </Text>
+
+        <SettingRow
+          fg={mode.panelFg}
+          label="Double-tap to lock"
+          value={settings.doubleTapLock ? 'On' : 'Off'}
+          onPress={() => toggleHelper('doubleTapLock')}
+        />
+
+        <SettingSection fg={mode.panelFg} title="Focus helper" />
+        <SettingRow
+          fg={mode.panelFg}
+          label="Block short videos"
+          value={settings.blockShorts ? 'On' : 'Off'}
+          onPress={() => toggleHelper('blockShorts')}
+        />
+        <SettingRow
+          fg={mode.panelFg}
+          label="Block websites of blocked apps"
+          value={settings.blockSites ? 'On' : 'Off'}
+          onPress={() => toggleHelper('blockSites')}
+        />
+        <SettingRow
+          fg={mode.panelFg}
+          label="Accessibility helper"
+          value={helperOn ? 'On' : 'Off, tap to turn on'}
+          onPress={() => openAccessibilitySettings().catch(reportTo('settings.a11y'))}
+        />
+        <Text style={[styles.note, {color: mode.panelFg}]}>
+          Double-tap to lock and these two blockers need the helper. Short videos: YouTube Shorts
+          and Instagram Reels. Websites: Chrome, Firefox, Brave, Edge, Samsung Internet and
+          DuckDuckGo.
         </Text>
 
         <SettingSection fg={mode.panelFg} title="Apps" />
