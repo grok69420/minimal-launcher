@@ -110,6 +110,13 @@ jobs:
             --format=json > outcome.json 2> run.log
           status=$?
           cat run.log outcome.json
+          if [ $status -ne 0 ]; then
+            # Show why Test Lab rejected or ended the matrix (e.g. INVALID_* details).
+            M=$(grep -o 'matrix-[a-z0-9]*' run.log | head -1)
+            [ -n "$M" ] && curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+              "https://testing.googleapis.com/v1/projects/$GCP_PROJECT_ID/testMatrices/$M" \
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); print("MATRIX", d.get("state"), d.get("invalidMatrixDetails"), d.get("outcomeSummary"))'
+          fi
           BUCKET=$(grep -o 'storage/browser/[^/]*' run.log | head -1 | cut -d/ -f3)
           echo "bucket=$BUCKET" >> "$GITHUB_OUTPUT"
           exit $status
