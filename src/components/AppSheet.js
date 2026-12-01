@@ -3,6 +3,7 @@ import {View, Text, TextInput, Pressable, StyleSheet} from 'react-native';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
 import {getShortcuts, startShortcut} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import {RULES, RULE_ORDER, BLOCK_FOR, ruleLabel, nextStep, minutesLeft} from '../utils/rules';
 
 // Per-app actions: open, shortcuts, rename, hide, block.
 export default function AppSheet({
@@ -14,8 +15,14 @@ export default function AppSheet({
   onToggleBlock,
   onRename,
   onToggleHide,
+  rule,
+  onRuleChange,
+  tempUntil = 0,
+  onBlockFor,
+  onClearTemp,
   onClose,
 }) {
+  const [pickTime, setPickTime] = useState(false);
   const [shortcuts, setShortcuts] = useState([]);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState('');
@@ -23,6 +30,7 @@ export default function AppSheet({
 
   useEffect(() => {
     setRenaming(false);
+    setPickTime(false);
     setShortcuts([]);
     if (!pkg || blocked || typeof getShortcuts !== 'function') return;
     let live = true;
@@ -47,11 +55,18 @@ export default function AppSheet({
 
   return (
     <BottomSheet
+      scroll
       visible={!!app}
       onClose={onClose}
       title={app.appName}
-      subtitle={blocked ? 'Blocked. Opening it shows the block screen.' : 'Not blocked'}>
-      {!blocked ? <SheetRow label="Open" onPress={onOpen} /> : null}
+      subtitle={
+        blocked
+          ? 'Blocked. Opening it shows the block screen.'
+          : tempUntil
+          ? `Blocked for ${minutesLeft(tempUntil)} more min`
+          : 'Not blocked'
+      }>
+      {!blocked && !tempUntil ? <SheetRow label="Open" onPress={onOpen} /> : null}
       {shortcuts.map(s => (
         <SheetRow
           key={s.id}
@@ -68,6 +83,40 @@ export default function AppSheet({
         accessibilityState={{checked: blocked}}
         right={<Toggle on={blocked} />}
       />
+      {tempUntil && onClearTemp ? <SheetRow label="Unblock now" onPress={onClearTemp} /> : null}
+      {!blocked && onBlockFor ? (
+        <SheetRow
+          label={tempUntil ? 'Block for longer' : 'Block for a while'}
+          onPress={() => setPickTime(v => !v)}
+          accessibilityState={{expanded: pickTime}}
+          right={<Text style={styles.value}>{pickTime ? '−' : '+'}</Text>}
+        />
+      ) : null}
+      {pickTime
+        ? BLOCK_FOR.map(o => (
+            <SheetRow
+              key={o.minutes}
+              label={`    ${o.label}`}
+              onPress={() => {
+                setPickTime(false);
+                onBlockFor(o.minutes);
+              }}
+            />
+          ))
+        : null}
+      {onRuleChange && !blocked
+        ? RULE_ORDER.map(key => {
+            const value = (rule && rule[key]) || 0;
+            return (
+              <SheetRow
+                key={key}
+                label={RULES[key].label}
+                onPress={() => onRuleChange(key, nextStep(key, value))}
+                right={<Text style={styles.value}>{ruleLabel(key, value)}</Text>}
+              />
+            );
+          })
+        : null}
       {onRename ? (
         renaming ? (
           <View style={styles.renameRow}>
@@ -107,6 +156,7 @@ export default function AppSheet({
 }
 
 const styles = StyleSheet.create({
+  value: {color: '#141414', fontSize: 15, fontWeight: '700'},
   renameRow: {
     flexDirection: 'row',
     alignItems: 'center',

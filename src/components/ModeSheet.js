@@ -1,9 +1,22 @@
 import React from 'react';
 import {View, Text, Pressable, StyleSheet} from 'react-native';
-import BottomSheet from './BottomSheet';
-import {MODES, MODE_ORDER} from '../utils/modes';
+import BottomSheet, {SheetRow} from './BottomSheet';
+import {MODES, MODE_ORDER, clockParts} from '../utils/modes';
 
-export default function ModeSheet({visible, current, scheduled, onPick, onClose}) {
+export const TIMER_LENGTHS = [25, 50];
+
+export default function ModeSheet({
+  visible,
+  current,
+  scheduled,
+  onPick,
+  onClose,
+  focusUntil = 0,
+  onStartTimer,
+  onStopTimer,
+}) {
+  const running = focusUntil > Date.now();
+  const end = running ? clockParts(new Date(focusUntil)) : null;
   return (
     <BottomSheet
       visible={visible}
@@ -33,6 +46,23 @@ export default function ModeSheet({visible, current, scheduled, onPick, onClose}
           );
         })}
       </View>
+      {onStartTimer ? (
+        <View style={styles.timer}>
+          <Text style={styles.timerTitle}>Focus timer</Text>
+          <Text style={styles.schedule}>
+            {running
+              ? `Focus mode and blocking stay on until ${end.hh}:${end.mm}.`
+              : 'Turns on focus mode and blocking, then tells you to take a break.'}
+          </Text>
+          {running ? (
+            <SheetRow label="Stop the timer early" onPress={onStopTimer} />
+          ) : (
+            TIMER_LENGTHS.map(m => (
+              <SheetRow key={m} label={`Focus for ${m} minutes`} onPress={() => onStartTimer(m)} />
+            ))
+          )}
+        </View>
+      ) : null}
     </BottomSheet>
   );
 }
@@ -53,4 +83,6 @@ const styles = StyleSheet.create({
   text: {flex: 1},
   name: {color: '#141414', fontSize: 17, fontWeight: '600'},
   schedule: {color: '#5C5C5C', fontSize: 13, marginTop: 2},
+  timer: {marginTop: 20},
+  timerTitle: {color: '#141414', fontSize: 17, fontWeight: '700'},
 });

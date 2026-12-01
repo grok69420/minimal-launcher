@@ -54,3 +54,12 @@ export const openDefault = kind => AppBlockerModule.openDefault(kind);
 export const getShortcuts = packageName => InstalledAppsModule.getShortcuts(packageName);
 export const startShortcut = (packageName, id) =>
   InstalledAppsModule.startShortcut(packageName, id);
+
+// ---- Timed blocks and the focus timer --------------------------------------
+export const blockFor = (packageName, minutes) =>
+  AppBlockerModule.blockFor(packageName, minutes);
+export const clearTempBlock = packageName => AppBlockerModule.clearTempBlock(packageName);
+export const getTempBlocks = () => AppBlockerModule.getTempBlocks();
+export const startFocusTimer = minutes => AppBlockerModule.startFocusTimer(minutes);
+export const stopFocusTimer = () => AppBlockerModule.stopFocusTimer();
+export const getFocusState = () => AppBlockerModule.getFocusState();

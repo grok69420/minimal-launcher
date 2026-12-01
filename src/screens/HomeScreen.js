@@ -49,6 +49,9 @@ export default function HomeScreen({
   onPickMode,
   homePresses = 0,
   settings = DEFAULT_SETTINGS,
+  focusUntil = 0,
+  onStartTimer,
+  onStopTimer,
 }) {
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
@@ -108,7 +111,8 @@ export default function HomeScreen({
     day: 'numeric',
     month: 'long',
   });
-  const ends = modeEndsAt(mode.key);
+  const timerEnd = focusUntil ? clockParts(new Date(focusUntil)) : null;
+  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : modeEndsAt(mode.key);
   const layout = homeLayout(height, !coreReady);
   const clockStyle = {
     fontSize: layout.clockSize,
@@ -215,6 +219,15 @@ export default function HomeScreen({
           setModesOpen(false);
         }}
         onClose={() => setModesOpen(false)}
+        focusUntil={focusUntil}
+        onStartTimer={
+          onStartTimer &&
+          (m => {
+            onStartTimer(m);
+            setModesOpen(false);
+          })
+        }
+        onStopTimer={onStopTimer}
       />
     </View>
   );

@@ -21,6 +21,8 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.minimallauncher.service.AppBlockerService
+import com.minimallauncher.service.FocusRules
+import com.minimallauncher.service.LauncherConfig
 import com.minimallauncher.security.PinSecurity
 
 class AppBlockerModule(reactContext: ReactApplicationContext) :
@@ -34,6 +36,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val PIN_FAILURES_KEY = "pinFailures"
         const val PIN_LOCK_KEY = "pinLock"
         const val SETTING_PREFIX = "setting."
+        const val ERR_STRICT = "ERR_STRICT"
+        const val STRICT_MESSAGE = "Strict mode is on. Blocking can't be loosened until this mode ends."
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -69,7 +73,13 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         for (i in 0 until packages.size()) {
             packages.getString(i)?.let { toBlock.add(it) }
         }
-        prefs().edit().putStringSet(BLOCKED_APPS_KEY, toBlock).apply()
+        val prefs = prefs()
+        val old = prefs.getStringSet(BLOCKED_APPS_KEY, emptySet()) ?: emptySet()
+        if (FocusRules.relaxes(old, toBlock) && LauncherConfig.isStrictNow(prefs)) {
+            promise.reject(ERR_STRICT, STRICT_MESSAGE)
+            return
+        }
+        prefs.edit().putStringSet(BLOCKED_APPS_KEY, toBlock).apply()
         promise.resolve(null)
     }
 
@@ -80,6 +90,10 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun setBlockingEnabled(enabled: Boolean, promise: Promise) {
+        if (!enabled && LauncherConfig.isStrictNow(prefs())) {
+            promise.reject(ERR_STRICT, STRICT_MESSAGE)
+            return
+        }
         prefs().edit().putBoolean(BLOCKING_ENABLED_KEY, enabled).apply()
         if (enabled) startService()
         promise.resolve(null)
@@ -367,10 +381,88 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     @ReactMethod
     fun setSetting(key: String, value: String?, promise: Promise) {
-        val edit = prefs().edit()
+        val prefs = prefs()
+        // Strict mode can't be switched off while it is running.
+        if (key == "launcher" && LauncherConfig.isStrictNow(prefs)) {
+            val old = LauncherConfig.read(prefs).strictModes
+            if (FocusRules.relaxes(old, LauncherConfig.parse(value).strictModes)) {
+                promise.reject(ERR_STRICT, STRICT_MESSAGE)
+                return
+            }
+        }
+        val edit = prefs.edit()
         if (value == null) edit.remove(SETTING_PREFIX + key) else edit.putString(SETTING_PREFIX + key, value)
         edit.apply()
         promise.resolve(true)
+    }
+
+    // ---- Timed blocks and the focus timer ---------------------------------
+
+    @ReactMethod
+    fun blockFor(packageName: String, minutes: Int, promise: Promise) {
+        val now = System.currentTimeMillis()
+        LauncherConfig.addTempBlock(prefs(), packageName, now + minutes * 60_000L, now)
+        startService()
+        promise.resolve(null)
+    }
+
+    @ReactMethod
+    fun clearTempBlock(packageName: String, promise: Promise) {
+        val prefs = prefs()
+        val now = System.currentTimeMillis()
+        if (LauncherConfig.isStrictNow(prefs, now)) {
+            promise.reject(ERR_STRICT, STRICT_MESSAGE)
+            return
+        }
+        val next = LauncherConfig.tempBlocks(prefs, now) - packageName
+        prefs.edit().putStringSet(LauncherConfig.TEMP_BLOCKS_KEY, FocusRules.encodeTemp(next)).apply()
+        promise.resolve(null)
+    }
+
+    /** Resolves {package: blocked-until in ms} for timed blocks still running. */
+    @ReactMethod
+    fun getTempBlocks(promise: Promise) {
+        val map = Arguments.createMap()
+        LauncherConfig.tempBlocks(prefs(), System.currentTimeMillis())
+            .forEach { (pkg, until) -> map.putDouble(pkg, until.toDouble()) }
+        promise.resolve(map)
+    }
+
+    @ReactMethod
+    fun startFocusTimer(minutes: Int, promise: Promise) {
+        val until = System.currentTimeMillis() + minutes * 60_000L
+        prefs().edit()
+            .putLong(LauncherConfig.FOCUS_UNTIL_KEY, until)
+            .putBoolean(LauncherConfig.FOCUS_NOTIFIED_KEY, false)
+            .apply()
+        startService()
+        promise.resolve(until.toDouble())
+    }
+
+    /** Stopping early is refused when the user turned strict mode on. */
+    @ReactMethod
+    fun stopFocusTimer(promise: Promise) {
+        val prefs = prefs()
+        if (LauncherConfig.read(prefs).strictModes.isNotEmpty()) {
+            promise.reject(ERR_STRICT, "Strict mode is on, so the focus timer runs to the end.")
+            return
+        }
+        prefs.edit().putLong(LauncherConfig.FOCUS_UNTIL_KEY, 0L).apply()
+        promise.resolve(null)
+    }
+
+    /** Resolves {focusUntil, strict}. focusUntil is 0 when no timer runs. */
+    @ReactMethod
+    fun getFocusState(promise: Promise) {
+        val prefs = prefs()
+        val now = System.currentTimeMillis()
+        val until = LauncherConfig.focusUntil(prefs)
+        promise.resolve(
+            Arguments.createMap().apply {
+                putDouble("focusUntil", if (until > now) until.toDouble() else 0.0)
+                putBoolean("strict", LauncherConfig.isStrictNow(prefs, now))
+            },
+        )
     }
 
     // ---- System default apps ----------------------------------------------

@@ -15,6 +15,7 @@ import {
   TEXT_SCALES,
   withNames,
 } from '../utils/settings';
+import {STRICT_CHOICES, strictChoice} from '../utils/rules';
 
 const noop = () => {};
 const labelOf = (options, value) => (options.find(o => o.value === value) || {}).label;
@@ -52,6 +53,12 @@ export default function SettingsScreen({
     },
     font: {title: 'Font', options: fonts},
     textScale: {title: 'Text size', options: TEXT_SCALES},
+    strict: {
+      title: 'Strict mode',
+      subtitle:
+        'While it runs, blocking can’t be paused, apps can’t be unblocked, and a focus timer can’t be stopped early.',
+      options: STRICT_CHOICES,
+    },
   };
   const roles = {
     clockApp: {title: 'Clock app', subtitle: 'Opens when you tap the clock.'},
@@ -68,7 +75,10 @@ export default function SettingsScreen({
   const fg = {color: mode.panelFg};
 
   const pick = (key, value) => {
-    updateSettings({[key]: value});
+    if (key === 'strict') {
+      const c = STRICT_CHOICES.find(x => x.value === value);
+      updateSettings({strictModes: c ? c.modes : []});
+    } else updateSettings({[key]: value});
     setOpen(null);
   };
 
@@ -159,6 +169,12 @@ export default function SettingsScreen({
         />
 
         <SettingSection fg={mode.panelFg} title="Blocking" />
+        <SettingRow
+          fg={mode.panelFg}
+          label="Strict mode"
+          value={labelOf(STRICT_CHOICES, strictChoice(settings.strictModes))}
+          onPress={() => setOpen('strict')}
+        />
         <SettingRow fg={mode.panelFg} label="Blocklist" onPress={() => navigate('blocked')} />
         <SettingRow
           fg={mode.panelFg}
@@ -172,7 +188,9 @@ export default function SettingsScreen({
         title={choice ? choice.title : ''}
         subtitle={choice ? choice.subtitle : undefined}
         options={choice ? choice.options : []}
-        value={open ? settings[open] : null}
+        value={
+          open === 'strict' ? strictChoice(settings.strictModes) : open ? settings[open] : null
+        }
         onPick={v => pick(open, v)}
         onClose={() => setOpen(null)}
       />

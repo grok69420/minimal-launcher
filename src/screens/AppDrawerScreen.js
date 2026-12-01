@@ -1,6 +1,15 @@
 import React, {useState, useEffect, useCallback, useRef, useMemo} from 'react';
 import {View, Text, FlatList, Pressable, TextInput, StyleSheet, PanResponder} from 'react-native';
-import {getInstalledApps, getBlockedApps, setBlockedApps, launchApp} from '../utils/nativeApi';
+import {
+  getInstalledApps,
+  getBlockedApps,
+  setBlockedApps,
+  launchApp,
+  blockFor,
+  clearTempBlock,
+  getTempBlocks,
+} from '../utils/nativeApi';
+import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
 import AppSheet from '../components/AppSheet';
 import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
@@ -20,6 +29,15 @@ export default function AppDrawerScreen({
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [sheetApp, setSheetApp] = useState(null);
+  const [temp, setTemp] = useState({});
+  const loadTemp = useCallback(() => {
+    if (typeof getTempBlocks !== 'function') return;
+    getTempBlocks()
+      .then(t => setTemp(t || {}))
+      .catch(reportTo('drawer.temp'));
+  }, []);
+  useEffect(loadTemp, [loadTemp]);
+  const tempUntil = pkg => (temp[pkg] > Date.now() ? temp[pkg] : 0);
 
   useEffect(() => {
     Promise.all([getInstalledApps(), getBlockedApps()])
@@ -63,14 +81,14 @@ export default function AppDrawerScreen({
 
   const open = useCallback(
     app => {
-      if (blocked.has(app.packageName)) {
+      if (blocked.has(app.packageName) || temp[app.packageName] > Date.now()) {
         setSheetApp(app);
         return;
       }
       setSheetApp(null);
       launchApp(app.packageName).catch(reportTo('drawer.launch'));
     },
-    [blocked],
+    [blocked, temp],
   );
 
   const toggleBlock = useCallback(
@@ -79,9 +97,39 @@ export default function AppDrawerScreen({
       if (next.has(app.packageName)) next.delete(app.packageName);
       else next.add(app.packageName);
       setBlocked(next);
-      await setBlockedApps([...next]).catch(reportTo('drawer.block'));
+      await setBlockedApps([...next]).catch(e => {
+        setBlocked(blocked);
+        if (!explainStrict(e)) reportTo('drawer.block')(e);
+      });
     },
     [blocked],
+  );
+
+  const changeRule = useCallback(
+    (app, key, value) =>
+      updateSettings({appRules: setRule(settings.appRules || {}, app.packageName, key, value)}),
+    [settings.appRules, updateSettings],
+  );
+
+  const blockAWhile = useCallback(
+    (app, minutes) => {
+      setSheetApp(null);
+      blockFor(app.packageName, minutes).then(loadTemp).catch(reportTo('drawer.blockFor'));
+    },
+    [loadTemp],
+  );
+
+  const unblockTemp = useCallback(
+    app =>
+      clearTempBlock(app.packageName)
+        .then(() => {
+          setSheetApp(null);
+          loadTemp();
+        })
+        .catch(e => {
+          if (!explainStrict(e)) reportTo('drawer.clearTemp')(e);
+        }),
+    [loadTemp],
   );
 
   const pan = useRef(
@@ -98,7 +146,8 @@ export default function AppDrawerScreen({
 
   const renderItem = useCallback(
     ({item}) => {
-      const isBlocked = blocked.has(item.packageName);
+      const until = temp[item.packageName] > Date.now() ? temp[item.packageName] : 0;
+      const isBlocked = blocked.has(item.packageName) || !!until;
       return (
         <View style={styles.row}>
           <Pressable
@@ -111,7 +160,9 @@ export default function AppDrawerScreen({
               {item.appName}
             </Text>
             {isBlocked ? (
-              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Blocked</Text>
+              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>
+                {until ? `${minutesLeft(until)} min` : 'Blocked'}
+              </Text>
             ) : null}
             {hiddenSet.has(item.packageName) ? (
               <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Hidden</Text>
@@ -127,7 +178,7 @@ export default function AppDrawerScreen({
         </View>
       );
     },
-    [blocked, open, fg, mode.panelFg, nameStyle, hiddenSet],
+    [blocked, temp, open, fg, mode.panelFg, nameStyle, hiddenSet],
   );
 
   return (
@@ -190,6 +241,11 @@ export default function AppDrawerScreen({
         onToggleBlock={() => sheetApp && toggleBlock(sheetApp)}
         onRename={name => sheetApp && rename(sheetApp, name)}
         onToggleHide={() => sheetApp && toggleHide(sheetApp)}
+        rule={sheetApp ? (settings.appRules || {})[sheetApp.packageName] : null}
+        onRuleChange={(key, value) => sheetApp && changeRule(sheetApp, key, value)}
+        tempUntil={sheetApp ? tempUntil(sheetApp.packageName) : 0}
+        onBlockFor={minutes => sheetApp && blockAWhile(sheetApp, minutes)}
+        onClearTemp={() => sheetApp && unblockTemp(sheetApp)}
         onClose={() => setSheetApp(null)}
       />
     </View>

@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = {
   theme: 'modes',
   font: 'system',
   textScale: 1,
+  appRules: {}, // package -> {delay, timer, exitBlock}; see utils/rules.js
+  strictModes: [], // modes during which blocking can't be loosened
 };
 
 const KEY = 'launcher';
