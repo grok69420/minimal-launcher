@@ -1,10 +1,11 @@
 import React, {useState, useEffect, useCallback} from 'react';
-import {StyleSheet, StatusBar, BackHandler} from 'react-native';
+import {StyleSheet, StatusBar, BackHandler, DeviceEventEmitter} from 'react-native';
 import HomeScreen from './src/screens/HomeScreen';
 import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
 import PermissionsScreen from './src/screens/PermissionsScreen';
 import PinScreen from './src/screens/PinScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 import FadeInView from './src/components/FadeInView';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import SystemBarsFrame from './src/components/SystemBarsFrame';
@@ -12,11 +13,17 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {reportTo} from './src/utils/report';
 import {colors} from './src/theme';
 import {MODES, scheduledMode} from './src/utils/modes';
+import {backTarget, HOME_PRESSED_EVENT} from './src/utils/navigation';
+import {DEFAULT_SETTINGS, loadSettings, saveSettings, themedMode} from './src/utils/settings';
 import {
   hasPin,
   getPermissionStatus,
   startBlockerService,
+  getFocusState,
+  startFocusTimer,
+  stopFocusTimer,
 } from './src/utils/nativeApi';
+import {explainStrict} from './src/utils/rules';
 
 export default function App() {
   return (
@@ -31,6 +38,45 @@ function Launcher() {
   const [pendingAfterPin, setPendingAfterPin] = useState('blocked');
   const [now, setNow] = useState(new Date());
   const [modeOverride, setModeOverride] = useState(null);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    loadSettings().then(setSettings).catch(reportTo('settings.load'));
+  }, []);
+  const updateSettings = useCallback(patch => {
+    setSettings(s => {
+      const next = {...s, ...patch};
+      saveSettings(next).catch(e => {
+        // Refused (strict mode): go back to what is saved.
+        if (explainStrict(e)) loadSettings().then(setSettings).catch(reportTo('settings.load'));
+        else reportTo('settings.save')(e);
+      });
+      return next;
+    });
+  }, []);
+
+  // Focus timer: while it runs the mode is Focus.
+  const [focusUntil, setFocusUntil] = useState(0);
+  const refreshFocus = useCallback(() => {
+    Promise.resolve()
+      .then(() => getFocusState())
+      .then(f => setFocusUntil((f && f.focusUntil) || 0))
+      .catch(reportTo('focus.state'));
+  }, []);
+  useEffect(refreshFocus, [refreshFocus]);
+  const startTimer = useCallback(
+    minutes => startFocusTimer(minutes).then(setFocusUntil).catch(reportTo('focus.start')),
+    [],
+  );
+  const stopTimer = useCallback(
+    () =>
+      stopFocusTimer()
+        .then(() => setFocusUntil(0))
+        .catch(e => {
+          if (!explainStrict(e)) reportTo('focus.stop')(e);
+        }),
+    [],
+  );
 
   // Tick the clock and re-evaluate the focus-mode schedule.
   useEffect(() => {
@@ -47,7 +93,8 @@ function Launcher() {
       setOverrideFor(null);
     }
   }, [scheduledKey, overrideFor]);
-  const mode = MODES[modeOverride || scheduledKey];
+  const timerOn = focusUntil > now.getTime();
+  const mode = themedMode(MODES[timerOn ? 'focus' : modeOverride || scheduledKey], settings.theme);
   const pickMode = useCallback(
     key => {
       setModeOverride(key === scheduledKey ? null : key);
@@ -65,15 +112,26 @@ function Launcher() {
       .catch(reportTo('app'));
   }, []);
 
-  // Android back: every screen returns home; on home it does nothing, because
-  // a launcher must never exit.
+  // Android Back: see backTarget. Always handled, so a launcher never exits.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (screen !== 'home') setScreen('home');
+      const target = backTarget(screen);
+      if (target) setScreen(target);
       return true;
     });
     return () => sub.remove();
   }, [screen]);
+
+  // Android Home while the launcher is open: back to the home screen, and
+  // homePresses lets the home screen close any open sheet.
+  const [homePresses, setHomePresses] = useState(0);
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(HOME_PRESSED_EVENT, () => {
+      setScreen('home');
+      setHomePresses(n => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   // Navigation with a PIN gate in front of the blocklist.
   const navigate = useCallback(async target => {
@@ -97,13 +155,34 @@ function Launcher() {
         scheduledKey={scheduledKey}
         now={now}
         onPickMode={pickMode}
+        homePresses={homePresses}
+        settings={settings}
+        focusUntil={timerOn ? focusUntil : 0}
+        onStartTimer={startTimer}
+        onStopTimer={stopTimer}
       />
     );
-  else if (screen === 'drawer')
-    content = <AppDrawerScreen navigate={navigate} mode={mode} />;
+  else if (screen === 'drawer' || screen === 'search')
+    content = (
+      <AppDrawerScreen
+        navigate={navigate}
+        mode={mode}
+        settings={settings}
+        updateSettings={updateSettings}
+        autoFocus={screen === 'search'}
+      />
+    );
+  else if (screen === 'settings')
+    content = (
+      <SettingsScreen
+        navigate={navigate}
+        mode={mode}
+        settings={settings}
+        updateSettings={updateSettings}
+      />
+    );
   else if (screen === 'blocked') content = <BlockedAppsScreen navigate={navigate} />;
-  else if (screen === 'permissions')
-    content = <PermissionsScreen navigate={navigate} />;
+  else if (screen === 'permissions') content = <PermissionsScreen navigate={navigate} />;
   else if (screen === 'pinVerify')
     content = (
       <PinScreen
@@ -122,13 +201,15 @@ function Launcher() {
     );
 
   const barColor =
-    screen === 'home' ? mode.bg : screen === 'drawer' ? mode.panel : colors.bg;
+    screen === 'home'
+      ? mode.bg
+      : ['drawer', 'search', 'settings'].includes(screen)
+      ? mode.panel
+      : colors.bg;
   return (
     <SystemBarsFrame color={barColor}>
       <StatusBar
-        barStyle={
-          screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'
-        }
+        barStyle={screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'}
       />
       <ErrorBoundary onRestart={() => setScreen('home')}>
         <FadeInView key={screen} style={styles.fill}>

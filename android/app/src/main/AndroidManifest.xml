@@ -23,6 +23,11 @@
     <!-- Keep the blocker alive by exempting it from battery optimization. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Grayscale. Android only lets a computer grant this (adb), once:
+         adb shell pm grant com.minimallauncher android.permission.WRITE_SECURE_SETTINGS -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <application
         android:name=".MainApplication"
         android:label="@string/app_name"
@@ -56,6 +61,31 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Blocks apps the user chose to block while focus mode is on" />
+        </service>
+
+        <!-- Optional: double-tap lock, short-video and website blocking -->
+        <service
+            android:name=".service.FocusAccessibilityService"
+            android:label="@string/accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/focus_accessibility" />
+        </service>
+
+        <!-- Optional: hides notifications from apps the user didn't allow -->
+        <service
+            android:name=".service.NotificationFilterService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <!-- Auto-start blocking service after device reboot -->

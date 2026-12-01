@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Minimal Launcher</string>
+    <string name="accessibility_label">Minimal Launcher focus helper</string>
+    <string name="accessibility_description">Lets Minimal Launcher lock the screen when you double-tap the home screen, leave YouTube Shorts and Instagram Reels, and leave the websites of apps you blocked. It only looks at YouTube, Instagram and web browsers, and it reads only the screen name and the address bar. Nothing leaves your phone.</string>
 </resources>
