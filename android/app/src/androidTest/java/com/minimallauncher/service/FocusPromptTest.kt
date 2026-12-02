@@ -29,14 +29,7 @@ class FocusPromptTest {
     private val ui: UiAutomation = instrumentation.uiAutomation
     private val pkg = context.packageName
     private val TAG = "FocusPromptTest"
-    private val appPkg: String by lazy {
-        listOf(
-            "com.android.chrome", "com.google.android.deskclock", "com.android.deskclock",
-            "com.google.android.calculator", "com.android.calculator2",
-            "com.google.android.contacts", "com.android.contacts", "com.android.camera2",
-        ).first { context.packageManager.getLaunchIntentForPackage(it) != null }
-            .also { Log.i(TAG, "rule on $it") }
-    }
+    private val appPkg by lazy { testApp(context).also { Log.i(TAG, "rule on $it") } }
 
     private fun shell(cmd: String): String {
         val pfd: ParcelFileDescriptor = ui.executeShellCommand(cmd)
@@ -98,11 +91,11 @@ class FocusPromptTest {
         return check()
     }
 
-    private fun topPackage(): String? {
-        val line = shell("dumpsys activity activities").lineSequence().firstOrNull {
-            it.contains("topResumedActivity") || it.contains("mResumedActivity")
-        } ?: return null
-        return Regex("""u0 ([\w.]+)/""").find(line)?.groupValues?.get(1)
+    private fun topPackage(): String? = foregroundPackage(shell("dumpsys activity activities"))
+
+    private fun leftTestApp(): Boolean {
+        val top = topPackage() ?: return false
+        return top != appPkg && !promptVisible()
     }
 
     private fun launchApp() {
@@ -116,11 +109,11 @@ class FocusPromptTest {
         start("""{"delay":10}""")
         SystemClock.sleep(1_000)
         launchApp()
-        assertTrue("Pause screen did not appear over the app", waitFor(20_000) { promptVisible() })
+        assertTrue("Pause screen did not appear over the app", waitFor(20_000) { topPackage() == appPkg && promptVisible() })
         shell("input keyevent KEYCODE_BACK")
-        assertTrue("Back on the pause screen did not leave the app", waitFor(8_000) { topPackage() != appPkg && !promptVisible() })
+        assertTrue("Back on the pause screen did not leave the app", waitFor(8_000) { leftTestApp() })
         launchApp()
-        assertTrue("Pause screen did not appear when the app was opened again", waitFor(20_000) { promptVisible() })
+        assertTrue("Pause screen did not appear when the app was opened again", waitFor(20_000) { topPackage() == appPkg && promptVisible() })
     }
 
     @Test
@@ -130,8 +123,8 @@ class FocusPromptTest {
         launchApp()
         SystemClock.sleep(10_000)
         assertFalse("Time's up showed before the timer ran out", promptVisible())
-        assertTrue("Time's up screen did not appear after the 1 minute timer", waitFor(80_000) { promptVisible() })
+        assertTrue("Time's up screen did not appear after the 1 minute timer", waitFor(80_000) { topPackage() == appPkg && promptVisible() })
         shell("input keyevent KEYCODE_BACK")
-        assertTrue("Back on time's up did not leave the app", waitFor(8_000) { topPackage() != appPkg && !promptVisible() })
+        assertTrue("Back on time's up did not leave the app", waitFor(8_000) { leftTestApp() })
     }
 }
