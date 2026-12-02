@@ -14,19 +14,42 @@ data class AppRule(
 
 /** Blocking rules that don't touch Android, so they are unit tested. */
 object FocusRules {
-    /** Same schedule as src/utils/modes.js scheduledMode. */
-    fun scheduledMode(dayOfWeek: Int, minuteOfDay: Int): String {
-        val weekday = dayOfWeek in Calendar.MONDAY..Calendar.FRIDAY
-        return when {
-            minuteOfDay >= 22 * 60 + 30 || minuteOfDay < 7 * 60 -> "sleep"
-            minuteOfDay >= 18 * 60 -> "evening"
-            weekday && minuteOfDay >= 9 * 60 -> "focus"
-            else -> "free"
-        }
+    data class ScheduleSlot(val start: Int, val end: Int) {
+        val overnight: Boolean get() = start > end
     }
 
-    fun scheduledMode(cal: Calendar): String =
-        scheduledMode(cal.get(Calendar.DAY_OF_WEEK), cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE))
+    val scheduleModes = listOf("sleep", "evening", "focus")
+
+    // Calendar.SUNDAY is 1. The settings array uses 0 for Sunday.
+    val defaultSchedule = (Calendar.SUNDAY..Calendar.SATURDAY).map { day ->
+        mapOf(
+            "focus" to if (day in Calendar.MONDAY..Calendar.FRIDAY) ScheduleSlot(540, 1080) else null,
+            "evening" to ScheduleSlot(1080, 1350),
+            "sleep" to ScheduleSlot(1350, 420),
+        )
+    }
+
+    /** Same wall-clock rules as src/utils/modes.js. */
+    fun scheduledMode(
+        dayOfWeek: Int,
+        minuteOfDay: Int,
+        schedule: List<Map<String, ScheduleSlot?>> = defaultSchedule,
+    ): String {
+        val today = schedule[dayOfWeek - Calendar.SUNDAY]
+        val yesterday = schedule[(dayOfWeek - Calendar.SUNDAY + 6) % 7]
+        for (mode in scheduleModes) {
+            val slot = today[mode]
+            if (slot != null && minuteOfDay >= slot.start && (slot.overnight || minuteOfDay < slot.end)) {
+                return mode
+            }
+            val previous = yesterday[mode]
+            if (previous != null && previous.overnight && minuteOfDay < previous.end) return mode
+        }
+        return "free"
+    }
+
+    fun scheduledMode(cal: Calendar, schedule: List<Map<String, ScheduleSlot?>>): String =
+        scheduledMode(cal.get(Calendar.DAY_OF_WEEK), cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE), schedule)
 
     /** Strict: blocking can't be paused or loosened right now. */
     fun isStrict(strictModes: Set<String>, mode: String, focusUntil: Long, now: Long): Boolean =

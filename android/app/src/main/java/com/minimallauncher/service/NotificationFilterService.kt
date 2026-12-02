@@ -6,7 +6,6 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Calendar
 
 /**
  * Hides notifications from apps the user didn't allow, and keeps a short
@@ -49,7 +48,7 @@ class NotificationFilterService : NotificationListenerService() {
         val config = LauncherConfig.read(prefs)
         if (config.notifFilter == "off") return
         val now = System.currentTimeMillis()
-        val focusTime = FocusRules.scheduledMode(Calendar.getInstance()) in setOf("focus", "sleep") ||
+        val focusTime = config.scheduledMode(now) in setOf("focus", "sleep") ||
             LauncherConfig.focusUntil(prefs) > now
         val n = sbn.notification ?: return
         if (!shouldHide(config.notifFilter, focusTime, sbn.packageName, config.notifAllowed, n.category, sbn.isOngoing, packageName)) return
