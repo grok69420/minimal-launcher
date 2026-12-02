@@ -3,13 +3,18 @@ name: EAS Build — Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [claude/festive-knuth-hdck3r]
+    branches: [claude/festive-knuth-hdck3r, codex/launcher-qa-followups]
 
 permissions:
   contents: read
 
 jobs:
   build:
+    # Opt in to Expo builds from the phone-testing branch using the commit subject.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.ref == 'refs/heads/claude/festive-knuth-hdck3r' ||
+      startsWith(github.event.head_commit.message, '[eas-preview] ')
     name: Build Android APK (preview)
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -43,10 +43,20 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
-      - name: Unit tests and debug APK
+      - name: Unit tests, debug APK and instrumentation APK
         working-directory: android
         # The repo default (2 GB) ran out of heap in Jetify on a CI runner.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug assembleRelease
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest assembleRelease
+      - name: Verify phone APK permissions
+        run: |
+          manifest="$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump xmltree android/app/build/outputs/apk/release/app-release.apk AndroidManifest.xml)"
+          if grep -Eq 'android[.]permission[.](BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|READ_SMS|RECEIVE_SMS)|android[.](accessibilityservice[.]AccessibilityService|service[.]notification[.]NotificationListenerService)' <<< "$manifest"; then
+            echo "The phone APK contains a permission or service that requires sensitive access."
+            exit 1
+          fi
+          for entry in android.permission.PACKAGE_USAGE_STATS android.permission.SYSTEM_ALERT_WINDOW com.minimallauncher.service.AppBlockerService; do
+            grep -F "$entry" <<< "$manifest"
+          done
       # Installable APK (JS bundled, signed with the debug key) to try a
       # pull request on a phone. Download it from the run's Artifacts.
       - uses: actions/upload-artifact@v4

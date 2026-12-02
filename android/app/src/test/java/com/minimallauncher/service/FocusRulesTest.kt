@@ -18,6 +18,16 @@ class FocusRulesTest {
     }
 
     @Test
+    fun overnightSlotCarriesOverFromItsStartDay() {
+        val schedule = FocusRules.defaultSchedule.toMutableList()
+        schedule[0] = schedule[0] + ("sleep" to FocusRules.ScheduleSlot(1320, 600))
+        schedule[1] = schedule[1] + ("focus" to FocusRules.ScheduleSlot(480, 660))
+        assertEquals("sleep", FocusRules.scheduledMode(Calendar.MONDAY, 599, schedule))
+        assertEquals("focus", FocusRules.scheduledMode(Calendar.MONDAY, 600, schedule))
+        assertEquals("free", FocusRules.scheduledMode(Calendar.MONDAY, 660, schedule))
+    }
+
+    @Test
     fun strictDuringStrictModesOrARunningTimer() {
         assertTrue(FocusRules.isStrict(setOf("focus"), "focus", 0, 100))
         assertFalse(FocusRules.isStrict(setOf("focus"), "evening", 0, 100))

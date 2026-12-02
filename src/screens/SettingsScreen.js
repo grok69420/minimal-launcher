@@ -2,6 +2,7 @@ import React, {useState, useEffect, useMemo} from 'react';
 import {View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert} from 'react-native';
 import {
   getInstalledApps,
+  hasOptionalServices,
   isAccessibilityEnabled,
   openAccessibilitySettings,
   isNotificationAccessEnabled,
@@ -12,6 +13,7 @@ import {
   setGrayscale,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import ModeScheduleSheet from '../components/ModeScheduleSheet';
 import ChoiceSheet from '../components/ChoiceSheet';
 import AppPickerSheet from '../components/AppPickerSheet';
 import {
@@ -53,13 +55,13 @@ export default function SettingsScreen({
     Promise.resolve()
       .then(() =>
         Promise.all([
-          isAccessibilityEnabled(),
-          isNotificationAccessEnabled(),
-          getFilteredNotifications(),
           canSetGrayscale(),
+          ...(hasOptionalServices
+            ? [isAccessibilityEnabled(), isNotificationAccessEnabled(), getFilteredNotifications()]
+            : []),
         ]),
       )
-      .then(([a11y, notif, list, gray]) => {
+      .then(([gray, a11y, notif, list]) => {
         setHelperOn(!!a11y);
         setNotifAccess(!!notif);
         setHiddenNotifs(list || []);
@@ -189,38 +191,41 @@ export default function SettingsScreen({
           Swipe right for the phone, swipe left for the camera, and tap the clock for alarms.
         </Text>
 
-        <SettingRow
-          fg={mode.panelFg}
-          label="Double-tap to lock"
-          value={settings.doubleTapLock ? 'On' : 'Off'}
-          onPress={() => toggleHelper('doubleTapLock')}
-        />
+        {hasOptionalServices ? (
+          <>
+            <SettingRow
+              fg={mode.panelFg}
+              label="Double-tap to lock"
+              value={settings.doubleTapLock ? 'On' : 'Off'}
+              onPress={() => toggleHelper('doubleTapLock')}
+            />
 
-        <SettingSection fg={mode.panelFg} title="Focus helper" />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Block short videos"
-          value={settings.blockShorts ? 'On' : 'Off'}
-          onPress={() => toggleHelper('blockShorts')}
-        />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Block websites of blocked apps"
-          value={settings.blockSites ? 'On' : 'Off'}
-          onPress={() => toggleHelper('blockSites')}
-        />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Accessibility helper"
-          value={helperOn ? 'On' : 'Off, tap to turn on'}
-          onPress={() => openAccessibilitySettings().catch(reportTo('settings.a11y'))}
-        />
-        <Text style={[styles.note, {color: mode.panelFg}]}>
-          Double-tap to lock and these two blockers need the helper. Short videos: YouTube Shorts
-          and Instagram Reels. Websites: Chrome, Firefox, Brave, Edge, Samsung Internet and
-          DuckDuckGo.
-        </Text>
-
+            <SettingSection fg={mode.panelFg} title="Focus helper" />
+            <SettingRow
+              fg={mode.panelFg}
+              label="Block short videos"
+              value={settings.blockShorts ? 'On' : 'Off'}
+              onPress={() => toggleHelper('blockShorts')}
+            />
+            <SettingRow
+              fg={mode.panelFg}
+              label="Block websites of blocked apps"
+              value={settings.blockSites ? 'On' : 'Off'}
+              onPress={() => toggleHelper('blockSites')}
+            />
+            <SettingRow
+              fg={mode.panelFg}
+              label="Accessibility helper"
+              value={helperOn ? 'On' : 'Off, tap to turn on'}
+              onPress={() => openAccessibilitySettings().catch(reportTo('settings.a11y'))}
+            />
+            <Text style={[styles.note, {color: mode.panelFg}]}>
+              Double-tap to lock and these two blockers need the helper. Short videos: YouTube Shorts
+              and Instagram Reels. Websites: Chrome, Firefox, Brave, Edge, Samsung Internet and
+              DuckDuckGo.
+            </Text>
+          </>
+        ) : null}
         <SettingSection fg={mode.panelFg} title="Apps" />
         <SettingRow
           fg={mode.panelFg}
@@ -261,33 +266,37 @@ export default function SettingsScreen({
         />
 
         <SettingSection fg={mode.panelFg} title="Distractions" />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Notification filter"
-          value={labelOf(NOTIF_FILTERS, settings.notifFilter)}
-          onPress={() => setOpen('notifFilter')}
-        />
-        {settings.notifFilter !== 'off' ? (
+        {hasOptionalServices ? (
           <>
             <SettingRow
               fg={mode.panelFg}
-              label="Apps that can notify"
-              value={String(settings.notifAllowed.length)}
-              onPress={() => setOpen('notifAllowed')}
+              label="Notification filter"
+              value={labelOf(NOTIF_FILTERS, settings.notifFilter)}
+              onPress={() => setOpen('notifFilter')}
             />
-            <SettingRow
-              fg={mode.panelFg}
-              label="Hidden notifications"
-              value={String(hiddenNotifs.length)}
-              onPress={() => setOpen('hiddenNotifs')}
-            />
-            {!notifAccess ? (
-              <SettingRow
-                fg={mode.panelFg}
-                label="Notification access"
-                value="Off, tap to turn on"
-                onPress={() => openNotificationAccessSettings().catch(reportTo('settings.notif'))}
-              />
+            {settings.notifFilter !== 'off' ? (
+              <>
+                <SettingRow
+                  fg={mode.panelFg}
+                  label="Apps that can notify"
+                  value={String(settings.notifAllowed.length)}
+                  onPress={() => setOpen('notifAllowed')}
+                />
+                <SettingRow
+                  fg={mode.panelFg}
+                  label="Hidden notifications"
+                  value={String(hiddenNotifs.length)}
+                  onPress={() => setOpen('hiddenNotifs')}
+                />
+                {!notifAccess ? (
+                  <SettingRow
+                    fg={mode.panelFg}
+                    label="Notification access"
+                    value="Off, tap to turn on"
+                    onPress={() => openNotificationAccessSettings().catch(reportTo('settings.notif'))}
+                  />
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}
@@ -333,6 +342,7 @@ export default function SettingsScreen({
         />
 
         <SettingSection fg={mode.panelFg} title="Blocking" />
+        <SettingRow fg={mode.panelFg} label="Mode schedule" onPress={() => setOpen('schedule')} />
         <SettingRow
           fg={mode.panelFg}
           label="Strict mode"
@@ -347,6 +357,15 @@ export default function SettingsScreen({
         />
       </ScrollView>
 
+      {open === 'schedule' ? (
+        <ModeScheduleSheet
+          schedule={settings.modeSchedule}
+          onClose={() => setOpen(null)}
+          onSave={async modeSchedule => {
+            if (await updateSettings({modeSchedule})) setOpen(null);
+          }}
+        />
+      ) : null}
       <ChoiceSheet
         visible={!!choice}
         title={choice ? choice.title : ''}
