@@ -22,6 +22,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
+import com.minimallauncher.BuildConfig
 import com.minimallauncher.service.AppBlockerService
 import com.minimallauncher.service.FocusAccessibilityService
 import com.minimallauncher.service.FocusRules
@@ -46,6 +47,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     }
 
     override fun getName(): String = "AppBlockerModule"
+
+    override fun getConstants(): Map<String, Any> = mapOf("hasOptionalServices" to BuildConfig.DEBUG)
 
     private fun prefs() =
         reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -487,6 +490,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     // ---- Accessibility helper ----------------------------------------------
 
     private fun accessibilityGranted(): Boolean {
+        if (!BuildConfig.DEBUG) return false
         val enabled = Settings.Secure.getString(
             reactApplicationContext.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
@@ -523,7 +527,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     // ---- Notification filter -------------------------------------------------
 
     private fun notificationAccessGranted(): Boolean =
-        androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(reactApplicationContext)
+        BuildConfig.DEBUG && androidx.core.app.NotificationManagerCompat
+            .getEnabledListenerPackages(reactApplicationContext)
             .contains(reactApplicationContext.packageName)
 
     @ReactMethod
@@ -544,7 +549,12 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     /** Resolves the hidden notifications as a JSON string, newest first. */
     @ReactMethod
     fun getFilteredNotifications(promise: Promise) {
-        promise.resolve(prefs().getString(NotificationFilterService.FILTERED_KEY, "[]"))
+        val notifications = if (BuildConfig.DEBUG) {
+            prefs().getString(NotificationFilterService.FILTERED_KEY, "[]")
+        } else {
+            "[]"
+        }
+        promise.resolve(notifications)
     }
 
     @ReactMethod

@@ -2,6 +2,8 @@ import {NativeModules} from 'react-native';
 
 const {InstalledAppsModule, AppBlockerModule} = NativeModules;
 
+export const hasOptionalServices = AppBlockerModule?.getConstants?.()?.hasOptionalServices === true;
+
 // ---- Apps -----------------------------------------------------------------
 export const getInstalledApps = () => InstalledAppsModule.getInstalledApps();
 export const launchApp = packageName => AppBlockerModule.launchApp(packageName);

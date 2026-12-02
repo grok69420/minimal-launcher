@@ -14,6 +14,7 @@ import {
   getBlockedApps,
   launchApp,
   openDefault,
+  hasOptionalServices,
   lockScreen,
   openAccessibilitySettings,
 } from '../utils/nativeApi';
@@ -103,7 +104,6 @@ export default function HomeScreen({
   // Double tap on an empty part of the home screen locks the phone.
   const lastTap = useRef(0);
   const onBackgroundTap = () => {
-    if (!settings.doubleTapLock) return;
     const t = Date.now();
     if (t - lastTap.current > 350) {
       lastTap.current = t;
@@ -160,12 +160,14 @@ export default function HomeScreen({
 
   return (
     <View style={[styles.container, {backgroundColor: mode.bg}]} {...pan.panHandlers}>
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        onPress={onBackgroundTap}
-        accessible={false}
-        importantForAccessibility="no"
-      />
+      {hasOptionalServices && settings.doubleTapLock ? (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onBackgroundTap}
+          accessible={false}
+          importantForAccessibility="no"
+        />
+      ) : null}
       <View style={styles.topBar}>
         <Pressable
           onPress={() => setModesOpen(true)}

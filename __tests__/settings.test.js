@@ -15,9 +15,10 @@ import ModeScheduleSheet from '../src/components/ModeScheduleSheet';
 import ModeSheet from '../src/components/ModeSheet';
 import {SheetRow} from '../src/components/BottomSheet';
 import {MODES} from '../src/utils/modes';
-import {launchApp, openDefault} from '../src/utils/nativeApi';
+import {getFilteredNotifications, launchApp, openDefault} from '../src/utils/nativeApi';
 
 jest.mock('../src/utils/nativeApi', () => ({
+  hasOptionalServices: false,
   getInstalledApps: jest.fn(() =>
     Promise.resolve([
       {packageName: 'a.notes', appName: 'Notes'},
@@ -109,11 +110,18 @@ test('home shows chosen apps by their new names, and the clock opens the clock a
   act(() => tree.unmount());
 });
 
-test('settings lists every option with its current value', async () => {
+test('phone build keeps launcher settings and ignores saved optional service settings', async () => {
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    doubleTapLock: true,
+    blockShorts: true,
+    blockSites: true,
+    notifFilter: 'always',
+  };
   let tree;
   act(() => {
     tree = renderer.create(
-      <SettingsScreen navigate={jest.fn()} mode={MODES.evening} settings={DEFAULT_SETTINGS} />,
+      <SettingsScreen navigate={jest.fn()} mode={MODES.evening} settings={settings} />,
     );
   });
   await flush();
@@ -135,6 +143,18 @@ test('settings lists every option with its current value', async () => {
       'Default',
     ]),
   );
+  for (const option of [
+    'Double-tap to lock',
+    'Block short videos',
+    'Block websites of blocked apps',
+    'Accessibility helper',
+    'Notification filter',
+    'Notification access',
+    'Hidden notifications',
+  ]) {
+    expect(t).not.toContain(option);
+  }
+  expect(getFilteredNotifications).not.toHaveBeenCalled();
   act(() => tree.unmount());
 });
 
