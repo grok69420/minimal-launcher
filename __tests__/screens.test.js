@@ -43,6 +43,7 @@ test('home shows the mode, the stacked clock and unblocked favourites only', asy
   expect(t).toEqual(expect.arrayContaining(['Focus · until 18:00', '09', '05', 'Active · 1 blocked']));
   expect(t).toEqual(expect.arrayContaining(['Phone', 'Notes']));
   expect(t).not.toContain('Social');
+  act(() => tree.unmount());
 });
 
 test('drawer marks blocked apps and filters by search', async () => {
@@ -55,4 +56,5 @@ test('drawer marks blocked apps and filters by search', async () => {
   act(() => tree.root.findByType(TextInput).props.onChangeText('no'));
   expect(texts(tree)).toEqual(expect.arrayContaining(['Notes', '1 app']));
   expect(texts(tree)).not.toContain('Phone');
+  act(() => tree.unmount());
 });
