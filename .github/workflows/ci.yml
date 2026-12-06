@@ -46,4 +46,11 @@ jobs:
       - name: Unit tests and debug APK
         working-directory: android
         # The repo default (2 GB) ran out of heap in Jetify on a CI runner.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug assembleRelease
+      # Installable APK (JS bundled, signed with the debug key) to try a
+      # pull request on a phone. Download it from the run's Artifacts.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14

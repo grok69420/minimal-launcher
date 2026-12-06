@@ -1,52 +1,168 @@
 import React, {useState, useEffect, useCallback, useRef, useMemo} from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  Pressable,
-  TextInput,
-  StyleSheet,
-  PanResponder,
-} from 'react-native';
+import {View, Text, FlatList, Pressable, TextInput, StyleSheet, PanResponder} from 'react-native';
 import {
   getInstalledApps,
   getBlockedApps,
   setBlockedApps,
-  launchApp,
+  blockFor,
+  clearTempBlock,
+  getTempBlocks,
 } from '../utils/nativeApi';
+import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
+import {openApp, appKey} from '../utils/apps';
 import AppSheet from '../components/AppSheet';
+import FolderSheet from '../components/FolderSheet';
+import {
+  folderOf,
+  moveToFolder,
+  addFolder,
+  updateFolder,
+  removeFolder,
+  blocklistForFolder,
+} from '../utils/folders';
+import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
 
-export default function AppDrawerScreen({navigate, mode}) {
-  const [apps, setApps] = useState([]);
+const noop = () => {};
+
+export default function AppDrawerScreen({
+  navigate,
+  mode,
+  settings = DEFAULT_SETTINGS,
+  updateSettings = noop,
+  autoFocus = false,
+}) {
+  const [rawApps, setApps] = useState([]);
+  const [showHidden, setShowHidden] = useState(false);
   const [blocked, setBlocked] = useState(new Set());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [sheetApp, setSheetApp] = useState(null);
+  const [openFolder, setOpenFolder] = useState(null);
+  const [folderSheetId, setFolderSheetId] = useState(null);
+  const [temp, setTemp] = useState({});
+  const loadTemp = useCallback(() => {
+    if (typeof getTempBlocks !== 'function') return;
+    getTempBlocks()
+      .then(t => setTemp(t || {}))
+      .catch(reportTo('drawer.temp'));
+  }, []);
+  useEffect(loadTemp, [loadTemp]);
+  const tempUntil = pkg => (temp[pkg] > Date.now() ? temp[pkg] : 0);
 
   useEffect(() => {
     Promise.all([getInstalledApps(), getBlockedApps()])
       .then(([appList, blockedList]) => {
-        setApps(appList.sort((a, b) => a.appName.localeCompare(b.appName)));
+        setApps(appList);
         setBlocked(new Set(blockedList));
       })
       .catch(reportTo('drawer.load'))
       .finally(() => setLoading(false));
   }, []);
 
+  const hiddenSet = useMemo(() => new Set(settings.hidden), [settings.hidden]);
+  const named = useMemo(() => withNames(rawApps, settings.names), [rawApps, settings.names]);
+  const hiddenCount = named.filter(a => hiddenSet.has(a.packageName)).length;
+  const apps = showHidden ? named : named.filter(a => !hiddenSet.has(a.packageName));
   const q = search.trim().toLowerCase();
   const filtered = q ? apps.filter(a => a.appName.toLowerCase().includes(q)) : apps;
+  const folders = useMemo(() => settings.folders || [], [settings.folders]);
+
+  // Without a search: folders first (an open one shows its apps under it),
+  // then the apps in no folder.
+  const listData = useMemo(() => {
+    if (q) return filtered;
+    const inFolder = new Set(folders.flatMap(f => f.apps));
+    const rows = [];
+    folders.forEach(f => {
+      const members = apps.filter(a => f.apps.includes(a.packageName));
+      rows.push({type: 'folder', folder: f, count: members.length});
+      if (openFolder === f.id) members.forEach(a => rows.push({...a, inFolder: true}));
+    });
+    return rows.concat(apps.filter(a => !inFolder.has(a.packageName)));
+  }, [q, filtered, folders, apps, openFolder]);
+
+  // Saves a new blocklist; on a strict-mode refusal, puts the old one back.
+  const saveBlocked = useCallback(
+    (next, where) => {
+      const prev = blocked;
+      setBlocked(next);
+      return setBlockedApps([...next]).then(
+        () => true,
+        e => {
+          setBlocked(prev);
+          if (!explainStrict(e)) reportTo(where)(e);
+          return false;
+        },
+      );
+    },
+    [blocked],
+  );
+
+  const moveApp = useCallback(
+    (app, folderId, list = folders) => {
+      updateSettings({folders: moveToFolder(list, app.packageName, folderId)});
+      const target = list.find(f => f.id === folderId);
+      if (target && target.blocked && !blocked.has(app.packageName)) {
+        saveBlocked(new Set([...blocked, app.packageName]), 'drawer.folderBlock');
+      }
+      setSheetApp(null);
+    },
+    [folders, blocked, saveBlocked, updateSettings],
+  );
+
+  const newFolder = useCallback(
+    (app, name) => {
+      const made = addFolder(folders, name);
+      moveApp(app, made.id, made.folders);
+    },
+    [folders, moveApp],
+  );
+
+  const folderSheet = folders.find(f => f.id === folderSheetId) || null;
+  const toggleFolderBlock = useCallback(
+    folder => {
+      const on = !folder.blocked;
+      saveBlocked(blocklistForFolder(blocked, folder, on), 'drawer.folderBlock').then(ok => {
+        if (ok) updateSettings({folders: updateFolder(folders, folder.id, {blocked: on})});
+      });
+    },
+    [blocked, folders, saveBlocked, updateSettings],
+  );
+
+  const rename = useCallback(
+    (app, name) => {
+      const names = {...settings.names};
+      if (name) names[app.packageName] = name;
+      else delete names[app.packageName];
+      updateSettings({names});
+      setSheetApp(null);
+    },
+    [settings.names, updateSettings],
+  );
+
+  const toggleHide = useCallback(
+    app => {
+      const pkg = app.packageName;
+      const hidden = settings.hidden.includes(pkg)
+        ? settings.hidden.filter(p => p !== pkg)
+        : [...settings.hidden, pkg];
+      updateSettings({hidden});
+      setSheetApp(null);
+    },
+    [settings.hidden, updateSettings],
+  );
 
   const open = useCallback(
     app => {
-      if (blocked.has(app.packageName)) {
+      if (blocked.has(app.packageName) || temp[app.packageName] > Date.now()) {
         setSheetApp(app);
         return;
       }
       setSheetApp(null);
-      launchApp(app.packageName).catch(reportTo('drawer.launch'));
+      openApp(app).catch(reportTo('drawer.launch'));
     },
-    [blocked],
+    [blocked, temp],
   );
 
   const toggleBlock = useCallback(
@@ -55,15 +171,44 @@ export default function AppDrawerScreen({navigate, mode}) {
       if (next.has(app.packageName)) next.delete(app.packageName);
       else next.add(app.packageName);
       setBlocked(next);
-      await setBlockedApps([...next]).catch(reportTo('drawer.block'));
+      await setBlockedApps([...next]).catch(e => {
+        setBlocked(blocked);
+        if (!explainStrict(e)) reportTo('drawer.block')(e);
+      });
     },
     [blocked],
   );
 
+  const changeRule = useCallback(
+    (app, key, value) =>
+      updateSettings({appRules: setRule(settings.appRules || {}, app.packageName, key, value)}),
+    [settings.appRules, updateSettings],
+  );
+
+  const blockAWhile = useCallback(
+    (app, minutes) => {
+      setSheetApp(null);
+      blockFor(app.packageName, minutes).then(loadTemp).catch(reportTo('drawer.blockFor'));
+    },
+    [loadTemp],
+  );
+
+  const unblockTemp = useCallback(
+    app =>
+      clearTempBlock(app.packageName)
+        .then(() => {
+          setSheetApp(null);
+          loadTemp();
+        })
+        .catch(e => {
+          if (!explainStrict(e)) reportTo('drawer.clearTemp')(e);
+        }),
+    [loadTemp],
+  );
+
   const pan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        g.dy > 15 && Math.abs(g.dy) > Math.abs(g.dx),
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 15 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderRelease: (_, g) => {
         if (g.dy > 80) navigate('home');
       },
@@ -71,10 +216,33 @@ export default function AppDrawerScreen({navigate, mode}) {
   ).current;
 
   const fg = useMemo(() => ({color: mode.panelFg}), [mode.panelFg]);
+  const nameStyle = useMemo(() => textStyle(settings, 22), [settings]);
 
   const renderItem = useCallback(
     ({item}) => {
-      const isBlocked = blocked.has(item.packageName);
+      if (item.type === 'folder') {
+        const f = item.folder;
+        const isOpen = openFolder === f.id;
+        return (
+          <Pressable
+            onPress={() => setOpenFolder(isOpen ? null : f.id)}
+            onLongPress={() => setFolderSheetId(f.id)}
+            accessibilityRole="button"
+            accessibilityState={{expanded: isOpen}}
+            accessibilityHint="Long-press for folder options"
+            style={styles.rowMain}>
+            <Text style={[styles.folderName, nameStyle, fg]} numberOfLines={1}>
+              {isOpen ? '▾ ' : '▸ '}
+              {f.name}
+            </Text>
+            <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>
+              {f.blocked ? 'Blocked' : item.count}
+            </Text>
+          </Pressable>
+        );
+      }
+      const until = temp[item.packageName] > Date.now() ? temp[item.packageName] : 0;
+      const isBlocked = blocked.has(item.packageName) || !!until;
       return (
         <View style={styles.row}>
           <Pressable
@@ -82,12 +250,20 @@ export default function AppDrawerScreen({navigate, mode}) {
             onLongPress={() => setSheetApp(item)}
             accessibilityRole="button"
             accessibilityHint={isBlocked ? 'Blocked app' : undefined}
-            style={[styles.rowMain, isBlocked && styles.dim]}>
-            <Text style={[styles.appName, fg]} numberOfLines={1}>
+            style={[styles.rowMain, item.inFolder && styles.indent, isBlocked && styles.dim]}>
+            <Text style={[styles.appName, nameStyle, fg]} numberOfLines={1}>
               {item.appName}
             </Text>
             {isBlocked ? (
-              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Blocked</Text>
+              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>
+                {until ? `${minutesLeft(until)} min` : 'Blocked'}
+              </Text>
+            ) : null}
+            {item.work ? (
+              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Work</Text>
+            ) : null}
+            {hiddenSet.has(item.packageName) ? (
+              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Hidden</Text>
             ) : null}
           </Pressable>
           <Pressable
@@ -100,7 +276,7 @@ export default function AppDrawerScreen({navigate, mode}) {
         </View>
       );
     },
-    [blocked, open, fg, mode.panelFg],
+    [blocked, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
   );
 
   return (
@@ -120,8 +296,9 @@ export default function AppDrawerScreen({navigate, mode}) {
           accessibilityLabel="Search apps"
           value={search}
           onChangeText={setSearch}
-          // No autoFocus: an open keyboard takes the first Back press, so
-          // Back looked broken. Tap the field to search.
+          // Only when swipe-up is set to search: an open keyboard takes the
+          // first Back press, so Back can look broken.
+          autoFocus={autoFocus}
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="go"
@@ -131,24 +308,60 @@ export default function AppDrawerScreen({navigate, mode}) {
         />
       </View>
       <Text style={[styles.count, fg]}>
-        {loading
-          ? 'Loading apps'
-          : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
+        {loading ? 'Loading apps' : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
       </Text>
       <FlatList
-        data={filtered}
-        keyExtractor={item => item.packageName}
+        data={listData}
+        keyExtractor={item => (item.type === 'folder' ? `folder:${item.folder.id}` : appKey(item))}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
+        ListFooterComponent={
+          hiddenCount > 0 && !q ? (
+            <Pressable
+              onPress={() => setShowHidden(v => !v)}
+              accessibilityRole="button"
+              style={styles.hiddenToggle}>
+              <Text style={[styles.count, fg]}>
+                {showHidden ? 'Leave out hidden apps' : `Show ${hiddenCount} hidden`}
+              </Text>
+            </Pressable>
+          ) : null
+        }
       />
       <AppSheet
         app={sheetApp}
         blocked={!!sheetApp && blocked.has(sheetApp.packageName)}
+        hidden={!!sheetApp && hiddenSet.has(sheetApp.packageName)}
+        customName={!!sheetApp && !!settings.names[sheetApp.packageName]}
         onOpen={() => sheetApp && open(sheetApp)}
         onToggleBlock={() => sheetApp && toggleBlock(sheetApp)}
+        onRename={name => sheetApp && rename(sheetApp, name)}
+        onToggleHide={() => sheetApp && toggleHide(sheetApp)}
+        rule={sheetApp ? (settings.appRules || {})[sheetApp.packageName] : null}
+        onRuleChange={(key, value) => sheetApp && changeRule(sheetApp, key, value)}
+        tempUntil={sheetApp ? tempUntil(sheetApp.packageName) : 0}
+        onBlockFor={minutes => sheetApp && blockAWhile(sheetApp, minutes)}
+        onClearTemp={() => sheetApp && unblockTemp(sheetApp)}
+        folders={folders}
+        folderId={sheetApp ? (folderOf(folders, sheetApp.packageName) || {}).id || null : null}
+        onMoveToFolder={id => sheetApp && moveApp(sheetApp, id)}
+        onNewFolder={name => sheetApp && newFolder(sheetApp, name)}
         onClose={() => setSheetApp(null)}
+      />
+      <FolderSheet
+        folder={folderSheet}
+        onRename={name =>
+          folderSheet && updateSettings({folders: updateFolder(folders, folderSheet.id, {name})})
+        }
+        onToggleBlock={() => folderSheet && toggleFolderBlock(folderSheet)}
+        onDelete={() => {
+          if (!folderSheet) return;
+          updateSettings({folders: removeFolder(folders, folderSheet.id)});
+          setFolderSheetId(null);
+        }}
+        onClose={() => setFolderSheetId(null)}
       />
     </View>
   );
@@ -156,8 +369,18 @@ export default function AppDrawerScreen({navigate, mode}) {
 
 const styles = StyleSheet.create({
   container: {flex: 1, paddingTop: 48},
-  header: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8},
-  back: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   backText: {fontSize: 28, lineHeight: 30},
   search: {
     flex: 1,
@@ -188,6 +411,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dim: {opacity: 0.55},
+  indent: {paddingLeft: 40},
+  folderName: {fontSize: 22, fontWeight: '800', flexShrink: 1},
   appName: {fontSize: 22, fontWeight: '500', flexShrink: 1},
   tag: {
     fontSize: 11,
@@ -199,6 +424,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  more: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  hiddenToggle: {minHeight: 48, justifyContent: 'center'},
+  more: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   moreText: {fontSize: 20, fontWeight: '700'},
 });

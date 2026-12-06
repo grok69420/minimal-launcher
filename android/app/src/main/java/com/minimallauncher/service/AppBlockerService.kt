@@ -47,6 +47,13 @@ class AppBlockerService : Service() {
         private const val ACCENT = "#7C5CFF"
         private const val BG = "#0B0B10"
         private const val TEXT_DIM = "#8A8A99"
+        private const val ORANGE = "#FF5A1F"
+        private const val INK = "#141414"
+        private const val DONE_CHANNEL_ID = "launcher_focus_done"
+        private const val DONE_NOTIFICATION_ID = 2
+        private const val KIND_BLOCK = "block"
+        private const val KIND_DELAY = "delay"
+        private const val KIND_TIME_UP = "timeUp"
     }
 
     private lateinit var handler: Handler
@@ -56,6 +63,7 @@ class AppBlockerService : Service() {
 
     private var overlayView: View? = null
     private var overlayPackage: String? = null
+    private var overlayKind: String? = null
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -120,24 +128,121 @@ class AppBlockerService : Service() {
         return START_STICKY
     }
 
+    // What the user is doing in the current app, for the per-app rules.
+    private var currentApp: String? = null
+    private var delayPassed: String? = null
+    private var sessionStart = 0L
+    private var sessionLimitMs = 0L
+
+    // Screens that sit briefly on top of an app (permission prompts) must
+    // not count as leaving it. Not "android": that is also the "choose a
+    // home app" picker Home opens before a default launcher is set, and the
+    // block screen must not stay over it.
+    private val passThrough = setOf(
+        "com.android.systemui",
+        "com.google.android.permissioncontroller",
+        "com.android.permissioncontroller",
+    )
+
     private fun checkAndBlock() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean(BLOCKING_ENABLED_KEY, true)) {
+        val now = System.currentTimeMillis()
+        notifyFocusDone(prefs, now)
+        val focusRunning = LauncherConfig.focusUntil(prefs) > now
+        val config = LauncherConfig.read(prefs)
+        val foregroundPackage = getForegroundPackage()
+        if (foregroundPackage != null && foregroundPackage !in passThrough) {
+            applyGrayscale(config, foregroundPackage)
+        }
+        if (!prefs.getBoolean(BLOCKING_ENABLED_KEY, true) && !focusRunning) {
+            currentApp = null
             removeOverlay()
+            removeTimerBar()
             return
         }
 
-        val foregroundPackage = getForegroundPackage() ?: return
+        if (foregroundPackage == null || foregroundPackage in passThrough) return
+        if (foregroundPackage != currentApp) onAppChanged(prefs, config, foregroundPackage, now)
         if (foregroundPackage == myPackageName) {
             removeOverlay()
+            removeTimerBar()
             return
         }
 
         val blocked = prefs.getStringSet(BLOCKED_APPS_KEY, emptySet()) ?: emptySet()
-        if (blocked.contains(foregroundPackage)) {
+        if (FocusRules.isBlocked(foregroundPackage, blocked, LauncherConfig.tempBlocks(prefs, now), now)) {
+            removeTimerBar()
             showBlockOverlay(foregroundPackage)
-        } else {
+            return
+        }
+
+        val rule = config.rules[foregroundPackage] ?: AppRule()
+        if (rule.delaySec > 0 && delayPassed != foregroundPackage) {
+            showDelayOverlay(foregroundPackage, rule.delaySec)
+            return
+        }
+        if (rule.timerMin > 0) {
+            if (sessionLimitMs == 0L) {
+                sessionStart = now
+                sessionLimitMs = rule.timerMin * 60_000L
+            }
+            val elapsed = now - sessionStart
+            if (elapsed >= sessionLimitMs) {
+                removeTimerBar()
+                showTimeUpOverlay(foregroundPackage, elapsed)
+                return
+            }
             removeOverlay()
+            showTimerBar(FocusRules.timerFraction(elapsed, sessionLimitMs))
+            return
+        }
+        removeTimerBar()
+        removeOverlay()
+    }
+
+    private fun onAppChanged(prefs: android.content.SharedPreferences, config: LauncherConfig, next: String, now: Long) {
+        val left = currentApp
+        if (left != null && left != myPackageName) {
+            val exit = config.rules[left]?.exitBlockMin ?: 0
+            if (exit > 0) LauncherConfig.addTempBlock(prefs, left, now + exit * 60_000L, now)
+        }
+        currentApp = next
+        delayPassed = null
+        sessionStart = 0L
+        sessionLimitMs = 0L
+    }
+
+    // Last grayscale state this service set, so the setting is only written
+    // when it changes.
+    private var grayApplied: Boolean? = null
+
+    private fun applyGrayscale(config: LauncherConfig, foreground: String) {
+        val wanted = Grayscale.wanted(config.grayscale, config.grayApps, foreground)
+        if (wanted == null) {
+            // Switched off in the launcher: undo what this service did.
+            if (grayApplied == true) Grayscale.set(this, false)
+            grayApplied = null
+            return
+        }
+        if (wanted == grayApplied) return
+        if (Grayscale.set(this, wanted)) grayApplied = wanted
+    }
+
+    private fun notifyFocusDone(prefs: android.content.SharedPreferences, now: Long) {
+        val until = LauncherConfig.focusUntil(prefs)
+        if (until == 0L || until > now || prefs.getBoolean(LauncherConfig.FOCUS_NOTIFIED_KEY, true)) return
+        prefs.edit().putBoolean(LauncherConfig.FOCUS_NOTIFIED_KEY, true).apply()
+        val notification = NotificationCompat.Builder(this, DONE_CHANNEL_ID)
+            .setContentTitle("Focus session done")
+            .setContentText("Nice work. Take a short break.")
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        try {
+            getSystemService(NotificationManager::class.java)?.notify(DONE_NOTIFICATION_ID, notification)
+        } catch (e: SecurityException) {
+            // notifications not allowed
         }
     }
 
@@ -176,7 +281,7 @@ class AppBlockerService : Service() {
 
     private fun showBlockOverlay(blockedPackage: String) {
         // Already covering this app — leave the existing overlay in place.
-        if (overlayView != null && overlayPackage == blockedPackage) return
+        if (overlayView != null && overlayPackage == blockedPackage && overlayKind == KIND_BLOCK) return
         if (overlayView != null) removeOverlay()
 
         val label = labelFor(blockedPackage)
@@ -279,6 +384,7 @@ class AppBlockerService : Service() {
             windowManager.addView(container, params)
             overlayView = container
             overlayPackage = blockedPackage
+            overlayKind = KIND_BLOCK
             // Android 13+ with predictive back sends Back here instead of
             // as a key event.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -306,6 +412,7 @@ class AppBlockerService : Service() {
         }
         overlayView = null
         overlayPackage = null
+        overlayKind = null
     }
 
     private fun goHomeAndClear() {
@@ -330,6 +437,207 @@ class AppBlockerService : Service() {
         } catch (e: Exception) {
             // ignore — overlay already covers the blocked app
         }
+    }
+
+    // ---- Mindful pause and time's-up screens --------------------------------
+
+    private fun overlayType() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+    } else {
+        @Suppress("DEPRECATION")
+        WindowManager.LayoutParams.TYPE_PHONE
+    }
+
+    private fun pillButton(label: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        setTextColor(Color.parseColor(if (primary) ORANGE else INK))
+        textSize = 17f
+        setTypeface(typeface, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            cornerRadius = dp(28).toFloat()
+            if (primary) setColor(Color.parseColor(INK)) else setStroke(dp(2), Color.parseColor(INK))
+        }
+        setPadding(dp(24), dp(16), dp(24), dp(16))
+        minHeight = dp(56)
+        isFocusable = true
+        setOnClickListener { onClick() }
+        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = android.widget.Button::class.java.name
+            }
+        })
+    }
+
+    /** A full-screen orange prompt over an app. Back goes home. */
+    private fun showPrompt(pkg: String, kind: String, build: (LinearLayout) -> Unit) {
+        if (overlayView != null && overlayPackage == pkg && overlayKind == kind) return
+        if (overlayView != null) removeOverlay()
+        val container = object : LinearLayout(this) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                    if (event.action == KeyEvent.ACTION_UP) goHomeAndClear()
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }.apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor(ORANGE))
+            setPadding(dp(32), 0, dp(32), 0)
+        }
+        build(container)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.OPAQUE
+        )
+        try {
+            windowManager.addView(container, params)
+            overlayView = container
+            overlayPackage = pkg
+            overlayKind = kind
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                container.findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    OnBackInvokedCallback { goHomeAndClear() },
+                )
+            }
+        } catch (e: Exception) {
+            overlayView = null
+            overlayPackage = null
+            overlayKind = null
+            bringLauncherToFront()
+        }
+    }
+
+    private fun promptText(text: String, size: Float, bold: Boolean, topDp: Int) = TextView(this).apply {
+        this.text = text
+        setTextColor(Color.parseColor(INK))
+        textSize = size
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, dp(topDp), 0, 0)
+    }
+
+    private fun spacer(heightDp: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(heightDp))
+    }
+
+    private fun showDelayOverlay(pkg: String, seconds: Int) {
+        if (overlayKind == KIND_DELAY && overlayPackage == pkg) return
+        val label = labelFor(pkg)
+        showPrompt(pkg, KIND_DELAY) { box ->
+            box.addView(promptText("Take a breath.", 40f, true, 0))
+            box.addView(promptText("Do you want to open $label right now?", 18f, false, 12))
+            box.addView(spacer(40))
+            box.addView(pillButton("Go home", true) { goHomeAndClear() })
+            box.addView(spacer(12))
+            val open = pillButton("Open $label in $seconds", false) {}
+            open.isEnabled = false
+            open.alpha = 0.5f
+            box.addView(open)
+            var left = seconds
+            val tick = object : Runnable {
+                override fun run() {
+                    if (overlayView !== box) return
+                    left--
+                    if (left > 0) {
+                        open.text = "Open $label in $left"
+                        handler.postDelayed(this, 1000)
+                    } else {
+                        open.text = "Open $label"
+                        open.isEnabled = true
+                        open.alpha = 1f
+                        open.setOnClickListener {
+                            delayPassed = pkg
+                            removeOverlay()
+                        }
+                    }
+                }
+            }
+            handler.postDelayed(tick, 1000)
+        }
+    }
+
+    private fun showTimeUpOverlay(pkg: String, elapsedMs: Long) {
+        val label = labelFor(pkg)
+        val minutes = (elapsedMs / 60_000L).coerceAtLeast(1)
+        showPrompt(pkg, KIND_TIME_UP) { box ->
+            box.addView(promptText("Time's up.", 40f, true, 0))
+            box.addView(promptText("You've spent $minutes min in $label.", 18f, false, 12))
+            box.addView(spacer(40))
+            box.addView(pillButton("Close $label", true) { goHomeAndClear() })
+            box.addView(spacer(12))
+            box.addView(pillButton("5 more minutes", false) {
+                sessionLimitMs += 5 * 60_000L
+                removeOverlay()
+            })
+        }
+    }
+
+    // ---- In-app timer bar ---------------------------------------------------
+
+    private var timerBar: View? = null
+    private var timerFill: View? = null
+
+    private fun showTimerBar(fraction: Float) {
+        if (timerBar == null) {
+            val bar = android.widget.FrameLayout(this).apply {
+                setBackgroundColor(Color.parseColor("#33141414"))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+            val fill = View(this).apply {
+                setBackgroundColor(Color.parseColor(ORANGE))
+                pivotX = 0f
+            }
+            bar.addView(fill, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            ))
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                dp(4),
+                overlayType(),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP
+                // Just below the status bar, which draws over app overlays.
+                y = statusBarHeight()
+            }
+            try {
+                windowManager.addView(bar, params)
+                timerBar = bar
+                timerFill = fill
+            } catch (e: Exception) {
+                return
+            }
+        }
+        timerFill?.scaleX = fraction
+    }
+
+    @android.annotation.SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
+    }
+
+    private fun removeTimerBar() {
+        timerBar?.let {
+            try {
+                windowManager.removeView(it)
+            } catch (e: Exception) {
+                // already detached
+            }
+        }
+        timerBar = null
+        timerFill = null
     }
 
     // ---- Notification -----------------------------------------------------
@@ -362,6 +670,14 @@ class AppBlockerService : Service() {
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+            val done = NotificationChannel(
+                DONE_CHANNEL_ID,
+                "Focus timer",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Tells you when a focus session ends"
+            }
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(done)
         }
     }
 
@@ -378,6 +694,7 @@ class AppBlockerService : Service() {
             receiverRegistered = false
         }
         removeOverlay()
+        removeTimerBar()
         super.onDestroy()
     }
 }

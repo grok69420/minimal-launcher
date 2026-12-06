@@ -21,6 +21,7 @@ import {
 } from '../utils/nativeApi';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {reportTo} from '../utils/report';
+import {explainStrict} from '../utils/rules';
 import {colors, radius} from '../theme';
 
 export default function BlockedAppsScreen({navigate}) {
@@ -40,7 +41,7 @@ export default function BlockedAppsScreen({navigate}) {
       hasPin(),
     ])
       .then(([appList, blockedList, blockOn, perm, pin]) => {
-        setApps(appList.sort((a, b) => a.appName.localeCompare(b.appName)));
+        setApps(appList.filter(a => !a.work).sort((a, b) => a.appName.localeCompare(b.appName)));
         setBlocked(new Set(blockedList));
         setEnabled(blockOn);
         setCoreReady(!!(perm.usageStats && perm.overlay));
@@ -64,14 +65,20 @@ export default function BlockedAppsScreen({navigate}) {
       if (next.has(pkg)) next.delete(pkg);
       else next.add(pkg);
       setBlocked(next);
-      await setBlockedApps([...next]);
+      await setBlockedApps([...next]).catch(e => {
+        setBlocked(blocked);
+        if (!explainStrict(e)) reportTo('blocklist.toggle')(e);
+      });
     },
     [blocked],
   );
 
   const toggleEnabled = useCallback(async val => {
     setEnabled(val);
-    await setBlockingEnabled(val);
+    await setBlockingEnabled(val).catch(e => {
+      setEnabled(!val);
+      if (!explainStrict(e)) reportTo('blocklist.enabled')(e);
+    });
   }, []);
 
   const blockDefaults = useCallback(async () => {
@@ -93,7 +100,10 @@ export default function BlockedAppsScreen({navigate}) {
     }
     setBlocked(next);
     await setBlockedApps([...next]);
-    Alert.alert(`Blocked ${added} app${added > 1 ? 's' : ''}`, 'Common distracting apps are now blocked.');
+    Alert.alert(
+      `Blocked ${added} app${added > 1 ? 's' : ''}`,
+      'Common distracting apps are now blocked.',
+    );
   }, [blocked, apps]);
 
   const handlePinAction = useCallback(() => {
@@ -135,10 +145,8 @@ export default function BlockedAppsScreen({navigate}) {
           style={styles.permBanner}
           accessibilityRole="button"
           onPress={() => navigate('permissions')}>
-          <Text style={styles.permTitle}>⚠️  Blocking is inactive</Text>
-          <Text style={styles.permBody}>
-            Tap to grant the permissions blocking needs to work.
-          </Text>
+          <Text style={styles.permTitle}>⚠️ Blocking is inactive</Text>
+          <Text style={styles.permBody}>Tap to grant the permissions blocking needs to work.</Text>
         </TouchableOpacity>
       )}
 
@@ -168,9 +176,7 @@ export default function BlockedAppsScreen({navigate}) {
             {pinSet ? '🔒  PIN lock is on' : '🔓  Set up PIN lock'}
           </Text>
           <Text style={styles.cardSub}>
-            {pinSet
-              ? 'Tap to remove protection'
-              : 'Protect this screen from impulsive changes'}
+            {pinSet ? 'Tap to remove protection' : 'Protect this screen from impulsive changes'}
           </Text>
         </View>
         <Text style={styles.chevron}>›</Text>
@@ -180,7 +186,7 @@ export default function BlockedAppsScreen({navigate}) {
         style={styles.defaultsBtn}
         accessibilityRole="button"
         onPress={blockDefaults}>
-        <Text style={styles.defaultsBtnText}>🛡️  Block common distracting apps</Text>
+        <Text style={styles.defaultsBtnText}>🛡️ Block common distracting apps</Text>
       </TouchableOpacity>
     </View>
   );
@@ -205,9 +211,7 @@ export default function BlockedAppsScreen({navigate}) {
         <FlatList
           data={listData}
           ListHeaderComponent={ListHeader}
-          keyExtractor={(item, i) =>
-            item.type === 'header' ? item.id : item.packageName
-          }
+          keyExtractor={(item, i) => (item.type === 'header' ? item.id : item.packageName)}
           renderItem={({item}) => {
             if (item.type === 'header') {
               return <Text style={styles.sectionHeader}>{item.label}</Text>;
