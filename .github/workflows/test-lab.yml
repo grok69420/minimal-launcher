@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       max_devices:
-        description: Max device/version combinations to test
+        description: Number of Robo device configurations (full blocker runs always use 10)
         default: "10"
       timeout:
         description: Robo crawl time per device
@@ -36,6 +36,8 @@ env:
   GCP_SA: ${{ inputs.account == 'second' && 'testlab-ci@phonetest-1796050719.iam.gserviceaccount.com' || inputs.account == 'third' && 'testlab-ci@phonetest-1796050392.iam.gserviceaccount.com' || inputs.account == 'fourth' && 'testlab-ci@phonetest-1796055568.iam.gserviceaccount.com' || inputs.account == 'fifth' && 'testlab-ci@phonetest-1796056904.iam.gserviceaccount.com' || inputs.account == 'sixth' && 'testlab-ci@phonetest-1796058067.iam.gserviceaccount.com' || inputs.account == 'seventh' && 'testlab-ci@phonetest-1796061666.iam.gserviceaccount.com' || 'testlab-ci@phone-5a4fc.iam.gserviceaccount.com' }}
   GCP_WIF_PROVIDER: ${{ inputs.account == 'second' && 'projects/430713673391/locations/global/workloadIdentityPools/github/providers/github' || inputs.account == 'third' && 'projects/815851568572/locations/global/workloadIdentityPools/github/providers/github' || inputs.account == 'fourth' && 'projects/43627056587/locations/global/workloadIdentityPools/github/providers/github' || inputs.account == 'fifth' && 'projects/597310887609/locations/global/workloadIdentityPools/github/providers/github' || inputs.account == 'sixth' && 'projects/750935669911/locations/global/workloadIdentityPools/github/providers/github' || inputs.account == 'seventh' && 'projects/686189161551/locations/global/workloadIdentityPools/github/providers/github' || 'projects/865815117443/locations/global/workloadIdentityPools/github/providers/github' }}
   TEST_TYPE: ${{ inputs.test_type || 'robo' }}
+  RESULTS_DIR: run-${{ github.run_id }}-${{ github.run_attempt }}
+  TEST_TIMEOUT: ${{ inputs.timeout || '5m' }}
 
 permissions:
   contents: read
@@ -84,6 +86,9 @@ jobs:
           gcloud config set project "${{ env.GCP_PROJECT_ID }}"
           gcloud firebase test android models list \
             --filter='form=VIRTUAL' --format=json > models.json
+          if [ "$TEST_TYPE" = blocker ]; then
+            MAX=10
+          fi
           python3 .github/scripts/pick_devices.py models.json "$MAX" > device_flags.txt
           cat device_flags.txt
 
@@ -96,7 +101,7 @@ jobs:
           # needs billing, which the free (Spark) plan does not have.
           set +e
           if [ "$TEST_TYPE" = blocker ]; then
-            TYPE_FLAGS="--type instrumentation --test android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
+            TYPE_FLAGS="--type instrumentation --test android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk --directories-to-pull /sdcard/Android/data/com.minimallauncher/files/qa"
           else
             TYPE_FLAGS="--type robo"
           fi
@@ -104,12 +109,16 @@ jobs:
           gcloud firebase test android run \
             $TYPE_FLAGS \
             --app android/app/build/outputs/apk/release/app-release.apk \
-            --timeout "${{ inputs.timeout || '5m' }}" \
-            --results-dir "run-${GITHUB_RUN_ID}" \
+            --timeout "$TEST_TIMEOUT" \
+            --results-dir "$RESULTS_DIR" \
             $(cat device_flags.txt) \
             --format=json > outcome.json 2> run.log
           status=$?
           cat run.log outcome.json
+          if [ "$status" -eq 0 ]; then
+            python3 .github/scripts/check_test_lab_results.py device_flags.txt outcome.json
+            status=$?
+          fi
           if [ $status -ne 0 ]; then
             # Show why Test Lab rejected or ended the matrix (e.g. INVALID_* details).
             M=$(grep -o 'matrix-[a-z0-9]*' run.log | head -1)
@@ -126,7 +135,7 @@ jobs:
         timeout-minutes: 15
         run: |
           mkdir -p results
-          gcloud storage cp -r "gs://${{ steps.robo.outputs.bucket }}/run-${GITHUB_RUN_ID}" results/ || true
+          gcloud storage cp -r "gs://${{ steps.robo.outputs.bucket }}/$RESULTS_DIR" results/ || true
           python3 .github/scripts/summarise_results.py results outcome.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4

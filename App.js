@@ -1,5 +1,5 @@
-import React, {useState, useEffect, useCallback} from 'react';
-import {StyleSheet, StatusBar, BackHandler, DeviceEventEmitter} from 'react-native';
+import React, {useState, useEffect, useCallback, useRef} from 'react';
+import {StyleSheet, StatusBar, BackHandler, DeviceEventEmitter, Alert, AppState} from 'react-native';
 import HomeScreen from './src/screens/HomeScreen';
 import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
@@ -17,8 +17,6 @@ import {backTarget, HOME_PRESSED_EVENT} from './src/utils/navigation';
 import {DEFAULT_SETTINGS, loadSettings, saveSettings, themedMode} from './src/utils/settings';
 import {
   hasPin,
-  getPermissionStatus,
-  startBlockerService,
   getFocusState,
   startFocusTimer,
   stopFocusTimer,
@@ -35,25 +33,44 @@ export default function App() {
 
 function Launcher() {
   const [screen, setScreen] = useState('home');
+  const [blockingCheck, setBlockingCheck] = useState(null);
   const [pendingAfterPin, setPendingAfterPin] = useState('blocked');
   const [now, setNow] = useState(new Date());
   const [modeOverride, setModeOverride] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
-  useEffect(() => {
-    loadSettings().then(setSettings).catch(reportTo('settings.load'));
-  }, []);
+  const settingsRef = useRef(null);
+  const pendingSettings = useRef(Promise.resolve());
   const updateSettings = useCallback(patch => {
-    setSettings(s => {
-      const next = {...s, ...patch};
-      saveSettings(next).catch(e => {
-        // Refused (strict mode): go back to what is saved.
-        if (explainStrict(e)) loadSettings().then(setSettings).catch(reportTo('settings.load'));
-        else reportTo('settings.save')(e);
-      });
-      return next;
-    });
+    const apply = async () => {
+      try {
+        const saved = settingsRef.current ?? await loadSettings();
+        if (!patch) {
+          settingsRef.current = saved;
+          setSettings(saved);
+          return true;
+        }
+        const next = {...saved, ...patch};
+        await saveSettings(next);
+        settingsRef.current = next;
+        setSettings(next);
+        return true;
+      } catch (error) {
+        if (!explainStrict(error)) {
+          reportTo(patch ? 'settings.save' : 'settings.load')(error);
+          if (patch) Alert.alert('Couldn’t save settings', 'Try saving again.');
+        }
+        return false;
+      }
+    };
+    const queued = pendingSettings.current.then(apply);
+    pendingSettings.current = queued;
+    return queued;
   }, []);
+
+  useEffect(() => {
+    updateSettings(null);
+  }, [updateSettings]);
 
   // Focus timer: while it runs the mode is Focus.
   const [focusUntil, setFocusUntil] = useState(0);
@@ -65,8 +82,13 @@ function Launcher() {
   }, []);
   useEffect(refreshFocus, [refreshFocus]);
   const startTimer = useCallback(
-    minutes => startFocusTimer(minutes).then(setFocusUntil).catch(reportTo('focus.start')),
-    [],
+    minutes => startFocusTimer(minutes)
+      .then(until => {
+        setFocusUntil(until);
+        updateSettings({focusMinutes: minutes});
+      })
+      .catch(reportTo('focus.start')),
+    [updateSettings],
   );
   const stopTimer = useCallback(
     () =>
@@ -80,11 +102,18 @@ function Launcher() {
 
   // Tick the clock and re-evaluate the focus-mode schedule.
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 15000);
-    return () => clearInterval(t);
+    const tick = () => setNow(new Date());
+    const t = setInterval(tick, 15000);
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
   }, []);
 
-  const scheduledKey = scheduledMode(now);
+  const scheduledKey = scheduledMode(now, settings.modeSchedule);
   // A hand-picked mode lasts until the schedule moves to the next mode.
   const [overrideFor, setOverrideFor] = useState(null);
   useEffect(() => {
@@ -102,15 +131,6 @@ function Launcher() {
     },
     [scheduledKey],
   );
-
-  // Start the blocker as soon as the launcher opens, if it's allowed to run.
-  useEffect(() => {
-    getPermissionStatus()
-      .then(s => {
-        if (s.usageStats && s.overlay) startBlockerService().catch(reportTo('app'));
-      })
-      .catch(reportTo('app'));
-  }, []);
 
   // Android Back: see backTarget. Always handled, so a launcher never exits.
   useEffect(() => {
@@ -160,6 +180,7 @@ function Launcher() {
         focusUntil={timerOn ? focusUntil : 0}
         onStartTimer={startTimer}
         onStopTimer={stopTimer}
+        blockingCheckPending={blockingCheck === 'confirm'}
       />
     );
   else if (screen === 'drawer' || screen === 'search')
@@ -182,7 +203,15 @@ function Launcher() {
       />
     );
   else if (screen === 'blocked') content = <BlockedAppsScreen navigate={navigate} />;
-  else if (screen === 'permissions') content = <PermissionsScreen navigate={navigate} />;
+  else if (screen === 'permissions')
+    content = (
+      <PermissionsScreen
+        navigate={navigate}
+        testStep={blockingCheck}
+        setTestStep={setBlockingCheck}
+        focusUntil={timerOn ? focusUntil : 0}
+      />
+    );
   else if (screen === 'pinVerify')
     content = (
       <PinScreen

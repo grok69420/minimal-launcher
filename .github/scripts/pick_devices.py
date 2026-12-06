@@ -4,10 +4,12 @@ right-to-left locale and one landscape run. Prints gcloud --device flags."""
 import json
 import sys
 
-MIN_API = 21  # app minSdkVersion
+MIN_API = 24  # app minSdkVersion
 
 models = json.load(open(sys.argv[1]))
 limit = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+if not 1 <= limit <= 10:
+    sys.exit("max_devices must be between 1 and 10.")
 
 combos = []
 for m in models:
@@ -31,6 +33,8 @@ for c in sorted(combos, key=lambda c: (-int(c[1]), c[0])):
     (first if c[1] not in seen else rest).append(c)
     seen.add(c[1])
 chosen = (first + rest)[:limit]
+if len(chosen) != limit:
+    sys.exit(f"Requested {limit} device configurations but found {len(chosen)}.")
 
 flags = []
 for i, (model, ver) in enumerate(chosen):

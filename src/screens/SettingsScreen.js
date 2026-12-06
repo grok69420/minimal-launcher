@@ -12,6 +12,7 @@ import {
   setGrayscale,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import ModeScheduleSheet from '../components/ModeScheduleSheet';
 import ChoiceSheet from '../components/ChoiceSheet';
 import AppPickerSheet from '../components/AppPickerSheet';
 import {
@@ -333,6 +334,7 @@ export default function SettingsScreen({
         />
 
         <SettingSection fg={mode.panelFg} title="Blocking" />
+        <SettingRow fg={mode.panelFg} label="Mode schedule" onPress={() => setOpen('schedule')} />
         <SettingRow
           fg={mode.panelFg}
           label="Strict mode"
@@ -347,6 +349,15 @@ export default function SettingsScreen({
         />
       </ScrollView>
 
+      {open === 'schedule' ? (
+        <ModeScheduleSheet
+          schedule={settings.modeSchedule}
+          onClose={() => setOpen(null)}
+          onSave={async modeSchedule => {
+            if (await updateSettings({modeSchedule})) setOpen(null);
+          }}
+        />
+      ) : null}
       <ChoiceSheet
         visible={!!choice}
         title={choice ? choice.title : ''}

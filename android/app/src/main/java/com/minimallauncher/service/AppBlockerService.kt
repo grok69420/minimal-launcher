@@ -37,6 +37,10 @@ import com.minimallauncher.MainActivity
 class AppBlockerService : Service() {
 
     companion object {
+        @Volatile
+        var isRunning = false
+            private set
+
         private const val CHANNEL_ID = "launcher_blocker"
         private const val NOTIFICATION_ID = 1
         private const val POLL_INTERVAL_MS = 400L
@@ -125,7 +129,14 @@ class AppBlockerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIFICATION_ID, buildNotification())
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+            isRunning = true
+        } catch (_: RuntimeException) {
+            isRunning = false
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         updatePolling()
         return START_STICKY
     }
@@ -718,6 +729,7 @@ class AppBlockerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        isRunning = false
         stopPolling()
         if (receiverRegistered) {
             try {

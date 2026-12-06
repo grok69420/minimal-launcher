@@ -8,7 +8,6 @@ export const MODES = {
     fg: '#141414',
     panel: '#141414',
     panelFg: '#FF5A1F',
-    schedule: 'Weekdays 9:00 to 18:00',
   },
   evening: {
     key: 'evening',
@@ -17,7 +16,6 @@ export const MODES = {
     fg: '#FFFFFF',
     panel: '#0E1A66',
     panelFg: '#FFFFFF',
-    schedule: 'Every day 18:00 to 22:30',
   },
   sleep: {
     key: 'sleep',
@@ -26,7 +24,6 @@ export const MODES = {
     fg: '#D9CFFF',
     panel: '#0F0819',
     panelFg: '#D9CFFF',
-    schedule: 'Every night 22:30 to 7:00',
   },
   free: {
     key: 'free',
@@ -35,32 +32,73 @@ export const MODES = {
     fg: '#141414',
     panel: '#141414',
     panelFg: '#F2EFE6',
-    schedule: 'Any time outside the others',
   },
 };
 
 export const MODE_ORDER = ['focus', 'evening', 'sleep', 'free'];
 
-const minutes = date => date.getHours() * 60 + date.getMinutes();
+export const SCHEDULE_MODES = ['focus', 'evening', 'sleep'];
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-// Which mode the schedule says applies at `date`.
-export function scheduledMode(date) {
-  const m = minutes(date);
-  const day = date.getDay(); // 0 = Sunday
-  const weekday = day >= 1 && day <= 5;
-  if (m >= 22 * 60 + 30 || m < 7 * 60) return 'sleep';
-  if (m >= 18 * 60) return 'evening';
-  if (weekday && m >= 9 * 60) return 'focus';
+export const DEFAULT_SCHEDULE = WEEKDAYS.map((_, day) => ({
+  focus: day >= 1 && day <= 5 ? [9 * 60, 18 * 60] : null,
+  evening: [18 * 60, 22 * 60 + 30],
+  sleep: [22 * 60 + 30, 7 * 60],
+}));
+
+const dayMinutes = 24 * 60;
+const pad = n => String(n).padStart(2, '0');
+const validMinute = n => Number.isInteger(n) && n >= 0 && n < dayMinutes;
+
+export function normalizeSchedule(value) {
+  if (!Array.isArray(value) || value.length !== 7) return DEFAULT_SCHEDULE;
+  return DEFAULT_SCHEDULE.map((defaults, day) => Object.fromEntries(
+    SCHEDULE_MODES.map(key => {
+      const slot = value[day]?.[key];
+      const valid = Array.isArray(slot) && slot.length === 2 && slot.every(validMinute) && slot[0] !== slot[1];
+      return [key, slot === null || valid ? slot : defaults[key]];
+    }),
+  ));
+}
+
+export function formatScheduleTime(minute) {
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+export function parseScheduleTime(text) {
+  const match = /^(\d{2}):?(\d{2})$/.exec(text.trim());
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+// The day owns the start of a slot. Overnight slots may still be active
+// on the following day, even if that day has the mode switched off.
+export function scheduledMode(date, schedule = DEFAULT_SCHEDULE) {
+  const minute = date.getHours() * 60 + date.getMinutes();
+  const day = date.getDay();
+  const today = schedule[day];
+  const yesterday = schedule[(day + 6) % 7];
+  for (const key of ['sleep', 'evening', 'focus']) {
+    const slot = today[key];
+    const previous = yesterday[key];
+    if (slot && minute >= slot[0] && (slot[0] > slot[1] || minute < slot[1])) return key;
+    if (previous && previous[0] > previous[1] && minute < previous[1]) return key;
+  }
   return 'free';
 }
 
-const pad = n => String(n).padStart(2, '0');
-
-// When the scheduled mode ends, as "HH:MM", or null for free time.
-export function modeEndsAt(key) {
-  if (key === 'focus') return '18:00';
-  if (key === 'evening') return '22:30';
-  if (key === 'sleep') return '7:00';
+// Scan actual instants so a spring clock jump or a repeated fall hour is
+// evaluated the same way as the mode displayed when the clock reaches it.
+export function scheduledEnd(date, key, schedule = DEFAULT_SCHEDULE) {
+  if (key === 'free' || scheduledMode(date, schedule) !== key) return null;
+  const next = new Date(Math.floor(date.getTime() / 60_000) * 60_000);
+  const end = next.getTime() + 8 * dayMinutes * 60_000;
+  while (next.getTime() < end) {
+    next.setTime(next.getTime() + 60_000);
+    if (scheduledMode(next, schedule) !== key) {
+      return `${next.getHours()}:${pad(next.getMinutes())}`;
+    }
+  }
   return null;
 }
 
