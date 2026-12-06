@@ -1,0 +1,197 @@
+{
+"date": "2026-12-06",
+"upserts": [
+{
+"c": "cases",
+"id": "sahara-sebi-2012",
+"data": {
+"module": "funding",
+"year": 2012,
+"name": "Sahara India Real Estate Corp Ltd v SEBI",
+"court": "Supreme Court",
+"date": "31 Aug 2012",
+"citation": "Civil Appeal Nos. 9813 and 9833 of 2011; AIRONLINE 2012 SC 695",
+"status": "Good law",
+"tags": [
+"public issue",
+"private placement",
+"OFCD",
+"SEBI jurisdiction"
+],
+"facts": "What was done: two unlisted Sahara companies sold optionally fully convertible debentures (OFCDs: a loan to the company that may later turn into shares) to ordinary people from 2008 to 2011, collecting about ₹19,400 crore and ₹6,380 crore. They called it a private placement to people connected with the group, which would have kept it outside SEBI's rules for public offers. But the offer was spread through about 10 lakh agents and over 2,900 branch offices. How it came out: in January 2010, while SEBI was examining a share-sale document (red herring prospectus) filed by another group company, Sahara Prime City, it also had a complaint from one Roshan Lal that the bonds broke the rules. SEBI then examined the two companies.",
+"held": "The Supreme Court held that the money was raised from the public, not by private placement, so the public-issue rules applied, and that SEBI can act against unlisted companies that raise money from the public. It ordered the two companies to repay investors through SEBI with 15% yearly interest from the date each payment was received, under the watch of a retired judge, and allowed SEBI to attach property and freeze bank accounts if they did not comply.",
+"why": "Calling a fundraise private does not make it private: what counts is how many people you actually offer it to and how you reach them. The law caps how many people a private offer can go to; go wider and you are making a public issue, with SEBI's rules and a refund bill with interest if you break them.",
+"src": {
+"t": "Supreme Court judgment, 31 Aug 2012 (Indian Kanoon)",
+"u": "https://indiankanoon.org/doc/197169197/"
+},
+"verified": "2026-12-06"
+}
+},
+{
+"c": "cases",
+"id": "nra-iron-2019",
+"data": {
+"module": "tax",
+"year": 2019,
+"name": "Principal Commissioner of Income Tax (Central)-1 v NRA Iron & Steel Pvt Ltd",
+"court": "Supreme Court",
+"date": "5 Mar 2019",
+"citation": "Arising out of SLP (C) No. 29855 of 2018; (2019) 4 SCALE 25; AIRONLINE 2019 SC 1729",
+"status": "Good law",
+"tags": [
+"section 68",
+"share premium",
+"shell companies",
+"angel money"
+],
+"facts": "What was done: for assessment year 2009-10 the company showed about ₹17.60 crore as share capital and premium from 19 companies in Mumbai, Kolkata and Guwahati, issuing ₹10 shares at ₹190 each. How it came out: the tax officer did field checks. Several investor companies were not found at their addresses or ignored notices, none produced bank statements showing where their money came from, and some showed tiny or nil income yet had put in about ₹90 to 95 lakh each. None explained why it paid ₹190 a share.",
+"held": "Under section 68 of the Income-tax Act, 1961, a company that receives share money must prove who the investors are, that they could afford it, and that the deal is genuine. Giving their PAN or tax file numbers is not enough when the officer's inquiries show the investors are doubtful, and private placements face a higher burden. The Court restored the tax officer's order adding the ₹17.60 crore to the company's taxable income.",
+"why": "Every rupee of share money needs a clean trail: a real investor who can afford it, paying from their own bank account. Money passed through paper (shell) companies is taxed as the startup's own unexplained income. Keep each investor's identity papers, bank proof and proof they could afford it for every share allotment.",
+"src": {
+"t": "Supreme Court judgment, 5 Mar 2019 (Indian Kanoon)",
+"u": "https://indiankanoon.org/doc/101101190/"
+},
+"verified": "2026-12-06"
+}
+},
+{
+"c": "updates",
+"id": "u-2026-12-04-rbi-fdi-records",
+"data": {
+"date": "2026-12-04",
+"kind": "Regulator",
+"module": "foreign",
+"title": "RBI puts old FDI filing records online from 2027 and widens foreign debt investing",
+"summary": "On 4 December the RBI said old paper FC-GPR forms (filed when a company issues shares to a foreign investor) from 2000 to 2018 have been digitised, so from 1 January 2027 a company can ask its bank, through the RBI's FIRMS portal, for its past FDI records by email. It also said NRIs, Overseas Citizens of India and other non-residents may buy eligible Indian corporate debt securities without investment limits, with detailed rules to follow.",
+"src": {
+"t": "RBI: Statement on Developmental and Regulatory Policies, 4 Dec 2026",
+"u": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64118"
+}
+}
+},
+{
+"c": "quiz",
+"id": "qf1",
+"data": {
+"module": "founders",
+"q": "In the Frank case, how did JPMorgan first see that the startup's 4.25 million 'users' were not real?",
+"opts": [
+"A whistleblower wrote to a US regulator",
+"Frank's auditor refused to sign the accounts",
+"Its emails to Frank's customer list mostly bounced or went unopened",
+"A rating agency downgraded Frank"
+],
+"a": 2,
+"why": "About three-quarters of the bank's emails bounced and only 1% of those delivered were opened, so it investigated. Javice got 85 months in prison."
+}
+},
+{
+"c": "quiz",
+"id": "qf2",
+"data": {
+"module": "tax",
+"q": "A startup gets share money from companies that cannot be found at their addresses and have almost no income. What did the Supreme Court say in NRA Iron & Steel (2019)?",
+"opts": [
+"The money can be taxed as the startup's own unexplained income",
+"Nothing happens if the startup has the investors' PAN numbers",
+"Only the investors pay tax on it",
+"The shares are automatically cancelled"
+],
+"a": 0,
+"why": "Under section 68 the company must prove the investors' identity, ability to pay and the genuineness of the deal; PAN numbers alone are not enough."
+}
+},
+{
+"c": "glossary",
+"id": "public-issue",
+"data": {
+"term": "Public issue",
+"aliases": [
+"public issue",
+"public offer",
+"public offers",
+"raised from the public"
+],
+"plain": "Offering a company's shares or debentures to the general public. It must follow SEBI's rules, usually with a prospectus and a stock-exchange listing.",
+"hl": true
+}
+},
+{
+"c": "glossary",
+"id": "prospectus",
+"data": {
+"term": "Prospectus",
+"aliases": [
+"prospectus",
+"red herring prospectus",
+"share-sale document"
+],
+"plain": "The official document a company publishes when it offers shares to the public, describing the business, risks and the offer.",
+"hl": true
+}
+},
+{
+"c": "glossary",
+"id": "shell-company",
+"data": {
+"term": "Shell company",
+"aliases": [
+"shell company",
+"shell companies",
+"paper companies",
+"paper company"
+],
+"plain": "A company that exists mostly on paper, with little real business, money or staff.",
+"hl": true
+}
+},
+{
+"c": "glossary",
+"id": "foreign-portfolio-investor",
+"data": {
+"term": "Foreign portfolio investor (FPI)",
+"aliases": [
+"foreign portfolio investor",
+"foreign portfolio investors",
+"FPI",
+"FPIs"
+],
+"plain": "A foreign investor registered with SEBI to buy Indian shares or bonds as an investment, without taking control of the company.",
+"hl": true
+}
+},
+{
+"c": "glossary",
+"id": "debt-securities",
+"data": {
+"term": "Debt securities",
+"aliases": [
+"debt securities",
+"corporate debt securities",
+"debt security"
+],
+"plain": "Tradable loans to a company, like bonds or debentures: the buyer lends money and gets interest and the money back later.",
+"hl": true
+}
+},
+{
+"c": "glossary",
+"id": "overseas-citizen-of-india",
+"data": {
+"term": "Overseas Citizen of India (OCI)",
+"aliases": [
+"Overseas Citizen of India",
+"Overseas Citizens of India",
+"OCI",
+"OCIs"
+],
+"plain": "A foreign citizen of Indian origin who holds a special lifelong Indian visa and some rights in India.",
+"hl": true
+}
+}
+],
+"meta": {
+"lastChecked": "2026-12-06"
+}
+}
