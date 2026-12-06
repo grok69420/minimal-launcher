@@ -3,15 +3,14 @@ import {View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert} from 're
 import {
   getInstalledApps,
   isAccessibilityEnabled,
-  openAccessibilitySettings,
   isNotificationAccessEnabled,
-  openNotificationAccessSettings,
   getFilteredNotifications,
   clearFilteredNotifications,
   canSetGrayscale,
   setGrayscale,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import {askAccessibility, askNotificationAccess} from '../utils/disclosures';
 import ChoiceSheet from '../components/ChoiceSheet';
 import AppPickerSheet from '../components/AppPickerSheet';
 import {
@@ -76,7 +75,7 @@ export default function SettingsScreen({
   const toggleHelper = key => {
     const on = !settings[key];
     updateSettings({[key]: on});
-    if (on && !helperOn) openAccessibilitySettings().catch(reportTo('settings.a11y'));
+    if (on && !helperOn) askAccessibility('settings.a11y');
   };
 
   useEffect(() => {
@@ -143,7 +142,7 @@ export default function SettingsScreen({
         patch.notifAllowed = defaultAllowed(apps);
       updateSettings(patch);
       if (value !== 'off' && !notifAccess) {
-        openNotificationAccessSettings().catch(reportTo('settings.notif'));
+        askNotificationAccess('settings.notif');
       }
     } else if (key === 'grayscale') {
       updateSettings({grayscale: value});
@@ -213,7 +212,7 @@ export default function SettingsScreen({
           fg={mode.panelFg}
           label="Accessibility helper"
           value={helperOn ? 'On' : 'Off, tap to turn on'}
-          onPress={() => openAccessibilitySettings().catch(reportTo('settings.a11y'))}
+          onPress={() => askAccessibility('settings.a11y')}
         />
         <Text style={[styles.note, {color: mode.panelFg}]}>
           Double-tap to lock and these two blockers need the helper. Short videos: YouTube Shorts
@@ -286,7 +285,7 @@ export default function SettingsScreen({
                 fg={mode.panelFg}
                 label="Notification access"
                 value="Off, tap to turn on"
-                onPress={() => openNotificationAccessSettings().catch(reportTo('settings.notif'))}
+                onPress={() => askNotificationAccess('settings.notif')}
               />
             ) : null}
           </>

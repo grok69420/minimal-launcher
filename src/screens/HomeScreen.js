@@ -1,6 +1,5 @@
 import React, {useState, useEffect, useRef, useCallback} from 'react';
 import {
-  Alert,
   View,
   Text,
   Pressable,
@@ -18,9 +17,9 @@ import {
   launchApp,
   openDefault,
   lockScreen,
-  openAccessibilitySettings,
 } from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import {askAccessibility} from '../utils/disclosures';
 import {openApp} from '../utils/apps';
 import {clockParts, modeEndsAt} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
@@ -119,19 +118,8 @@ export default function HomeScreen({
       return;
     }
     lastTap.current = 0;
-    lockScreen().catch(() =>
-      Alert.alert(
-        'Turn on the focus helper',
-        'Double-tap to lock needs the Minimal Launcher focus helper in Accessibility settings (Android 9 or newer).',
-        [
-          {text: 'Not now', style: 'cancel'},
-          {
-            text: 'Open settings',
-            onPress: () => openAccessibilitySettings().catch(reportTo('home.a11y')),
-          },
-        ],
-      ),
-    );
+    // Double-tap to lock needs the accessibility helper (Android 9 or newer).
+    lockScreen().catch(() => askAccessibility('home.a11y'));
   };
 
   const {hh, mm} = clockParts(now);

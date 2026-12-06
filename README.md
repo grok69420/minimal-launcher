@@ -33,6 +33,12 @@ An Android home screen that keeps the phone calm: a big clock, a few apps by nam
 
 Blocking needs usage access and "display over other apps". Notification access, the accessibility helper and the grayscale grant are only needed for the features above that use them.
 
+## Installing
+
+Install from the Play Store internal testing link. In India and some other countries, Google Play Protect blocks any app that has an accessibility service or notification access when it is installed from a browser, chat app or file manager, so the APK from the expo.dev build page gets blocked there. Installs from the Play Store are not blocked, and updates arrive on their own. The `Play Store — internal testing` workflow builds and uploads every push once `PLAY_INTERNAL=true` is set (see the comment at the top of that workflow). For development, `adb install` still works.
+
+Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md).
+
 ## Development
 
 ```sh
