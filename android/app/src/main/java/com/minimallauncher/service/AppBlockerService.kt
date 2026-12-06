@@ -134,13 +134,14 @@ class AppBlockerService : Service() {
     private var sessionStart = 0L
     private var sessionLimitMs = 0L
 
-    // Screens that sit briefly on top of an app (permission prompts, the
-    // share sheet) must not count as leaving it.
+    // Screens that sit briefly on top of an app (permission prompts) must
+    // not count as leaving it. Not "android": that is also the "choose a
+    // home app" picker Home opens before a default launcher is set, and the
+    // block screen must not stay over it.
     private val passThrough = setOf(
         "com.android.systemui",
         "com.google.android.permissioncontroller",
         "com.android.permissioncontroller",
-        "android",
     )
 
     private fun checkAndBlock() {
