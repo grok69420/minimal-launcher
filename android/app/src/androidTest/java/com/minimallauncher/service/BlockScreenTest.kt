@@ -60,6 +60,9 @@ class BlockScreenTest {
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("input keyevent KEYCODE_HOME")
+        // The key event is delivered asynchronously. Without this wait it
+        // could land after the test opens the blocked app and send it home.
+        checkDevice("Home screen did not open in setUp", waitFor(5_000) { topPackage() == homePkg })
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
     }
 
