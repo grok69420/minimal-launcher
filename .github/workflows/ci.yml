@@ -46,11 +46,28 @@ jobs:
       - name: Unit tests and debug APK
         working-directory: android
         # The repo default (2 GB) ran out of heap in Jetify on a CI runner.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug assembleRelease
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug assembleRelease assembleFull
+      # Play Protect blocks browser installs of apps that declare an
+      # accessibility service or notification listener. Only "full" may.
+      - name: Main release has no Play Protect-blocked services
+        working-directory: android/app/build/intermediates
+        run: |
+          rel=$(find . -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          full=$(find . -path '*full*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          echo "release: $rel"; echo "full: $full"
+          test -n "$rel" && test -n "$full"
+          ! grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE' "$rel"
+          grep -q BIND_ACCESSIBILITY_SERVICE "$full"
+          grep -q BIND_NOTIFICATION_LISTENER_SERVICE "$full"
       # Installable APK (JS bundled, signed with the debug key) to try a
       # pull request on a phone. Download it from the run's Artifacts.
       - uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-full-apk
+          path: android/app/build/outputs/apk/full/app-full.apk
           retention-days: 14

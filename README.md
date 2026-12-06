@@ -35,7 +35,12 @@ Blocking needs usage access and "display over other apps". Notification access, 
 
 ## Installing
 
-Install from the Play Store internal testing link. In India and some other countries, Google Play Protect blocks any app that has an accessibility service or notification access when it is installed from a browser, chat app or file manager, so the APK from the expo.dev build page gets blocked there. Installs from the Play Store are not blocked, and updates arrive on their own. The `Play Store — internal testing` workflow builds and uploads every push once `PLAY_INTERNAL=true` is set (see the comment at the top of that workflow). For development, `adb install` still works.
+There are two builds of the same app:
+
+- **Main** (`preview` on EAS, `assembleRelease`): everything except the focus helper and the notification filter. Installs straight from the browser.
+- **Full** (`preview-full` on EAS, `assembleFull`): adds the accessibility focus helper (double-tap to lock, Shorts/Reels and website blocking) and the notification filter. In India and some other countries, Google Play Protect blocks browser, chat and file-manager installs of any app that declares those two services, so install it with `adb install -r app-full.apk`. It installs over the main build and keeps your settings.
+
+Every push to the default branch builds the main APK. Build the full APK from Actions > "EAS Build — Android APK" > Run workflow > `preview-full`. The `Play Store — internal testing` workflow (off until `PLAY_INTERNAL=true`) is the other way to ship the full build without the block.
 
 Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md).
 

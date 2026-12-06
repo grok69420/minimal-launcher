@@ -63,6 +63,13 @@ android {
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
+        // Release plus the focus helper (accessibility) and notification filter.
+        // Its extra services live in src/full/AndroidManifest.xml. Same package,
+        // so it installs over the main build and keeps your settings.
+        full {
+            initWith release
+            matchingFallbacks = ['release']
+        }
     }
 }
 

@@ -2,6 +2,12 @@ name: EAS Build — Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: "preview = main APK (installs from the browser), preview-full = with focus helper and notification filter (adb install)"
+        type: choice
+        options: [preview, preview-full]
+        default: preview
   push:
     branches: [claude/festive-knuth-hdck3r]
 
@@ -10,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK (preview)
+    name: Build Android APK (${{ inputs.profile || 'preview' }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -33,4 +39,4 @@ jobs:
       - name: Build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: eas build --platform android --profile preview --non-interactive
+        run: eas build --platform android --profile ${{ inputs.profile || 'preview' }} --non-interactive
