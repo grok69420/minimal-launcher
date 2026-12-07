@@ -49,6 +49,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.abhi.startuplaw.AppViewModel
 import com.abhi.startuplaw.BuildConfig
 import com.abhi.startuplaw.data.Hit
+import com.abhi.startuplaw.data.Kind
+import com.abhi.startuplaw.data.StatusKind
+import com.abhi.startuplaw.data.kind
+import com.abhi.startuplaw.ui.components.FilterPill
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.PaddingValues
 import com.abhi.startuplaw.data.Library
 import com.abhi.startuplaw.data.Source
 import com.abhi.startuplaw.data.Study
@@ -138,6 +144,9 @@ private fun HitCard(lib: Library, h: Hit, go: (String) -> Unit, modifier: Modifi
 @Composable
 fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
+    var kindF by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingOnly by rememberSaveable { mutableStateOf(false) }
+    var recent by rememberSaveable { mutableStateOf(false) }
     val index = vm.index(lib)
     val hits = remember(q, lib) { if (q.isBlank()) emptyList() else index.search(q, 40) }
     Screen(title = "Search", hud = "Whole library · works offline", onBack = back) {
@@ -155,9 +164,29 @@ fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () 
                 }
             }
         } else {
-            item(key = "count") { Hud("${hits.size} matches", color = Ice.Dim) }
-            if (hits.isEmpty()) item(key = "none") { EmptyNote("No matches. Try fewer words, or ask the tutor.") }
-            items(hits, key = { it.kind.name + it.id }) { h -> HitCard(lib, h, go, Modifier.animateItem()) }
+            val kinds = hits.map { it.kind }.distinct()
+            val shown = hits.filter { h ->
+                (kindF == null || h.kind.name == kindF) &&
+                    (!pendingOnly || (h.kind == Kind.Case && lib.caseById[h.id]?.kind == StatusKind.PENDING)) &&
+                    (!recent || (hitYear(lib, h) ?: 0) >= 2020)
+            }
+            item(key = "filters") {
+                Column {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                        item(key = "k-all") { FilterPill("All types", kindF == null, { kindF = null }) }
+                        items(kinds, key = { "k-" + it.name }) { k ->
+                            FilterPill("${k.label} · ${hits.count { it.kind == k }}", kindF == k.name, { kindF = if (kindF == k.name) null else k.name })
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        FilterPill("Pending cases", pendingOnly, { pendingOnly = !pendingOnly }, color = Ice.Amber)
+                        FilterPill("Since 2020", recent, { recent = !recent }, color = Ice.Aurora)
+                    }
+                }
+            }
+            item(key = "count") { Hud("${shown.size} of ${hits.size} matches", color = Ice.Dim) }
+            if (shown.isEmpty()) item(key = "none") { EmptyNote(if (hits.isEmpty()) "No matches. Try fewer words, or ask the tutor." else "No matches with these filters. Clear a filter to see more.") }
+            items(shown, key = { it.kind.name + it.id }) { h -> HitCard(lib, h, go, Modifier.animateItem()) }
         }
     }
 }
@@ -291,4 +320,12 @@ fun GlossaryScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
             }
         }
     }
+}
+
+/** Year of a search hit where the library knows one: case year, story year, update date. */
+fun hitYear(lib: Library, h: Hit): Int? = when (h.kind) {
+    Kind.Case -> lib.caseById[h.id]?.year?.takeIf { it > 0 }
+    Kind.Story -> lib.stories.firstOrNull { it.id == h.id }?.year?.takeIf { it > 0 }
+    Kind.Update -> lib.updates.firstOrNull { it.id == h.id }?.date?.take(4)?.toIntOrNull()
+    else -> null
 }

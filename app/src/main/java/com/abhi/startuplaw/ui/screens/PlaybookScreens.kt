@@ -103,8 +103,21 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
                 }
             }
         } else if (tab == 1) {
+            item(key = "t-check") {
+                val n = lib.traps.count { it.id in prog.traps }
+                FrostCard(Modifier.animateItem().fillMaxWidth().testTag("trap_checklist"), accent = Ice.Mint) {
+                    Hud("Term-sheet checklist", color = Ice.Mint)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Reviewing a term sheet? Open each trap, compare it with your draft and tick it once you have checked that clause. $n of ${lib.traps.size} checked.",
+                        style = MaterialTheme.typography.bodyMedium, color = Ice.Mist)
+                    if (n > 0) {
+                        Spacer(Modifier.height(10.dp))
+                        IceButton("Clear checklist", onClick = { vm.clearTraps() }, primary = false, modifier = Modifier.testTag("trap_clear"))
+                    }
+                }
+            }
             items(lib.trapsSorted, key = { "t-" + it.id }) { t ->
-                TrapCard(t, expanded = open == t.id, Modifier.animateItem()) { open = if (open == t.id) null else t.id }
+                TrapCard(t, expanded = open == t.id, checked = t.id in prog.traps, onCheck = { vm.toggleTrap(t.id) }, modifier = Modifier.animateItem()) { open = if (open == t.id) null else t.id }
             }
         } else {
             items(lib.palettesSorted, key = { "p-" + it.id }) { p ->
@@ -119,10 +132,11 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
 }
 
 @Composable
-private fun TrapCard(t: Trap, expanded: Boolean, modifier: Modifier = Modifier, toggle: () -> Unit) {
-    FrostCard(modifier.fillMaxWidth().testTag("trap_${t.id}"), onClick = toggle, accent = if (expanded) Ice.Mint else null) {
+private fun TrapCard(t: Trap, expanded: Boolean, checked: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier, toggle: () -> Unit) {
+    FrostCard(modifier.fillMaxWidth().testTag("trap_${t.id}"), onClick = toggle, accent = if (expanded || checked) Ice.Mint else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Hud("Trap ${t.order.toString().padStart(2, '0')}", color = Ice.Mint, modifier = Modifier.weight(1f))
+            if (checked) { Icon(Glyph.Check, Ice.Mint, 16.dp); Spacer(Modifier.width(8.dp)) }
             ExpandMark(expanded)
         }
         Spacer(Modifier.height(6.dp))
@@ -140,6 +154,9 @@ private fun TrapCard(t: Trap, expanded: Boolean, modifier: Modifier = Modifier, 
                 Block("Ask for instead", t.ask, Ice.Mint)
                 Block("India angle", t.india, Ice.Cyan)
                 Block("Seen in", t.seen, Ice.Aurora)
+                Spacer(Modifier.height(10.dp))
+                IceButton(if (checked) "Checked in my term sheet · undo" else "Mark as checked in my term sheet", onClick = onCheck,
+                    primary = !checked, color = Ice.Mint, modifier = Modifier.fillMaxWidth().testTag("trap_tick_${t.id}"))
             }
         }
     }

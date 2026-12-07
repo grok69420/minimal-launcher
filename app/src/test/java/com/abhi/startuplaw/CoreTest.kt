@@ -199,4 +199,11 @@ class CoreTest {
         assertTrue(Freshness.isStalePending(LawCase(id = "c", sk = "pending"), today))
         assertFalse(Freshness.isStalePending(LawCase(id = "d", sk = "good", verified = "2020-01-01"), today))
     }
+
+    @Test fun trapChecklistTogglesAndClears() {
+        val p = Progress().toggleTrap("t1").toggleTrap("t2").toggleTrap("t1")
+        assertEquals(setOf("t2"), p.traps)
+        assertTrue(p.clearTraps().traps.isEmpty())
+        assertTrue(Progress.parse("{\"lessons\":[\"a\"]}").traps.isEmpty())
+    }
 }

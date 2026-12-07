@@ -58,6 +58,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleLesson(id: String) = edit { it.toggleLesson(id) }
     fun toggleStory(id: String) = edit { it.toggleStory(id) }
+    fun toggleTrap(id: String) = edit { it.toggleTrap(id) }
+    fun clearTraps() = edit { it.clearTraps() }
 
     // ---- tap-a-word ----
     private val _lookup = MutableStateFlow<Lookup?>(null)

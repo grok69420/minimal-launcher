@@ -26,9 +26,13 @@ data class Progress(
     val seen: String = "",
     /** glossary terms the user has looked up */
     val terms: Set<String> = emptySet(),
+    /** term-sheet traps the user has ticked off while reviewing their own term sheet */
+    val traps: Set<String> = emptySet(),
 ) {
     fun toggleLesson(id: String) = copy(lessons = lessons.toggle(id))
     fun toggleStory(id: String) = copy(stories = stories.toggle(id))
+    fun toggleTrap(id: String) = copy(traps = traps.toggle(id))
+    fun clearTraps() = copy(traps = emptySet())
     fun answer(id: String, right: Boolean) = copy(quiz = quiz + (id to if (right) 1 else 0))
     fun knowCard(id: String, known: Boolean) = copy(cards = if (known) cards + (id to "k") else cards - id)
     fun markSeen(date: String) = if (date > seen) copy(seen = date) else this
