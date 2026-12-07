@@ -308,6 +308,52 @@ def make_master(src, out, fps, start=0.0, end=0.0):
     os.replace(tmp, out)
 
 
+
+# ---------------------------------------------------------------- video from a link (phone users)
+def is_link(s):
+    return isinstance(s, str) and re.match(r"^\s*https?://", s) is not None
+
+
+def fetch_link(url, dest_dir):
+    """Downloads a video from a link (Google Drive share link, YouTube, Instagram, Dropbox or any
+    direct link) so a video can be used without uploading it. Returns the local file path."""
+    url = url.strip()
+    os.makedirs(dest_dir, exist_ok=True)
+    key = re.sub(r"[^A-Za-z0-9]+", "_", url)[-80:]
+    done = glob.glob(os.path.join(dest_dir, key + ".*"))
+    done = [f for f in done if not f.endswith((".part", ".ytdl"))]
+    if done:
+        return done[0]
+    m = re.search(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:export=download&)?id=)([\w-]+)", url)
+    errors = []
+    if m:
+        out = os.path.join(dest_dir, key + ".mp4")
+        try:
+            subprocess.run([sys.executable, "-m", "gdown", "-q", "--fuzzy", url, "-O", out + ".part"],
+                           check=True, capture_output=True, text=True, timeout=3600)
+            os.replace(out + ".part", out)
+            return out
+        except Exception as e:
+            errors.append(f"gdown: {getattr(e, 'stderr', '') or e}")
+    if "dropbox.com" in url:
+        url = re.sub(r"([?&])dl=0", r"\1dl=1", url)
+    try:  # yt-dlp: YouTube, Instagram, X, Vimeo, ... and plain links to video files
+        r = subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-playlist", "--no-warnings",
+                            "-f", "bv*[height<=2160]+ba/b", "--merge-output-format", "mp4",
+                            "-o", os.path.join(dest_dir, key + ".%(ext)s"), url],
+                           capture_output=True, text=True, timeout=3600)
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.strip()[-400:])
+        done = [f for f in glob.glob(os.path.join(dest_dir, key + ".*"))
+                if not f.endswith((".part", ".ytdl"))]
+        if done:
+            return done[0]
+    except Exception as e:
+        errors.append(f"yt-dlp: {e}")
+    raise RuntimeError("Could not download the video from this link. For Google Drive, set sharing "
+                       "to 'Anyone with the link'. (" + " | ".join(errors)[-500:] + ")")
+
+
 class TeeVideo:
     """Writes the master copy and hands the same frames to the scan in one decoding pass."""
 

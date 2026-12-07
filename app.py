@@ -458,6 +458,12 @@ def on_use_drive(vid_path, fill, start, end, mode, progress=gr.Progress()):
 def on_next1(video, path, start, end, photos=None, fill=None, mode=None, progress=gr.Progress()):
     src = (path or "").strip() if isinstance(path, str) else path
     src = src or video
+    if rp.is_link(src):
+        try:
+            progress(0.01, desc="Downloading the video from the link ...")
+            src = rp.fetch_link(src, os.path.join(CACHE, "links"))
+        except Exception as e:
+            raise gr.Error(str(e))
     if not src or not os.path.exists(src):
         raise gr.Error("Please choose a video first.")
     if end and start and end <= start:
@@ -795,10 +801,11 @@ with gr.Blocks(title="Keep One Person") as demo:
             photos_in = gr.File(label="Photos of the person to keep (optional, 'Keep one person' "
                                       "only - with photos the app finds them by itself)", file_count="multiple",
                                 file_types=["image"], type="filepath")
+            path_in = gr.Textbox(label="Or paste a link to the video (Google Drive, YouTube, "
+                                       "Instagram, Dropbox ...) or a file path",
+                                 placeholder="https://drive.google.com/file/d/... (sharing: anyone with the link)")
             next1 = gr.Button("Next ▶", variant="primary", size="lg")
         with gr.Accordion("More options", open=False):
-            path_in = gr.Textbox(label="Or the path of a video file",
-                                 placeholder="/content/drive/MyDrive/Keep One Person/video.mp4")
             with gr.Row():
                 start_in = gr.Number(label="Only from second", value=0, minimum=0)
                 end_in = gr.Number(label="…to second (0 = to the end)", value=0, minimum=0)
