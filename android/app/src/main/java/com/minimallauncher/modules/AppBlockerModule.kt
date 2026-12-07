@@ -47,6 +47,19 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     override fun getName(): String = "AppBlockerModule"
 
+    /** True only in the "full" build, whose manifest declares the helper services. */
+    private fun helperFeatures(): Boolean = try {
+        reactApplicationContext.packageManager.getServiceInfo(
+            android.content.ComponentName(reactApplicationContext, FocusAccessibilityService::class.java),
+            0,
+        )
+        true
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        false
+    }
+
+    override fun getConstants(): Map<String, Any> = mapOf("helperFeatures" to helperFeatures())
+
     private fun prefs() =
         reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
