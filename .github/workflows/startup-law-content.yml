@@ -43,6 +43,10 @@ jobs:
           openssl dgst -sha256 -sign "$K/key.pem" -out "$K/sig.bin" out/content.json
           openssl dgst -sha256 -verify "$K/pub.pem" -signature "$K/sig.bin" out/content.json
           base64 -w0 "$K/sig.bin" > out/content.json.sig
+          # Smaller download for the app: gzip of the exact signed bytes, plus a tiny rev file so phones skip unchanged content.
+          gzip -9nc out/content.json > out/content.json.gz
+          python3 -c "import json;print(json.load(open('out/content.json'))['rev'])" > out/content.rev
+          ls -l out/
           echo "cert sha256: $(openssl x509 -in "$K/cert.pem" -noout -fingerprint -sha256)"
           rm -rf "$K"
 
@@ -57,6 +61,8 @@ jobs:
           files: |
             out/content.json
             out/content.json.sig
+            out/content.json.gz
+            out/content.rev
           body: |
             Signed library content downloaded by the Startup Law app when online.
             Built from ${{ github.sha }}. Do not edit by hand: change content.json or add a file in patches/ on the startup-law-content branch.
