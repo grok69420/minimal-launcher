@@ -1,0 +1,50 @@
+name: Play Store — internal testing
+
+# Builds the release app bundle on EAS and uploads it to the Play Console
+# internal testing track. Testers get it from the Play Store, so Play Protect's
+# sideloading block does not apply and updates install automatically.
+#
+# Off until the Play Console app exists and its first bundle was uploaded by
+# hand (Google's API can't create the first release). Then set the repository
+# variable PLAY_INTERNAL=true and add the Google service account key in EAS
+# (eas credentials -> Android -> Google Service Account).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/festive-knuth-hdck3r]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-internal
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and upload to internal testing
+    if: github.event_name == 'workflow_dispatch' || vars.PLAY_INTERNAL == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install EAS CLI
+        run: npm install -g eas-cli
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and submit
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform android --profile production --auto-submit --non-interactive

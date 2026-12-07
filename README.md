@@ -33,6 +33,17 @@ An Android home screen that keeps the phone calm: a big clock, a few apps by nam
 
 Blocking needs usage access and "display over other apps". Notification access, the accessibility helper and the grayscale grant are only needed for the features above that use them.
 
+## Installing
+
+There are two builds of the same app:
+
+- **Main** (`preview` on EAS, `assembleRelease`): everything except the focus helper and the notification filter. Installs straight from the browser.
+- **Full** (`preview-full` on EAS, `assembleFull`): adds the accessibility focus helper (double-tap to lock, Shorts/Reels and website blocking) and the notification filter. In India and some other countries, Google Play Protect blocks browser, chat and file-manager installs of any app that declares those two services, so install it with `adb install -r app-full.apk`. It installs over the main build and keeps your settings.
+
+Every push to the default branch builds the main APK. Build the full APK from Actions > "EAS Build — Android APK" > Run workflow > `preview-full`. The `Play Store — internal testing` workflow (off until `PLAY_INTERNAL=true`) is the other way to ship the full build without the block.
+
+Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md).
+
 ## Development
 
 ```sh
