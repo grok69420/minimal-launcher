@@ -83,6 +83,7 @@ class Level(NamedTuple):
 # best first. The SVOR levels ("film", "better") also remove shadows/reflections, bring real
 # background in from other frames and match the grain; they are never chosen automatically.
 FILL_LEVELS = [Level("film", 12, 1.4, engine="svor"),
+               Level("better2", 12, 2.6, stride=2, engine="svor"),  # under test
                Level("better", 12, 4.0, stride=3, engine="svor"),
                Level("sharpest", 8, 4.0), Level("sharp", 6, 5.9, tae=True),
                Level("balanced", 6, 11.0, 2, True), Level("fast", 6, 15.5, 3, True),
@@ -1384,6 +1385,7 @@ def _sage_ok(q, layout):
             and q.shape[-1] in (64, 128) and L >= 1024)
 
 
+@torch.compiler.disable
 def _sage_call(q, k, v, layout, scale=None):
     global _SAGE
     try:
@@ -1393,6 +1395,25 @@ def _sage_call(q, k, v, layout, scale=None):
         log(f"Faster attention switched off after an error ({type(e).__name__}: {e})")
         _SAGE = False
         return None
+
+
+USE_COMPILE = os.environ.get("KOP_COMPILE", "0") == "1"  # under test: compile the painter blocks
+
+
+def compile_blocks(model):
+    """torch.compile of the painter's repeated transformer blocks (compiled once, reused by all
+    blocks; the picture size is fixed at 832x480). Opt-in: KOP_COMPILE=1."""
+    if not (USE_COMPILE and DEVICE == "cuda"):
+        return
+    n = 0
+    try:
+        for name in ("blocks", "vace_blocks"):
+            for b in getattr(model, name, None) or []:
+                b.compile(dynamic=False)
+                n += 1
+        log(f"Painter blocks compiled ({n})")
+    except Exception as e:
+        log(f"Compiling skipped ({type(e).__name__}: {e})")
 
 
 class _FastF:
@@ -1461,6 +1482,7 @@ class MiniMaxFiller:
                                                 torch_dtype=torch.float16)
         sch = UniPCMultistepScheduler.from_pretrained(os.path.join(weights, "scheduler"))
         self.pipe = Minimax_Remover_Pipeline(transformer=tr, vae=vae, scheduler=sch).to("cuda")
+        compile_blocks(self.pipe.transformer)
         self.steps = steps
         self.tae = None  # optional tiny decoder (much faster, slightly softer)
         if TAE:
@@ -1686,6 +1708,7 @@ class SVORFiller:
         for f in loras:
             pipe = merge_lora(pipe, f, 1.0, transformer_only=True)
         self.pipe = pipe.to("cuda")
+        compile_blocks(self.pipe.transformer)
         self.pos, self.neg = pos.to("cuda"), neg.to("cuda")
         self.steps, self.guidance = steps, guidance
         self.tae = None

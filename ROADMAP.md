@@ -11,7 +11,8 @@ What newer open-source work can make the tool faster and cleaner, ranked by valu
 | 2 | **SAM 3.1** for scan + tracking (text prompt "person") | facebookresearch/sam3 (SAM 3.1, March 2026) | tracks up to 16 objects per pass; Meta reports ~7x faster than SAM 3 at 128 objects and about half the memory | medium: replaces YOLO+SAM 2 hand-off; checkpoint is gated on Hugging Face (needs a free HF token) | to build |
 | 3 | **Step distillation** for the SVOR painter (4 steps instead of 12) | rCM / DMD2 Wan2.1-1.3B students (StepBridge, worstcoder), LightX2V | up to ~3x on SVOR | high: these are T2V students; stacking them with SVOR's removal LoRAs on VACE is untested and may break removal quality | experiment only |
 | 4 | **TeaCache** (already in SVOR's videox_fun code) | ali-vilab TeaCache / MagCache | ~1.2x at 12 steps (few steps to skip) | medium: can soften detail | experiment only |
-| 5 | `torch.compile` of the painter transformer (fixed 832x480 shape) | PyTorch | ~1.1–1.3x after a 1–2 min first compile | low–medium | to try |
+| 5 | `torch.compile` of the painter blocks (fixed 832x480 shape) | PyTorch | ~1.1–1.3x after a 1–2 min first compile | low–medium | built, opt-in `KOP_COMPILE=1`, in the lab test |
+| 6b | **SVOR on every 2nd frame** (`better2`) - between Film and Better | own | ~2x faster than Film if the in-between frames hold up | measured by the lab | built, in the lab test |
 
 ## Quality
 
@@ -26,6 +27,15 @@ What newer open-source work can make the tool faster and cleaner, ranked by valu
 ## Licences to keep in mind
 SAM 3: SAM License (permissive, gated download). EffectErase: CC BY-NC 4.0. MatAnyone 2: NTU S-Lab License 1.0 (non-commercial). YOLO26: AGPL-3.0. SageAttention: Apache 2.0.
 The tool is already non-commercial because of MiniMax-Remover, ProPainter and InsightFace.
+
+## Phone workflow (no uploads)
+- The app now takes a **video link** (Google Drive "anyone with the link", YouTube, Instagram, Dropbox, direct).
+- **Lab.ipynb** (one play button, no files, no Drive) runs free stock clips through Film / Film+Sage /
+  Film+Sage+compile / better2 / better / sharpest, measures minutes, left-over people and PSNR against the
+  Film reference, and prints one link to a report to paste to Claude:
+  https://colab.research.google.com/github/grok69420/minimal-launcher/blob/keep-one-person-next/Lab.ipynb
+- Rule for "no compromise": a faster setting is adopted only if its PSNR against the Film reference in the
+  painted area stays high (≥ 35 dB) and it leaves no more people than Film.
 
 ## How to test the done items
 Open the notebook from branch `keep-one-person-next` (the BRANCH box defaults to it), run a video, and compare the
