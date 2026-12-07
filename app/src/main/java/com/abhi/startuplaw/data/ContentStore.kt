@@ -91,9 +91,17 @@ class ContentStore(private val context: Context) {
 
     private fun fetchVerified(): Library? {
         val current = _state.value.library
+        // Cheap check first: a few bytes saying which rev is published. Unsigned, so it can only make us skip or
+        // go on to the full signed download below, never install anything by itself.
+        if (current != null) {
+            val remoteRev = runCatching { Net.get(REV_URL, 64).decodeToString().trim().toLong() }.getOrNull()
+            if (remoteRev != null && remoteRev <= current.rev) { Log.i(TAG, "sync: up to date rev=${current.rev} (rev file)"); return null }
+        }
         val sigText = Net.get(BuildConfig.CONTENT_SIG_URL, 8 * 1024).decodeToString().trim()
         val sig = Base64.getDecoder().decode(sigText)
-        val body = Net.get(BuildConfig.CONTENT_URL, MAX_BYTES, "application/json")
+        // Prefer the gzip copy (about a third of the size); fall back to the plain file. The signature covers the plain bytes.
+        val body = runCatching { gunzip(Net.get(GZ_URL, MAX_BYTES), MAX_BYTES) }
+            .getOrElse { Net.get(BuildConfig.CONTENT_URL, MAX_BYTES, "application/json") }
         val keys = Signing.appKeys(context)
         if (!Signing.verify(body, sig, keys)) {
             Log.w(TAG, "sync rejected: signature does not match this app's key")
@@ -112,5 +120,24 @@ class ContentStore(private val context: Context) {
         const val TAG = "StartupLaw"
         private const val MAX_BYTES = 5 * 1024 * 1024
         private const val MIN_INTERVAL_MS = 20 * 60 * 1000L
+        val GZ_URL: String = BuildConfig.CONTENT_URL + ".gz"
+        val REV_URL: String = BuildConfig.CONTENT_URL.removeSuffix(".json") + ".rev"
+
+        /** Decompresses gzip bytes, refusing output larger than [max] (guards against a zip bomb). */
+        fun gunzip(gz: ByteArray, max: Int): ByteArray {
+            java.util.zip.GZIPInputStream(gz.inputStream()).use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > max) throw java.io.IOException("gzip too large")
+                    out.write(buf, 0, n)
+                }
+                return out.toByteArray()
+            }
+        }
     }
 }

@@ -206,4 +206,12 @@ class CoreTest {
         assertTrue(p.clearTraps().traps.isEmpty())
         assertTrue(Progress.parse("{\"lessons\":[\"a\"]}").traps.isEmpty())
     }
+
+    @Test fun gunzipRoundTripsAndCapsSize() {
+        val raw = text.encodeToByteArray()
+        val bos = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(bos).use { it.write(raw) }
+        assertTrue(com.abhi.startuplaw.data.ContentStore.gunzip(bos.toByteArray(), 5 * 1024 * 1024).contentEquals(raw))
+        assertTrue(runCatching { com.abhi.startuplaw.data.ContentStore.gunzip(bos.toByteArray(), 1000) }.isFailure)
+    }
 }
