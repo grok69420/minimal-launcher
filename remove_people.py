@@ -1291,6 +1291,114 @@ def fill_size(w, h, area=None):
             max(16, int(round((area / a) ** 0.5 / 16)) * 16))
 
 
+# ---------------------------------------------------------------- faster attention (SageAttention)
+# Both painters (MiniMax-Remover, SVOR) are Wan2.1 video transformers whose time goes mostly into
+# attention over ~30k picture tokens. SageAttention (Tsinghua, ICLR 2025) computes the same attention
+# with 8-bit maths, about 2x faster than FlashAttention-2 with no visible change in published tests.
+# It is only used after a self-test on this GPU agrees with the normal attention; any error switches
+# it off for the rest of the run. KOP_SAGE=0 turns it off.
+USE_SAGE = os.environ.get("KOP_SAGE", "1") == "1"
+_SAGE = None  # None: not tried yet / not installed yet, False: failed the self-test, else the function
+
+
+def _sage():
+    global _SAGE
+    if _SAGE is not None or not USE_SAGE or DEVICE != "cuda":
+        return _SAGE or None
+    if torch.cuda.get_device_capability(0) < (8, 0):  # Ampere (A100) / Ada (L4) or newer
+        _SAGE = False
+        return None
+    try:
+        from sageattention import sageattn
+    except Exception:
+        return None  # not installed (yet): try again with the next model
+    try:
+        F = torch.nn.functional
+        g = torch.Generator(device="cuda").manual_seed(0)
+        q, k, v = (torch.randn(1, 12, 4096, 128, device="cuda", dtype=torch.bfloat16, generator=g)
+                   for _ in range(3))
+        ref = F.scaled_dot_product_attention(q, k, v).float().flatten()
+        out = sageattn(q, k, v, tensor_layout="HND", is_causal=False).float().flatten()
+        cos = float(F.cosine_similarity(out, ref, dim=0))
+        if cos > 0.995:
+            _SAGE = sageattn
+            log(f"Faster attention (SageAttention) on - self-test agreement {cos:.4f}")
+        else:
+            _SAGE = False
+            log(f"Faster attention off - self-test agreement only {cos:.4f}")
+    except Exception as e:
+        _SAGE = False
+        log(f"Faster attention off ({type(e).__name__}: {e})")
+    return _SAGE or None
+
+
+def _sage_ok(q, layout):
+    L = q.shape[1] if layout == "NHD" else q.shape[2]
+    return (_SAGE and q.is_cuda and q.dtype in (torch.float16, torch.bfloat16)
+            and q.shape[-1] in (64, 128) and L >= 1024)
+
+
+def _sage_call(q, k, v, layout, scale=None):
+    global _SAGE
+    try:
+        kw = {} if scale is None else {"sm_scale": scale}
+        return _SAGE(q, k, v, tensor_layout=layout, is_causal=False, **kw)
+    except Exception as e:
+        log(f"Faster attention switched off after an error ({type(e).__name__}: {e})")
+        _SAGE = False
+        return None
+
+
+class _FastF:
+    """Stands in for torch.nn.functional inside the MiniMax-Remover transformer module."""
+
+    def __getattr__(self, name):
+        return getattr(torch.nn.functional, name)
+
+    @staticmethod
+    def scaled_dot_product_attention(q, k, v, attn_mask=None, dropout_p=0.0, is_causal=False, **kw):
+        if attn_mask is None and not is_causal and not kw and _sage_ok(q, "HND"):
+            out = _sage_call(q, k, v, "HND")
+            if out is not None:
+                return out
+        return torch.nn.functional.scaled_dot_product_attention(
+            q, k, v, attn_mask=attn_mask, dropout_p=dropout_p, is_causal=is_causal, **kw)
+
+
+def patch_minimax_attention():
+    mod = sys.modules.get("transformer_minimax_remover")
+    if mod is not None and _sage() and not isinstance(getattr(mod, "F", None), _FastF):
+        mod.F = _FastF()
+
+
+def patch_svor_attention():
+    """videox_fun's Wan attention gets [batch, tokens, heads, dim]; without flash-attn installed it
+    already ignores the (full-length) token counts, so SageAttention sees exactly the same input."""
+    try:
+        import videox_fun.models.wan_transformer3d as wt
+    except Exception:
+        return
+    if getattr(wt, "_kop_fast", False) or not _sage():
+        return
+    orig = wt.attention
+
+    def attention(q, k, v, q_lens=None, k_lens=None, dropout_p=0.0, softmax_scale=None, q_scale=None,
+                  causal=False, window_size=(-1, -1), deterministic=False, dtype=torch.bfloat16,
+                  fa_version=None):
+        if (not causal and tuple(window_size) == (-1, -1) and q_scale is None and dropout_p == 0.0
+                and k.shape[1] >= 1024 and _sage_ok(q, "NHD")):
+            out = _sage_call(q.to(dtype), k.to(dtype), v.to(dtype), "NHD", softmax_scale)
+            if out is not None:
+                return out
+        return orig(q, k, v, q_lens=q_lens, k_lens=k_lens, dropout_p=dropout_p,
+                    softmax_scale=softmax_scale, q_scale=q_scale, causal=causal,
+                    window_size=window_size, deterministic=deterministic, dtype=dtype,
+                    fa_version=fa_version)
+
+    wt.attention = attention
+    wt._kop_fast = True
+
+
 class MiniMaxFiller:
     """Generates realistic background where people were removed (diffusion model)."""
 
@@ -1301,6 +1409,7 @@ class MiniMaxFiller:
         from diffusers.schedulers import UniPCMultistepScheduler
         from transformer_minimax_remover import Transformer3DModel
         from pipeline_minimax_remover import Minimax_Remover_Pipeline
+        patch_minimax_attention()
         vae = AutoencoderKLWan.from_pretrained(os.path.join(weights, "vae"), torch_dtype=torch.float16)
         tr = Transformer3DModel.from_pretrained(os.path.join(weights, "transformer"),
                                                 torch_dtype=torch.float16)
@@ -1510,6 +1619,7 @@ class SVORFiller:
         from videox_fun.pipeline import SVORPipeline
         from videox_fun.utils.lora_utils import merge_lora
         from videox_fun.utils.utils import filter_kwargs
+        patch_svor_attention()
         dt = torch.bfloat16
         pos, neg = svor_prompt_embeds(dt)
         cfg = OmegaConf.load(os.path.join(SVOR_CODE, "config/wan2.1/wan_civitai.yaml"))
