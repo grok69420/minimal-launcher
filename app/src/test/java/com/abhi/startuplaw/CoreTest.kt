@@ -1,6 +1,10 @@
 package com.abhi.startuplaw
 
+import com.abhi.startuplaw.data.Freshness
+import com.abhi.startuplaw.data.LawCase
 import com.abhi.startuplaw.data.Library
+import com.abhi.startuplaw.data.StatusKind
+import com.abhi.startuplaw.data.kind
 import com.abhi.startuplaw.data.Progress
 import com.abhi.startuplaw.data.SearchIndex
 import com.abhi.startuplaw.data.Signing
@@ -175,5 +179,24 @@ class CoreTest {
         assertEquals("V.B. Rangaraj", caseKey("V.B. Rangaraj v V.B. Gopalakrishnan"))
         assertEquals("Biocon", caseKey("CIT v Biocon Ltd"))
         lib.cases.forEach { assertTrue(it.id, caseKey(it.name).length >= 4) }
+    }
+
+    @Test fun statusKindsAreFixed() {
+        assertEquals(StatusKind.OVERRULED, StatusKind.fromText("Overruled prospectively by BALCO (6 Sep 2012)"))
+        assertEquals(StatusKind.PENDING, StatusKind.fromText("Pending in Supreme Court (cross-appeals admitted)"))
+        assertEquals(StatusKind.NARROWED, StatusKind.fromText("Narrowed: a Delhi High Court Division Bench disapproved"))
+        assertEquals(StatusKind.GOOD, StatusKind.fromText("Good law (High Court)"))
+        assertEquals(StatusKind.PENDING, LawCase(id = "x", status = "Good law", sk = "pending").kind)
+        assertTrue(lib.cases.all { it.kind in StatusKind.entries })
+    }
+
+    @Test fun freshnessFlagsStalePendingOnly() {
+        val today = LocalDate.of(2026, 12, 7)
+        assertEquals("Last checked 7 Dec 2026", Freshness.label("2026-12-07"))
+        assertNull(Freshness.label("not a date"))
+        assertTrue(Freshness.isStalePending(LawCase(id = "a", sk = "pending", verified = "2026-08-01"), today))
+        assertFalse(Freshness.isStalePending(LawCase(id = "b", sk = "pending", verified = "2026-11-27"), today))
+        assertTrue(Freshness.isStalePending(LawCase(id = "c", sk = "pending"), today))
+        assertFalse(Freshness.isStalePending(LawCase(id = "d", sk = "good", verified = "2020-01-01"), today))
     }
 }

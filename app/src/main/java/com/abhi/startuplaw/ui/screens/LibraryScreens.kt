@@ -45,6 +45,7 @@ import com.abhi.startuplaw.ui.components.Bullet
 import com.abhi.startuplaw.ui.components.EmptyNote
 import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Glyph
+import com.abhi.startuplaw.data.Freshness
 import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.IceButton
 import com.abhi.startuplaw.ui.components.Icon
@@ -153,7 +154,12 @@ fun LessonScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
                 related.forEach { c -> IceButton("Case: " + c.name.substringBefore(" v ").take(24), onClick = { go("case/${c.id}") }, primary = false, color = Ice.Aurora) }
             }
         }
-        item(key = "src") { SourceLinks(l.sources) }
+        item(key = "src") {
+            Column {
+                SourceLinks(l.sources)
+                Freshness.label(l.verified)?.let { Hud(it, color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp).testTag("checked_lesson")) }
+            }
+        }
         item(key = "actions") {
             val done = l.id in prog.lessons
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

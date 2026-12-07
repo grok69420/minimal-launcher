@@ -54,6 +54,7 @@ import com.abhi.startuplaw.ui.components.Conceal
 import com.abhi.startuplaw.ui.components.FilterPill
 import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Glyph
+import com.abhi.startuplaw.data.Freshness
 import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.IceButton
 import com.abhi.startuplaw.ui.components.Icon
@@ -232,6 +233,7 @@ private fun GapCard(lib: Library, g: Gap, expanded: Boolean, toggle: () -> Unit)
                 }
                 Block("Today", g.today, Ice.Mint)
                 SourceLinks(g.src)
+                Freshness.label(g.verified)?.let { Hud(it, color = Ice.Dim, style = MaterialTheme.typography.labelSmall) }
             }
         }
     }

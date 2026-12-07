@@ -31,6 +31,8 @@ data class Lesson(
     val updated: String = "",
     /** The lesson in simple words, for someone with zero background. */
     val plain: String = "",
+    /** Date (YYYY-MM-DD) this item was last checked against its source. */
+    val verified: String = "",
 )
 
 @Serializable
@@ -48,6 +50,10 @@ data class LawCase(
     val held: String = "",
     val why: String = "",
     val src: Link? = null,
+    /** Date (YYYY-MM-DD) this case was last checked against its source. */
+    val verified: String = "",
+    /** Fixed status kind: good | narrowed | overruled | pending. Falls back to the status text. */
+    val sk: String = "",
 )
 
 @Serializable
@@ -66,6 +72,8 @@ data class Gap(
     val timeline: List<TimelineItem> = emptyList(),
     val today: String = "",
     val src: List<Link> = emptyList(),
+    /** Date (YYYY-MM-DD) this loophole was last checked against its source. */
+    val verified: String = "",
 )
 
 @Serializable

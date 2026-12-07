@@ -26,7 +26,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.abhi.startuplaw.AppViewModel
+import com.abhi.startuplaw.data.Freshness
 import com.abhi.startuplaw.data.Library
+import com.abhi.startuplaw.data.StatusKind
+import com.abhi.startuplaw.data.kind
 import com.abhi.startuplaw.ui.components.Block
 import com.abhi.startuplaw.ui.components.EmptyNote
 import com.abhi.startuplaw.ui.components.FilterPill
@@ -52,15 +55,30 @@ fun ModuleFilter(lib: Library, selected: String?, onSelect: (String?) -> Unit, o
 @Composable
 fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (String) -> Unit) {
     var module by rememberSaveable { mutableStateOf(initialModule) }
-    val list = lib.casesSorted.filter { module == null || it.module == module }
+    var kindKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val kind = kindKey?.let { StatusKind.of(it) }
+    val list = lib.casesSorted.filter { (module == null || it.module == module) && (kind == null || it.kind == kind) }
     Screen(title = "Cases & precedents", hud = "${lib.cases.size} judgments · newest first", onBack = null) {
         item(key = "filter") { ModuleFilter(lib, module, { module = it }, lib.cases.map { it.module }.toSet()) }
-        if (list.isEmpty()) item(key = "empty") { EmptyNote("No cases in this volume yet.") }
+        item(key = "status") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                item(key = "any") { FilterPill("Any status", kind == null, { kindKey = null }) }
+                items(StatusKind.entries.toList(), key = { it.key }) { k ->
+                    val n = lib.cases.count { it.kind == k }
+                    FilterPill("${k.label} · $n", kind == k, { kindKey = if (kind == k) null else k.key })
+                }
+            }
+        }
+        if (list.isEmpty()) item(key = "empty") { EmptyNote(if (kind != null) "No ${kind.label.lowercase()} cases here." else "No cases in this volume yet.") }
         items(list, key = { it.id }) { c ->
             FrostCard(Modifier.animateItem().fillMaxWidth().testTag("case_${c.id}"), onClick = { go("case/${c.id}") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Hud("${c.year} · ${c.court}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                    Pill(c.status, statusColor(c.status))
+                    Pill(c.kind.label, statusColor(c.kind.label))
+                }
+                if (Freshness.isStalePending(c)) {
+                    Spacer(Modifier.height(6.dp))
+                    Pill("Re-check due", Ice.Coral, Modifier.testTag("stale_${c.id}"))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(c.name, style = MaterialTheme.typography.titleMedium, color = Ice.Frost, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -80,7 +98,7 @@ fun CaseScreen(lib: Library, id: String, back: () -> Unit) {
         item(key = "head") {
             Column(Modifier.padding(top = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(c.status, statusColor(c.status))
+                    Pill(c.kind.label, statusColor(c.kind.label))
                     Spacer(Modifier.width(8.dp))
                     Hud(lib.moduleTitle(c.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                 }
@@ -96,6 +114,19 @@ fun CaseScreen(lib: Library, id: String, back: () -> Unit) {
         if (c.tags.isNotEmpty()) item(key = "tags") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { c.tags.forEach { Pill(it, Ice.Aurora) } }
         }
-        item(key = "src") { SourceLinks(listOfNotNull(c.src)) }
+        if (c.status.isNotBlank() && c.status != c.kind.label) item(key = "status") {
+            FrostCard(Modifier.fillMaxWidth()) { Block("Status", c.status, statusColor(c.kind.label)) }
+        }
+        if (Freshness.isStalePending(c)) item(key = "stale") {
+            FrostCard(Modifier.fillMaxWidth().testTag("stale_note"), accent = Ice.Coral) {
+                Block("Re-check due", "This matter is still pending and has not been re-checked for over 3 months. The outcome may have changed — open the source before relying on it.", Ice.Coral)
+            }
+        }
+        item(key = "src") {
+            Column {
+                SourceLinks(listOfNotNull(c.src))
+                Freshness.label(c.verified)?.let { Hud(it, color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp).testTag("checked_case")) }
+            }
+        }
     }
 }
