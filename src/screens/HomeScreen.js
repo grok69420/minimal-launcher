@@ -299,7 +299,12 @@ export default function HomeScreen({
           onPress={() => navigate(to)}
           accessibilityRole="button"
           style={({pressed}) => [styles.link, pressed && styles.pressed]}>
-          <Text style={[styles.linkText, fg]} numberOfLines={1}>
+          <Text
+            style={[styles.linkText, fg]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}>
             {label}
           </Text>
         </Pressable>
@@ -429,11 +434,12 @@ const styles = StyleSheet.create({
   fav: {minHeight: 48, justifyContent: 'center'},
   favText: {fontSize: 30, fontWeight: '500'},
   bottomRow: {flexDirection: 'row', justifyContent: 'space-between', gap: 16, marginTop: 16},
-  link: {minHeight: 44, justifyContent: 'center'},
+  // Links share the row and shrink a little with very large system text.
+  link: {minHeight: 44, justifyContent: 'center', flexShrink: 1},
   linkText: {
     fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 1.5,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
 });
