@@ -137,7 +137,8 @@ export default function HomeScreen({
     },
   });
 
-  // Double tap on an empty part of the home screen locks the phone.
+  // Double tap on an empty part of the home screen locks the phone. The row
+  // containers below pass taps through (box-none) so their gaps count as empty.
   const lastTap = useRef(0);
   const onBackgroundTap = () => {
     if (!settings.doubleTapLock) return;
@@ -193,7 +194,7 @@ export default function HomeScreen({
         accessible={false}
         importantForAccessibility="no"
       />
-      <View style={styles.topBar}>
+      <View style={styles.topBar} pointerEvents="box-none">
         <Pressable
           onPress={() => setModesOpen(true)}
           accessibilityRole="button"
@@ -233,9 +234,9 @@ export default function HomeScreen({
         </Pressable>
       ) : null}
 
-      <View style={styles.spacer} />
+      <View style={styles.spacer} pointerEvents="none" />
 
-      <View accessibilityRole="menu">
+      <View accessibilityRole="menu" pointerEvents="box-none">
         {favs.map(a => (
           <Pressable
             key={a.packageName}
@@ -247,7 +248,7 @@ export default function HomeScreen({
         ))}
       </View>
 
-      <View style={styles.bottomRow}>
+      <View style={styles.bottomRow} pointerEvents="box-none">
         <Pressable
           onPress={() => navigate('drawer')}
           accessibilityRole="button"
