@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -56,6 +57,20 @@ class HelperFeaturesTest {
             it.contains("topResumedActivity") || it.contains("mResumedActivity")
         } ?: return null
         return Regex("""u0 ([\w.]+)/""").find(line)?.groupValues?.get(1)
+    }
+
+    /** Logs the visible window's views, to see what a failing test was looking at. */
+    private fun dumpWindow(label: String): String {
+        val sb = StringBuilder()
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 25) return
+            val id = n.viewIdResourceName
+            val text = n.text?.toString()?.take(60)
+            if (id != null || !text.isNullOrEmpty()) sb.append("  ".repeat(depth)).append(id).append(" '").append(text).append("'\n")
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(ui.rootInActiveWindow, 0)
+        return "$label top=${topPackage()}\n$sb"
     }
 
     private fun settings(json: String) {
@@ -141,10 +156,9 @@ class HelperFeaturesTest {
         assumeTrue(context.packageManager.getLaunchIntentForPackage("com.android.chrome") != null)
         try {
             openInChrome("https://www.youtube.com/")
-            assertTrue(
-                "youtube.com stayed open in Chrome although YouTube is blocked",
-                waitFor(25_000) { topPackage() != "com.android.chrome" },
-            )
+            val left = waitFor(25_000) { topPackage() != "com.android.chrome" }
+            assertTrue("youtube.com stayed open in Chrome although YouTube is blocked. " +
+                (if (left) "" else dumpWindow("Chrome still open")), left)
             Log.i(TAG, "after leaving site top=${topPackage()}")
         } finally {
             shell("am clear-debug-app")
@@ -183,8 +197,10 @@ class HelperFeaturesTest {
         assumeTrue(Build.VERSION.SDK_INT >= 28)
         settings("""{"doubleTapLock":true}""")
         enableHelper()
+        // Start the home screen afresh, so it reads the setting written above.
         context.startActivity(
-            context.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.packageManager.getLaunchIntentForPackage(pkg)!!
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
         assertTrue("Launcher home did not open", waitFor(15_000) { topPackage() == pkg })
         SystemClock.sleep(5_000)
@@ -195,6 +211,8 @@ class HelperFeaturesTest {
         tap(x, y)
         SystemClock.sleep(120)
         tap(x, y)
-        assertTrue("Double tap on home did not lock the phone", waitFor(8_000) { !screenOn() })
+        val locked = waitFor(8_000) { !screenOn() }
+        assertTrue("Double tap on home did not lock the phone. " +
+            (if (locked) "" else dumpWindow("Home after double tap at $x,$y")), locked)
     }
 }
