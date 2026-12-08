@@ -1,7 +1,7 @@
 import React from 'react';
 import {View, Text, Pressable, StyleSheet} from 'react-native';
 import BottomSheet, {SheetRow} from './BottomSheet';
-import {MODES, MODE_ORDER, clockParts} from '../utils/modes';
+import {MODES, MODE_ORDER, DEFAULT_SCHEDULE, clockParts, formatScheduleTime} from '../utils/modes';
 
 export const TIMER_LENGTHS = [25, 50];
 
@@ -14,19 +14,24 @@ export default function ModeSheet({
   focusUntil = 0,
   onStartTimer,
   onStopTimer,
+  preferredMinutes = 25,
+  today = DEFAULT_SCHEDULE[new Date().getDay()],
 }) {
+  const lengths = preferredMinutes === 50 ? [50, 25] : TIMER_LENGTHS;
   const running = focusUntil > Date.now();
   const end = running ? clockParts(new Date(focusUntil)) : null;
   return (
     <BottomSheet
       visible={visible}
       onClose={onClose}
+      scroll
       title="Focus mode"
       subtitle="Each mode has its own colour. Modes follow the schedule unless you pick one.">
       <View style={styles.list}>
         {MODE_ORDER.map(key => {
           const m = MODES[key];
           const selected = key === current;
+          const slot = today[key];
           return (
             <Pressable
               key={key}
@@ -40,7 +45,12 @@ export default function ModeSheet({
                   {m.name}
                   {key === scheduled ? '  ·  now by schedule' : ''}
                 </Text>
-                <Text style={styles.schedule}>{m.schedule}</Text>
+                <Text style={styles.schedule}>
+                  {slot
+                    ? `${formatScheduleTime(slot[0])}–${formatScheduleTime(slot[1])}${slot[0] > slot[1] ? ' next day' : ''}`
+                    : key === 'free' ? 'Outside scheduled hours' : 'No start scheduled today'}
+                </Text>
+
               </View>
             </Pressable>
           );
@@ -57,8 +67,13 @@ export default function ModeSheet({
           {running ? (
             <SheetRow label="Stop the timer early" onPress={onStopTimer} />
           ) : (
-            TIMER_LENGTHS.map(m => (
-              <SheetRow key={m} label={`Focus for ${m} minutes`} onPress={() => onStartTimer(m)} />
+            lengths.map(m => (
+              <SheetRow
+                key={m}
+                label={`Focus for ${m} minutes`}
+                onPress={() => onStartTimer(m)}
+                right={m === preferredMinutes ? <Text style={styles.schedule}>Preferred</Text> : null}
+              />
             ))
           )}
         </View>

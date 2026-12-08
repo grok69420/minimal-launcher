@@ -30,7 +30,9 @@ jobs:
   # mistake fails the pull request instead of the next EAS build.
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Reanimated and Worklets compile C++ for every ABI and build type
+    # (about 10 minutes each without a warm cache).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,14 +45,31 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
-      - name: Unit tests and debug APK
+      - name: Unit tests, debug APK and instrumentation APK
         working-directory: android
         # The repo default (2 GB) ran out of heap in Jetify on a CI runner.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug assembleRelease
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest assembleRelease assembleFull
+      # Play Protect blocks browser installs of apps that declare an
+      # accessibility service or notification listener. Only "full" may.
+      - name: Main release has no Play Protect-blocked services
+        working-directory: android/app/build/intermediates
+        run: |
+          rel=$(find . -path '*release*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          full=$(find . -path '*full*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          echo "release: $rel"; echo "full: $full"
+          test -n "$rel" && test -n "$full"
+          ! grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE' "$rel"
+          grep -q BIND_ACCESSIBILITY_SERVICE "$full"
+          grep -q BIND_NOTIFICATION_LISTENER_SERVICE "$full"
       # Installable APK (JS bundled, signed with the debug key) to try a
       # pull request on a phone. Download it from the run's Artifacts.
       - uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-full-apk
+          path: android/app/build/outputs/apk/full/app-full.apk
           retention-days: 14

@@ -1,10 +1,8 @@
 import React, {useState, useEffect, useRef, useCallback} from 'react';
 import {
-  Alert,
   View,
   Text,
   Pressable,
-  PanResponder,
   StyleSheet,
   AppState,
   useWindowDimensions,
@@ -12,20 +10,22 @@ import {
 import {
   getInstalledApps,
   getBlockedApps,
-  isBlockingEnabled,
-  getPermissionStatus,
-  startBlockerService,
   launchApp,
   openDefault,
   lockScreen,
-  openAccessibilitySettings,
 } from '../utils/nativeApi';
+import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import {reportTo} from '../utils/report';
+import {askAccessibility} from '../utils/disclosures';
 import {openApp} from '../utils/apps';
-import {clockParts, modeEndsAt} from '../utils/modes';
+import {clockParts, scheduledEnd} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
 import {homeLayout} from '../utils/homeLayout';
+import {useSharedValue, withSpring} from 'react-native-reanimated';
+import {scheduleOnRN} from 'react-native-worklets';
+import {GestureDetector, usePanGesture} from 'react-native-gesture-handler';
 import ModeSheet from '../components/ModeSheet';
+import {PANEL_SPRING, shouldFinish} from '../utils/motion';
 import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
 
 // Open the app the user chose for a role, or the system default.
@@ -56,11 +56,15 @@ export default function HomeScreen({
   focusUntil = 0,
   onStartTimer,
   onStopTimer,
+  blockingCheckPending,
+  // How far the app list is slid down (screen height = closed). A swipe up
+  // drags the list in with the finger.
+  drawerY,
 }) {
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
-  const [enabled, setEnabled] = useState(true);
-  const [coreReady, setCoreReady] = useState(true);
+  const {state: blockingState} = useBlockingStatus(focusUntil);
+  const needsSetup = ['missing', 'failed', 'unknown'].includes(blockingState);
   const [modesOpen, setModesOpen] = useState(false);
   // The Home button closes the mode sheet, like Back does.
   useEffect(() => setModesOpen(false), [homePresses]);
@@ -73,14 +77,6 @@ export default function HomeScreen({
         setBlocked(new Set(blockedList));
       })
       .catch(reportTo('home.apps'));
-    isBlockingEnabled().then(setEnabled).catch(reportTo('home.enabled'));
-    getPermissionStatus()
-      .then(s => {
-        const ready = !!(s.usageStats && s.overlay);
-        setCoreReady(ready);
-        if (ready) startBlockerService().catch(reportTo('home.service'));
-      })
-      .catch(reportTo('home.permissions'));
   }, []);
 
   useEffect(() => {
@@ -91,23 +87,55 @@ export default function HomeScreen({
     return () => sub.remove();
   }, [refresh]);
 
-  // The responder is made once, so it reads the latest settings from a ref.
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.max(Math.abs(g.dx), Math.abs(g.dy)) > 15,
-      onPanResponderRelease: (_, g) => {
-        const s = settingsRef.current;
-        const dir = swipeDirection(g.dx, g.dy);
-        if (dir === 'up') {
-          if (s.swipeUp === 'web') openDefault('websearch').catch(reportTo('home.search'));
-          else navigate(s.swipeUp === 'search' ? 'search' : 'drawer');
-        } else if (dir === 'right') openRole(s.phoneApp, 'phone');
-        else if (dir === 'left') openRole(s.cameraApp, 'camera');
-      },
-    }),
-  ).current;
+  // Finished swipes: up opens the list, search or web search; right and
+  // left open the phone and camera apps.
+  const onSwipe = useCallback(
+    (dx, dy) => {
+      const dir = swipeDirection(dx, dy);
+      if (dir === 'up') {
+        if (settings.swipeUp === 'web') openDefault('websearch').catch(reportTo('home.search'));
+        else navigate(settings.swipeUp === 'search' ? 'search' : 'drawer');
+      } else if (dir === 'right') openRole(settings.phoneApp, 'phone');
+      else if (dir === 'left') openRole(settings.cameraApp, 'camera');
+    },
+    [settings, navigate],
+  );
+
+  // A swipe up pulls the app list in with the finger (unless swipe-up is
+  // set to web search). It all runs on the UI thread.
+  const ownY = useSharedValue(height);
+  const listY = drawerY || ownY;
+  const dragsList = settings.swipeUp !== 'web';
+  const vertical = useSharedValue(false);
+  const target = settings.swipeUp === 'search' ? 'search' : 'drawer';
+  const pan = usePanGesture({
+    minDistance: 15,
+    onActivate: e => {
+      'worklet';
+      vertical.value = Math.abs(e.translationY) >= Math.abs(e.translationX);
+    },
+    onUpdate: e => {
+      'worklet';
+      if (dragsList && vertical.value) {
+        listY.value = Math.min(height, Math.max(0, height + e.translationY));
+      }
+    },
+    onDeactivate: e => {
+      'worklet';
+      if (dragsList && vertical.value) {
+        const spring = {...PANEL_SPRING, velocity: e.velocityY};
+        if (!e.canceled && shouldFinish(-e.translationY, -e.velocityY, height)) {
+          listY.value = withSpring(0, spring, done => {
+            if (done) scheduleOnRN(navigate, target);
+          });
+        } else {
+          listY.value = withSpring(height, spring);
+        }
+        return;
+      }
+      if (!e.canceled) scheduleOnRN(onSwipe, e.translationX, e.translationY);
+    },
+  });
 
   // Double tap on an empty part of the home screen locks the phone.
   const lastTap = useRef(0);
@@ -119,19 +147,8 @@ export default function HomeScreen({
       return;
     }
     lastTap.current = 0;
-    lockScreen().catch(() =>
-      Alert.alert(
-        'Turn on the focus helper',
-        'Double-tap to lock needs the Minimal Launcher focus helper in Accessibility settings (Android 9 or newer).',
-        [
-          {text: 'Not now', style: 'cancel'},
-          {
-            text: 'Open settings',
-            onPress: () => openAccessibilitySettings().catch(reportTo('home.a11y')),
-          },
-        ],
-      ),
-    );
+    // Double-tap to lock needs the accessibility helper (Android 9 or newer).
+    lockScreen().catch(() => askAccessibility('home.a11y'));
   };
 
   const {hh, mm} = clockParts(now);
@@ -141,8 +158,8 @@ export default function HomeScreen({
     month: 'long',
   });
   const timerEnd = focusUntil ? clockParts(new Date(focusUntil)) : null;
-  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : modeEndsAt(mode.key);
-  const layout = homeLayout(height, !coreReady);
+  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : scheduledEnd(now, mode.key, settings.modeSchedule);
+  const layout = homeLayout(height, needsSetup || blockingCheckPending);
   const clockStyle = {
     fontSize: layout.clockSize,
     lineHeight: layout.clockLine,
@@ -168,7 +185,8 @@ export default function HomeScreen({
   const family = favFont.fontFamily ? {fontFamily: favFont.fontFamily} : null;
 
   return (
-    <View style={[styles.container, {backgroundColor: mode.bg}]} {...pan.panHandlers}>
+    <GestureDetector gesture={pan}>
+    <View style={[styles.container, {backgroundColor: mode.bg}]}>
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onBackgroundTap}
@@ -188,7 +206,9 @@ export default function HomeScreen({
           </Text>
         </Pressable>
         <Text style={[styles.meta, fg]}>
-          {enabled ? `${blocked.size} blocked` : 'Blocking paused'}
+          {blockingState === 'active'
+            ? `Active · ${blocked.size} blocked`
+            : BLOCKING_STATUS[blockingState]}
         </Text>
       </View>
 
@@ -202,13 +222,13 @@ export default function HomeScreen({
         <Text style={[styles.date, dateFont, fg]}>{dateStr}</Text>
       </Pressable>
 
-      {!coreReady ? (
+      {needsSetup || blockingCheckPending ? (
         <Pressable
           onPress={() => navigate('permissions')}
           accessibilityRole="button"
           style={[styles.warn, {backgroundColor: mode.fg}]}>
           <Text style={[styles.warnText, {color: mode.bg}]}>
-            Blocking is off. Tap to finish setup.
+            {blockingCheckPending ? 'Finish blocking check' : 'Review blocking setup'}
           </Text>
         </Pressable>
       ) : null}
@@ -258,6 +278,8 @@ export default function HomeScreen({
         }}
         onClose={() => setModesOpen(false)}
         focusUntil={focusUntil}
+        preferredMinutes={settings.focusMinutes}
+        today={settings.modeSchedule?.[now.getDay()]}
         onStartTimer={
           onStartTimer &&
           (m => {
@@ -268,6 +290,7 @@ export default function HomeScreen({
         onStopTimer={onStopTimer}
       />
     </View>
+    </GestureDetector>
   );
 }
 

@@ -4,3 +4,5 @@ jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(),
   withScope: jest.fn(fn => fn({setTag: jest.fn()})),
 }));
+require('react-native-gesture-handler/jestSetup');
+require('react-native-reanimated').setUpTests();

@@ -1,5 +1,22 @@
-import React, {useState, useEffect, useCallback} from 'react';
-import {StyleSheet, StatusBar, BackHandler, DeviceEventEmitter} from 'react-native';
+import React, {useState, useEffect, useCallback, useRef} from 'react';
+import {
+  View,
+  StyleSheet,
+  StatusBar,
+  BackHandler,
+  DeviceEventEmitter,
+  Alert,
+  AppState,
+  useWindowDimensions,
+} from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  interpolate,
+  Extrapolation,
+} from 'react-native-reanimated';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import HomeScreen from './src/screens/HomeScreen';
 import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
@@ -12,13 +29,12 @@ import SystemBarsFrame from './src/components/SystemBarsFrame';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {reportTo} from './src/utils/report';
 import {colors} from './src/theme';
+import {PANEL_SPRING} from './src/utils/motion';
 import {MODES, scheduledMode} from './src/utils/modes';
 import {backTarget, HOME_PRESSED_EVENT} from './src/utils/navigation';
 import {DEFAULT_SETTINGS, loadSettings, saveSettings, themedMode} from './src/utils/settings';
 import {
   hasPin,
-  getPermissionStatus,
-  startBlockerService,
   getFocusState,
   startFocusTimer,
   stopFocusTimer,
@@ -27,33 +43,54 @@ import {explainStrict} from './src/utils/rules';
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <Launcher />
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.fill}>
+      <SafeAreaProvider>
+        <Launcher />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 function Launcher() {
   const [screen, setScreen] = useState('home');
+  const [blockingCheck, setBlockingCheck] = useState(null);
   const [pendingAfterPin, setPendingAfterPin] = useState('blocked');
   const [now, setNow] = useState(new Date());
   const [modeOverride, setModeOverride] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
-  useEffect(() => {
-    loadSettings().then(setSettings).catch(reportTo('settings.load'));
-  }, []);
+  const settingsRef = useRef(null);
+  const pendingSettings = useRef(Promise.resolve());
   const updateSettings = useCallback(patch => {
-    setSettings(s => {
-      const next = {...s, ...patch};
-      saveSettings(next).catch(e => {
-        // Refused (strict mode): go back to what is saved.
-        if (explainStrict(e)) loadSettings().then(setSettings).catch(reportTo('settings.load'));
-        else reportTo('settings.save')(e);
-      });
-      return next;
-    });
+    const apply = async () => {
+      try {
+        const saved = settingsRef.current ?? await loadSettings();
+        if (!patch) {
+          settingsRef.current = saved;
+          setSettings(saved);
+          return true;
+        }
+        const next = {...saved, ...patch};
+        await saveSettings(next);
+        settingsRef.current = next;
+        setSettings(next);
+        return true;
+      } catch (error) {
+        if (!explainStrict(error)) {
+          reportTo(patch ? 'settings.save' : 'settings.load')(error);
+          if (patch) Alert.alert('Couldn’t save settings', 'Try saving again.');
+        }
+        return false;
+      }
+    };
+    const queued = pendingSettings.current.then(apply);
+    pendingSettings.current = queued;
+    return queued;
   }, []);
+
+  useEffect(() => {
+    updateSettings(null);
+  }, [updateSettings]);
 
   // Focus timer: while it runs the mode is Focus.
   const [focusUntil, setFocusUntil] = useState(0);
@@ -65,8 +102,13 @@ function Launcher() {
   }, []);
   useEffect(refreshFocus, [refreshFocus]);
   const startTimer = useCallback(
-    minutes => startFocusTimer(minutes).then(setFocusUntil).catch(reportTo('focus.start')),
-    [],
+    minutes => startFocusTimer(minutes)
+      .then(until => {
+        setFocusUntil(until);
+        updateSettings({focusMinutes: minutes});
+      })
+      .catch(reportTo('focus.start')),
+    [updateSettings],
   );
   const stopTimer = useCallback(
     () =>
@@ -80,11 +122,18 @@ function Launcher() {
 
   // Tick the clock and re-evaluate the focus-mode schedule.
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 15000);
-    return () => clearInterval(t);
+    const tick = () => setNow(new Date());
+    const t = setInterval(tick, 15000);
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
   }, []);
 
-  const scheduledKey = scheduledMode(now);
+  const scheduledKey = scheduledMode(now, settings.modeSchedule);
   // A hand-picked mode lasts until the schedule moves to the next mode.
   const [overrideFor, setOverrideFor] = useState(null);
   useEffect(() => {
@@ -102,15 +151,6 @@ function Launcher() {
     },
     [scheduledKey],
   );
-
-  // Start the blocker as soon as the launcher opens, if it's allowed to run.
-  useEffect(() => {
-    getPermissionStatus()
-      .then(s => {
-        if (s.usageStats && s.overlay) startBlockerService().catch(reportTo('app'));
-      })
-      .catch(reportTo('app'));
-  }, []);
 
   // Android Back: see backTarget. Always handled, so a launcher never exits.
   useEffect(() => {
@@ -146,10 +186,29 @@ function Launcher() {
     setScreen(target);
   }, []);
 
+  // Home and the app list share one layer: the list stays mounted and
+  // slides over home (drawerY: 0 open, screen height closed), so opening
+  // and closing it is a UI-thread slide that can follow the finger.
+  const {height} = useWindowDimensions();
+  const drawerOpen = screen === 'drawer' || screen === 'search';
+  const onHomeLayer = screen === 'home' || drawerOpen;
+  const drawerY = useSharedValue(drawerOpen ? 0 : height);
+  useEffect(() => {
+    drawerY.value = withSpring(drawerOpen ? 0 : height, PANEL_SPRING);
+  }, [drawerOpen, height, drawerY]);
+  const drawerStyle = useAnimatedStyle(() => ({transform: [{translateY: drawerY.value}]}));
+  // Home eases back and dims a little as the list comes over it.
+  const homeStyle = useAnimatedStyle(() => {
+    const open = interpolate(drawerY.value, [0, height], [1, 0], Extrapolation.CLAMP);
+    return {opacity: 1 - open * 0.5, transform: [{scale: 1 - open * 0.06}]};
+  });
+
   let content;
-  if (screen === 'home')
+  if (onHomeLayer)
     content = (
-      <HomeScreen
+      <View style={styles.fill}>
+        <Animated.View style={[styles.fill, homeStyle]}>
+          <HomeScreen
         navigate={navigate}
         mode={mode}
         scheduledKey={scheduledKey}
@@ -160,17 +219,25 @@ function Launcher() {
         focusUntil={timerOn ? focusUntil : 0}
         onStartTimer={startTimer}
         onStopTimer={stopTimer}
-      />
-    );
-  else if (screen === 'drawer' || screen === 'search')
-    content = (
-      <AppDrawerScreen
-        navigate={navigate}
-        mode={mode}
-        settings={settings}
-        updateSettings={updateSettings}
-        autoFocus={screen === 'search'}
-      />
+        blockingCheckPending={blockingCheck === 'confirm'}
+            drawerY={drawerY}
+          />
+        </Animated.View>
+        <Animated.View
+          style={[StyleSheet.absoluteFill, drawerStyle]}
+          pointerEvents={drawerOpen ? 'auto' : 'none'}
+          importantForAccessibility={drawerOpen ? 'auto' : 'no-hide-descendants'}>
+          <AppDrawerScreen
+            navigate={navigate}
+            mode={mode}
+            settings={settings}
+            updateSettings={updateSettings}
+            autoFocus={screen === 'search'}
+            visible={drawerOpen}
+            drawerY={drawerY}
+          />
+        </Animated.View>
+      </View>
     );
   else if (screen === 'settings')
     content = (
@@ -182,7 +249,15 @@ function Launcher() {
       />
     );
   else if (screen === 'blocked') content = <BlockedAppsScreen navigate={navigate} />;
-  else if (screen === 'permissions') content = <PermissionsScreen navigate={navigate} />;
+  else if (screen === 'permissions')
+    content = (
+      <PermissionsScreen
+        navigate={navigate}
+        testStep={blockingCheck}
+        setTestStep={setBlockingCheck}
+        focusUntil={timerOn ? focusUntil : 0}
+      />
+    );
   else if (screen === 'pinVerify')
     content = (
       <PinScreen
@@ -212,7 +287,7 @@ function Launcher() {
         barStyle={screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'}
       />
       <ErrorBoundary onRestart={() => setScreen('home')}>
-        <FadeInView key={screen} style={styles.fill}>
+        <FadeInView key={onHomeLayer ? 'home' : screen} style={styles.fill}>
           {content}
         </FadeInView>
       </ErrorBoundary>

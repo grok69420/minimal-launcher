@@ -1,45 +1,98 @@
-import React from 'react';
-import {
-  Modal,
-  View,
-  Pressable,
-  Text,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {Modal, View, Pressable, Text, StyleSheet, useWindowDimensions} from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
+import {scheduleOnRN} from 'react-native-worklets';
+import {GestureHandlerRootView, GestureDetector, ScrollView} from 'react-native-gesture-handler';
+import {PANEL_SPRING} from '../utils/motion';
+import {useSwipeDownToClose} from '../utils/gestures';
 
-// Plain bottom sheet used for blocking and mode choice, instead of system
-// pop-up dialogs.
+const CLOSE = {duration: 200, easing: Easing.in(Easing.cubic)};
+
+// Bottom sheet used for blocking and mode choice, instead of system pop-up
+// dialogs. The backdrop fades while the sheet slides, both on the UI thread,
+// and the sheet can be swiped down to close.
 export default function BottomSheet({visible, onClose, title, subtitle, children, scroll = false}) {
   const {height} = useWindowDimensions();
+  const [mounted, setMounted] = useState(visible);
+  // shown: 0 hidden, 1 open. drag: how far a swipe has pulled it down.
+  const shown = useSharedValue(0);
+  const drag = useSharedValue(0);
+  const sheetHeight = useSharedValue(height);
+  const scrollY = useSharedValue(0);
+
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      drag.value = 0;
+      shown.value = withSpring(1, PANEL_SPRING);
+    } else {
+      shown.value = withTiming(0, CLOSE, done => {
+        if (done) scheduleOnRN(setMounted, false);
+      });
+    }
+  }, [visible, shown, drag]);
+
+  const swipe = useSwipeDownToClose({
+    translate: drag,
+    size: sheetHeight,
+    scrollY,
+    onClose,
+  });
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{translateY: (1 - shown.value) * sheetHeight.value + drag.value}],
+  }));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: shown.value * Math.max(0, 1 - drag.value / sheetHeight.value),
+  }));
+
   return (
     <Modal
-      visible={visible}
+      visible={mounted}
       transparent
-      animationType="slide"
+      animationType="none"
       statusBarTranslucent
       onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <GestureHandlerRootView style={styles.root}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
         <Pressable
           style={styles.dismiss}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Close"
         />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
-          {title ? <Text style={styles.title}>{title}</Text> : null}
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          {scroll ? (
-            <ScrollView style={{maxHeight: height * 0.6}} keyboardShouldPersistTaps="handled">
-              {children}
-            </ScrollView>
-          ) : (
-            children
-          )}
-        </View>
-      </View>
+        <GestureDetector gesture={swipe}>
+          <Animated.View
+            style={[styles.sheet, sheetStyle]}
+            onLayout={e => {
+              sheetHeight.value = e.nativeEvent.layout.height;
+            }}>
+            <View style={styles.handle} />
+            {title ? <Text style={styles.title}>{title}</Text> : null}
+            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            {scroll ? (
+              <ScrollView
+                style={{maxHeight: height * 0.6}}
+                keyboardShouldPersistTaps="handled"
+                requireToFail={swipe}
+                scrollEventThrottle={16}
+                onScroll={e => {
+                  scrollY.value = e.nativeEvent.contentOffset.y;
+                }}>
+                {children}
+              </ScrollView>
+            ) : (
+              children
+            )}
+          </Animated.View>
+        </GestureDetector>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -66,7 +119,8 @@ export function Toggle({on}) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end'},
+  root: {flex: 1, justifyContent: 'flex-end'},
+  backdrop: {backgroundColor: 'rgba(0,0,0,0.45)'},
   dismiss: {flex: 1},
   sheet: {
     backgroundColor: '#FFFFFF',

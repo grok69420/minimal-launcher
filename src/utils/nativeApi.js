@@ -2,6 +2,11 @@ import {NativeModules} from 'react-native';
 
 const {InstalledAppsModule, AppBlockerModule} = NativeModules;
 
+// Only the "full" build has the accessibility helper and notification filter.
+// The main build leaves them out so Play Protect doesn't block browser installs.
+const constants = AppBlockerModule?.getConstants ? AppBlockerModule.getConstants() : AppBlockerModule;
+export const HELPER_FEATURES = constants?.helperFeatures === true;
+
 // ---- Apps -----------------------------------------------------------------
 export const getInstalledApps = () => InstalledAppsModule.getInstalledApps();
 export const launchApp = packageName => AppBlockerModule.launchApp(packageName);

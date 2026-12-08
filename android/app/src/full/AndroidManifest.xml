@@ -1,0 +1,36 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only the "full" build declares these two services. Play Protect blocks
+         browser installs of any app that declares an accessibility service or
+         notification listener (enhanced fraud protection, India and others),
+         so the main release build leaves them out. Install the full build
+         with adb: adb install -r app-full.apk -->
+    <application>
+
+        <!-- Optional: double-tap lock, short-video and website blocking -->
+        <service
+            android:name=".service.FocusAccessibilityService"
+            android:label="@string/accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/focus_accessibility" />
+        </service>
+
+        <!-- Optional: hides notifications from apps the user didn't allow -->
+        <service
+            android:name=".service.NotificationFilterService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+    </application>
+</manifest>

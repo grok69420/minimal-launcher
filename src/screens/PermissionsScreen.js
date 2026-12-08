@@ -1,18 +1,21 @@
-import React, {useState, useEffect, useCallback} from 'react';
+import React, {useState} from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  AppState,
 } from 'react-native';
+import AppPickerSheet from '../components/AppPickerSheet';
+import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import FadeInView from '../components/FadeInView';
 import {reportTo} from '../utils/report';
 import {colors, radius} from '../theme';
 import {
-  getPermissionStatus,
-  startBlockerService,
+  getInstalledApps,
+  getBlockedApps,
+  getTempBlocks,
+  launchApp,
   openUsageStatsSettings,
   openOverlaySettings,
   openHomeSettings,
@@ -63,29 +66,52 @@ const PERMISSIONS = [
   },
 ];
 
-export default function PermissionsScreen({navigate}) {
-  const [status, setStatus] = useState({});
+const TEST_MESSAGES = {
+  empty: 'Add an installed app to your blocklist first.',
+  failed: 'Couldn’t open the blocking check. Try again.',
+  passed: 'You saw the block screen. The check passed.',
+  missed: 'The block screen didn’t appear. Review the permissions below and run the check again.',
+};
 
-  const refresh = useCallback(() => {
-    getPermissionStatus()
-      .then(s => {
-        setStatus(s);
-        if (s.usageStats && s.overlay) {
-          startBlockerService().catch(reportTo('permissions'));
-        }
-      })
-      .catch(reportTo('permissions'));
-  }, []);
+export default function PermissionsScreen({navigate, testStep, setTestStep, focusUntil}) {
+  const {permissions, state} = useBlockingStatus(focusUntil);
+  const [testApps, setTestApps] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const active = state === 'active';
 
-  useEffect(() => {
-    refresh();
-    const sub = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
-    });
-    return () => sub.remove();
-  }, [refresh]);
+  const chooseTestApp = async () => {
+    setLoading(true);
+    try {
+      const [apps, blocked, timed] = await Promise.all([
+        getInstalledApps(),
+        getBlockedApps(),
+        getTempBlocks(),
+      ]);
+      const candidates = apps.filter(app =>
+        !app.work && (blocked.includes(app.packageName) || timed[app.packageName] > Date.now()),
+      );
+      setTestApps(candidates.length ? candidates : null);
+      setTestStep(candidates.length ? null : 'empty');
+    } catch {
+      setTestStep('failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const coreReady = status.usageStats && status.overlay;
+  const openTestApp = async pkg => {
+    setTestApps(null);
+    setLaunching(true);
+    setTestStep('confirm');
+    try {
+      await launchApp(pkg);
+    } catch {
+      setTestStep('failed');
+    } finally {
+      setLaunching(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -106,17 +132,48 @@ export default function PermissionsScreen({navigate}) {
         contentContainerStyle={styles.scroll}>
         <FadeInView>
           <View
-            style={[styles.statusBanner, coreReady ? styles.bannerOk : styles.bannerWarn]}>
-            <Text style={styles.statusEmoji} importantForAccessibility="no">{coreReady ? '✅' : '⚠️'}</Text>
-            <Text style={styles.statusText}>
-              {coreReady
-                ? 'Blocking is fully active. You’re protected.'
-                : 'Grant the two required permissions to turn on blocking.'}
+            style={[styles.statusBanner, active ? styles.bannerOk : styles.bannerWarn]}>
+            <Text style={styles.statusEmoji} importantForAccessibility="no">{active ? '✅' : '⚠️'}</Text>
+            <Text style={styles.statusText} accessibilityLiveRegion="polite">
+              {BLOCKING_STATUS[state]}
             </Text>
           </View>
 
+          {active && testStep !== 'confirm' && !loading && !launching ? (
+            <TouchableOpacity style={styles.testCard} accessibilityRole="button" onPress={chooseTestApp}>
+              <Text style={styles.cardTitle}>Test blocking</Text>
+              <Text style={styles.cardDesc}>Open an app from your blocklist to check the block screen.</Text>
+            </TouchableOpacity>
+          ) : null}
+          {loading || launching ? (
+            <Text style={styles.testMessage} accessibilityLiveRegion="polite">Preparing the blocking check…</Text>
+          ) : null}
+          {testStep === 'confirm' ? (
+            <View style={styles.testCard}>
+              <Text style={styles.cardTitle}>Did you see the block screen?</Text>
+              <Text style={styles.cardDesc}>Choose what you saw after opening the app.</Text>
+              <View style={styles.testActions}>
+                <TouchableOpacity style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('passed')}>
+                  <Text style={styles.grantText}>Yes</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('missed')}>
+                  <Text style={styles.grantText}>No</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
+          {TEST_MESSAGES[testStep] ? (
+            <Text style={styles.testMessage} accessibilityLiveRegion="polite">{TEST_MESSAGES[testStep]}</Text>
+          ) : null}
+
+          {testStep === 'empty' ? (
+            <TouchableOpacity style={styles.testCard} accessibilityRole="button" onPress={() => navigate('blocked')}>
+              <Text style={styles.cardTitle}>Open blocklist</Text>
+            </TouchableOpacity>
+          ) : null}
+
           {PERMISSIONS.map(p => {
-            const granted = !!status[p.key];
+            const granted = !!permissions[p.key];
             return (
               <View key={p.key} style={styles.card}>
                 <Text style={styles.cardIcon} importantForAccessibility="no">
@@ -152,10 +209,18 @@ export default function PermissionsScreen({navigate}) {
           })}
 
           <Text style={styles.footnote}>
-            Everything runs on your device. No data ever leaves your phone.
+            The blocking check and your answer stay on this device.
           </Text>
         </FadeInView>
       </ScrollView>
+      <AppPickerSheet
+        visible={active && !!testApps}
+        title="Choose a blocked app"
+        subtitle="Look for the block screen, then return here to tell us what you saw."
+        apps={testApps || []}
+        onPick={openTestApp}
+        onClose={() => setTestApps(null)}
+      />
     </View>
   );
 }
@@ -194,6 +259,9 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
   },
+  testCard: {backgroundColor: colors.card, borderRadius: radius.md, padding: 16, marginBottom: 12},
+  testMessage: {color: colors.text, marginBottom: 12, lineHeight: 19},
+  testActions: {flexDirection: 'row', gap: 10, marginTop: 12},
   cardIcon: {fontSize: 24, marginRight: 14},
   cardBody: {flex: 1, marginRight: 12},
   cardTitleRow: {flexDirection: 'row', alignItems: 'center'},
