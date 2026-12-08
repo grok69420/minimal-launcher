@@ -1,0 +1,91 @@
+name: Emulator phones
+
+# Runs the device tests (app list gestures, block screen, focus prompt) on
+# Android emulators on GitHub's own runners, so they don't depend on the
+# Firebase Test Lab quota.
+on:
+  pull_request:
+    paths: [App.js, index.js, 'src/**', 'android/**', package-lock.json, .github/workflows/emulator.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Release APK and its test APK (x86_64 only, for emulators)
+        working-directory: android
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assembleRelease :app:assembleAndroidTest -PtestBuildType=release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apks
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+          retention-days: 3
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 29, profile: Nexus 5}
+          - {api: 31, profile: pixel_4}
+          - {api: 33, profile: pixel_6}
+          - {api: 34, profile: pixel_7_pro}
+          - {api: 35, profile: pixel_8}
+    name: API ${{ matrix.api }} ${{ matrix.profile }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apks
+          path: apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run device tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install -r -g "$(find apks -name app-release.apk)"
+            adb install -r "$(find apks -name app-release-androidTest.apk)"
+            adb shell am instrument -w -r com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+            adb logcat -d -b crash > crash.txt || true
+            ! grep -q "FAILURES!!!" result.txt && grep -q "OK (" result.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-api${{ matrix.api }}
+          path: |
+            result.txt
+            crash.txt
+          retention-days: 7

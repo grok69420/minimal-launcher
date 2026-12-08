@@ -1,0 +1,132 @@
+package com.minimallauncher.ui
+
+import android.app.UiAutomation
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Real-device check of the app list gestures: swipe up on home opens the
+ * list; swipe down closes it from the top of the screen or when the list is
+ * at its top; a swipe down on a scrolled list scrolls it instead.
+ *
+ * The list is "open" when the accessibility tree has its search box: while
+ * closed it stays mounted under home but is hidden from accessibility.
+ */
+@RunWith(AndroidJUnit4::class)
+class DrawerGestureTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val ui: UiAutomation = instrumentation.uiAutomation
+    private val pkg = instrumentation.targetContext.packageName
+    private val metrics = instrumentation.targetContext.resources.displayMetrics
+    private val w = metrics.widthPixels
+    private val h = metrics.heightPixels
+
+    private fun shell(cmd: String): String {
+        val pfd: ParcelFileDescriptor = ui.executeShellCommand(cmd)
+        return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+    }
+
+    private fun screenXml(): String {
+        shell("uiautomator dump /sdcard/drawer-test.xml")
+        return shell("cat /sdcard/drawer-test.xml")
+    }
+
+    private fun listOpen(xml: String = screenXml()) = "Search apps" in xml
+
+    private fun waitFor(timeoutMs: Long, check: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) {
+            if (check()) return true
+            SystemClock.sleep(300)
+        }
+        return check()
+    }
+
+    private fun swipe(x: Int, y1: Double, y2: Double, ms: Int = 300) {
+        shell("input swipe $x ${(h * y1).toInt()} $x ${(h * y2).toInt()} $ms")
+        // Let the spring settle.
+        SystemClock.sleep(900)
+    }
+
+    private fun openList() {
+        swipe(w / 2, 0.8, 0.2)
+        assertTrue("Swipe up on home did not open the app list", waitFor(5_000) { listOpen() })
+    }
+
+    @Before
+    fun startOnHome() {
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        shell("am force-stop $pkg")
+        shell("am start -W -n $pkg/.MainActivity")
+        assertTrue(
+            "Home screen did not show",
+            waitFor(20_000) { screenXml().let { "All apps" in it && !listOpen(it) } },
+        )
+    }
+
+    @Test
+    fun swipeDownFromTopOfScreenCloses() {
+        openList()
+        swipe(w / 2, 0.08, 0.75)
+        assertTrue("Swipe down from the top did not close the list", waitFor(4_000) { !listOpen() })
+    }
+
+    @Test
+    fun swipeDownOnListAtTopCloses() {
+        openList()
+        swipe(w / 2, 0.45, 0.95)
+        assertTrue("Swipe down on the list at its top did not close it", waitFor(4_000) { !listOpen() })
+    }
+
+    @Test
+    fun smallSwipeDownSpringsBack() {
+        openList()
+        swipe(w / 2, 0.45, 0.52, 600)
+        SystemClock.sleep(600)
+        assertTrue("A small slow swipe closed the list", listOpen())
+    }
+
+    @Test
+    fun swipeDownOnScrolledListScrollsInstead() {
+        openList()
+        val scrollable = Regex("""scrollable="true"""").containsMatchIn(screenXml())
+        assumeTrue("Too few apps on this device to scroll the list", scrollable)
+        // Scroll well down, then swipe down from the middle: the list
+        // scrolls back but stays open.
+        swipe(w / 2, 0.9, 0.3, 400)
+        swipe(w / 2, 0.9, 0.3, 400)
+        swipe(w / 2, 0.45, 0.6, 500)
+        assertTrue("Swipe down on a scrolled list closed it", listOpen())
+        // From the top of the screen it still closes.
+        swipe(w / 2, 0.08, 0.75)
+        assertTrue("Swipe down from the top did not close a scrolled list", waitFor(4_000) { !listOpen() })
+    }
+
+    @Test
+    fun backClosesListAndSwipeUpOpensAgain() {
+        openList()
+        shell("input keyevent KEYCODE_BACK")
+        assertTrue("Back did not close the list", waitFor(4_000) { !listOpen() })
+        openList()
+    }
+
+    @Test
+    fun noCrashWhileSwiping() {
+        shell("logcat -c")
+        repeat(3) {
+            openList()
+            swipe(w / 2, 0.08, 0.75, 150)
+            assertTrue(waitFor(4_000) { !listOpen() })
+        }
+        val log = shell("logcat -d -b crash")
+        assertTrue("Crash while swiping:\n$log", pkg !in log)
+    }
+}
