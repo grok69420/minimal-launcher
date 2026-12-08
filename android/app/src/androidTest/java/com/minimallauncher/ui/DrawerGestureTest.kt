@@ -64,8 +64,9 @@ class DrawerGestureTest {
     fun startOnHome() {
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
-        shell("am force-stop $pkg")
+        // No force-stop: the tests run inside the app's own process.
         shell("am start -W -n $pkg/.MainActivity")
+        if (waitFor(3_000) { listOpen() }) shell("input keyevent KEYCODE_BACK")
         assertTrue(
             "Home screen did not show",
             waitFor(20_000) { screenXml().let { "All apps" in it && !listOpen(it) } },
