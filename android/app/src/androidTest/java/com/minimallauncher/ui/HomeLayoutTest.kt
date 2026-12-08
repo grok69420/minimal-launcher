@@ -75,6 +75,7 @@ class HomeLayoutTest {
 
     @After
     fun restoreRotation() {
+        shell("settings put system font_scale 1.0")
         shell("settings put system user_rotation 0")
         if (Build.VERSION.SDK_INT >= 29) shell("wm fixed-to-user-rotation default")
         shell("settings put system accelerometer_rotation 1")
@@ -108,6 +109,15 @@ class HomeLayoutTest {
     @Test
     fun portraitFits() {
         checkFits("portrait")
+    }
+
+    /** Large system text, like the phone in the bug report. */
+    @Test
+    fun portraitLargeTextFits() {
+        shell("settings put system font_scale 1.3")
+        SystemClock.sleep(1_500)
+        if (!waitFor(10_000) { onHome() }) fail("Home screen did not show with large text")
+        checkFits("portrait_large_text")
     }
 
     @Test

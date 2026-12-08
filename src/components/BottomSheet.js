@@ -123,6 +123,10 @@ const styles = StyleSheet.create({
   backdrop: {backgroundColor: 'rgba(0,0,0,0.45)'},
   dismiss: {flex: 1},
   sheet: {
+    // On a landscape or large screen the sheet stays a readable width.
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,

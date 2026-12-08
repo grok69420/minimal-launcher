@@ -1,6 +1,8 @@
 package com.minimallauncher
 
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import com.facebook.react.ReactActivity
@@ -8,6 +10,8 @@ import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.minimallauncher.service.AppBlockerService
+import com.minimallauncher.service.LauncherConfig
+import org.json.JSONObject
 
 class MainActivity : ReactActivity() {
 
@@ -18,6 +22,12 @@ class MainActivity : ReactActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Apply the saved rotation choice before JS loads, so the first frame
+        // is already the right way up.
+        val raw = getSharedPreferences(LauncherConfig.PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(LauncherConfig.SETTINGS_KEY, null)
+        val rotation = runCatching { JSONObject(raw ?: "{}").optString("rotation") }.getOrNull()
+        requestedOrientation = orientationFor(rotation)
         val serviceIntent = Intent(this, AppBlockerService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(serviceIntent)
@@ -45,6 +55,16 @@ class MainActivity : ReactActivity() {
 
     companion object {
         const val HOME_PRESSED_EVENT = "launcherHomePressed"
+
+        /**
+         * "phone" follows the phone's auto-rotate switch, "always" turns with
+         * the phone even when auto-rotate is off, "portrait" never turns.
+         */
+        fun orientationFor(rotation: String?): Int = when (rotation) {
+            "always" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_USER
+        }
 
         fun isHomeIntent(intent: Intent?): Boolean =
             intent?.action == Intent.ACTION_MAIN &&

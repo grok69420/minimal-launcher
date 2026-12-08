@@ -200,7 +200,7 @@ export default function BlockedAppsScreen({navigate}) {
           hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
           accessibilityRole="button"
           accessibilityLabel="Back to home">
-          <Text style={styles.backText}>← Back</Text>
+          <Text style={styles.backText}>‹</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Blocklist</Text>
       </View>
@@ -242,16 +242,18 @@ export default function BlockedAppsScreen({navigate}) {
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 56},
+  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 48},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
+    gap: 4,
     marginBottom: 16,
   },
-  backBtn: {marginRight: 14, padding: 4},
-  backText: {color: colors.textDim, fontSize: 15},
-  title: {color: colors.text, fontSize: 22, fontWeight: '700'},
+  // Same header as Settings: a 44dp back target and a large title.
+  backBtn: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  backText: {color: colors.text, fontSize: 34, lineHeight: 36},
+  title: {color: colors.text, fontSize: 28, fontWeight: '700', flexShrink: 1},
   permBanner: {
     backgroundColor: '#1F1A0A',
     borderColor: colors.warn,

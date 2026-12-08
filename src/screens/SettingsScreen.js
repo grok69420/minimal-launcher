@@ -24,6 +24,7 @@ import {
   FONTS,
   FONT_ORDER,
   TEXT_SCALES,
+  ROTATION,
   withNames,
   NOTIF_FILTERS,
   GRAYSCALE,
@@ -105,6 +106,11 @@ export default function SettingsScreen({
     },
     font: {title: 'Font', options: fonts},
     textScale: {title: 'Text size', options: TEXT_SCALES},
+    rotation: {
+      title: 'Screen rotation',
+      subtitle: 'Turn the phone sideways for a two-column home screen.',
+      options: ROTATION,
+    },
     notifFilter: {
       title: 'Notification filter',
       subtitle:
@@ -346,6 +352,12 @@ export default function SettingsScreen({
           value={labelOf(TEXT_SCALES, settings.textScale)}
           onPress={() => setOpen('textScale')}
         />
+        <SettingRow
+          fg={mode.panelFg}
+          label="Screen rotation"
+          value={labelOf(ROTATION, settings.rotation)}
+          onPress={() => setOpen('rotation')}
+        />
 
         <SettingSection fg={mode.panelFg} title="Blocking" />
         <SettingRow fg={mode.panelFg} label="Mode schedule" onPress={() => setOpen('schedule')} />
@@ -483,7 +495,7 @@ const styles = StyleSheet.create({
   },
   backText: {fontSize: 34, lineHeight: 36},
   title: {fontSize: 28, fontWeight: '700'},
-  body: {paddingHorizontal: 24, paddingBottom: 40},
+  body: {paddingHorizontal: 28, paddingBottom: 40},
   section: {
     marginTop: 28,
     marginBottom: 4,
