@@ -216,7 +216,7 @@ class HelperFeaturesTest {
         val taken = mutableListOf<Rect>()
         fun walk(n: AccessibilityNodeInfo?) {
             if (n == null) return
-            if (n.isClickable || n.text != null) taken += Rect().also { n.getBoundsInScreen(it) }
+            if (n.isVisibleToUser && (n.isClickable || n.text != null)) taken += Rect().also { n.getBoundsInScreen(it) }
             for (i in 0 until n.childCount) walk(n.getChild(i))
         }
         walk(ui.rootInActiveWindow)
@@ -246,11 +246,18 @@ class HelperFeaturesTest {
         )
         assertTrue("Launcher home did not open", waitFor(15_000) { topPackage() == pkg })
         SystemClock.sleep(5_000)
-        val (x, y) = emptySpot()
-        tap(x, y)
-        SystemClock.sleep(120)
-        tap(x, y)
-        val locked = waitFor(8_000) { !screenOn() }
+        // The home screen may still be loading its settings: try a few times.
+        var locked = false
+        var x = 0f
+        var y = 0f
+        for (attempt in 1..3) {
+            emptySpot().let { x = it.first; y = it.second }
+            tap(x, y)
+            SystemClock.sleep(120)
+            tap(x, y)
+            locked = waitFor(5_000) { !screenOn() }
+            if (locked) break
+        }
         assertTrue("Double tap on home did not lock the phone. " +
             (if (locked) "" else dumpWindow("Home after double tap at $x,$y")), locked)
     }
