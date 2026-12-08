@@ -1,5 +1,17 @@
 import React, {useState, useEffect, useCallback, useRef, useMemo} from 'react';
-import {View, Text, FlatList, Pressable, TextInput, StyleSheet, PanResponder} from 'react-native';
+import {
+  View,
+  Text,
+  Pressable,
+  TextInput,
+  StyleSheet,
+  Keyboard,
+  useWindowDimensions,
+} from 'react-native';
+import {useSharedValue} from 'react-native-reanimated';
+import {GestureDetector, FlatList} from 'react-native-gesture-handler';
+import {useSwipeDownToClose} from '../utils/gestures';
+import {TOP_ZONE_SHARE} from '../utils/motion';
 import {
   getInstalledApps,
   getBlockedApps,
@@ -31,6 +43,12 @@ export default function AppDrawerScreen({
   settings = DEFAULT_SETTINGS,
   updateSettings = noop,
   autoFocus = false,
+  // false while the list is slid away under the home screen: it stays
+  // mounted so opening it is instant.
+  visible = true,
+  // How far the list is slid down (0 = open). App owns it so the home
+  // screen's swipe up can drag the list in.
+  drawerY,
 }) {
   const [rawApps, setApps] = useState([]);
   const [showHidden, setShowHidden] = useState(false);
@@ -47,10 +65,9 @@ export default function AppDrawerScreen({
       .then(t => setTemp(t || {}))
       .catch(reportTo('drawer.temp'));
   }, []);
-  useEffect(loadTemp, [loadTemp]);
   const tempUntil = pkg => (temp[pkg] > Date.now() ? temp[pkg] : 0);
 
-  useEffect(() => {
+  const loadApps = useCallback(() => {
     Promise.all([getInstalledApps(), getBlockedApps()])
       .then(([appList, blockedList]) => {
         setApps(appList);
@@ -59,6 +76,27 @@ export default function AppDrawerScreen({
       .catch(reportTo('drawer.load'))
       .finally(() => setLoading(false));
   }, []);
+
+  // Fresh apps and blocks each time the list opens; a clean list each
+  // time it closes.
+  const searchRef = useRef(null);
+  const listRef = useRef(null);
+  useEffect(() => {
+    if (visible) {
+      loadApps();
+      loadTemp();
+      // Only when swipe-up is set to search: an open keyboard takes the
+      // first Back press, so Back can look broken.
+      if (autoFocus && searchRef.current) searchRef.current.focus();
+    } else {
+      Keyboard.dismiss();
+      setSearch('');
+      setOpenFolder(null);
+      setSheetApp(null);
+      setFolderSheetId(null);
+      if (listRef.current) listRef.current.scrollToOffset({offset: 0, animated: false});
+    }
+  }, [visible, autoFocus, loadApps, loadTemp]);
 
   const hiddenSet = useMemo(() => new Set(settings.hidden), [settings.hidden]);
   const named = useMemo(() => withNames(rawApps, settings.names), [rawApps, settings.names]);
@@ -206,14 +244,20 @@ export default function AppDrawerScreen({
     [loadTemp],
   );
 
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 15 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 80) navigate('home');
-      },
-    }),
-  ).current;
+  // Swipe down closes the list when it's scrolled to the top, or from
+  // anywhere when the swipe starts in the top part of the screen.
+  const {height} = useWindowDimensions();
+  const ownY = useSharedValue(0);
+  const slide = drawerY || ownY;
+  const scrollY = useSharedValue(0);
+  const goHome = useCallback(() => navigate('home'), [navigate]);
+  const swipe = useSwipeDownToClose({
+    translate: slide,
+    size: height,
+    onClose: goHome,
+    scrollY,
+    topZone: height * TOP_ZONE_SHARE,
+  });
 
   const fg = useMemo(() => ({color: mode.panelFg}), [mode.panelFg]);
   const nameStyle = useMemo(() => textStyle(settings, 22), [settings]);
@@ -280,8 +324,10 @@ export default function AppDrawerScreen({
   );
 
   return (
+    <GestureDetector gesture={swipe}>
     <View style={[styles.container, {backgroundColor: mode.panel}]}>
-      <View style={styles.header} {...pan.panHandlers}>
+      <View style={styles.handle} />
+      <View style={styles.header}>
         <Pressable
           onPress={() => navigate('home')}
           accessibilityRole="button"
@@ -290,15 +336,13 @@ export default function AppDrawerScreen({
           <Text style={[styles.backText, fg]}>⌄</Text>
         </Pressable>
         <TextInput
+          ref={searchRef}
           style={[styles.search, fg, {borderColor: mode.panelFg}]}
           placeholder="Search apps"
           placeholderTextColor={mode.panelFg}
           accessibilityLabel="Search apps"
           value={search}
           onChangeText={setSearch}
-          // Only when swipe-up is set to search: an open keyboard takes the
-          // first Back press, so Back can look broken.
-          autoFocus={autoFocus}
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="go"
@@ -311,6 +355,12 @@ export default function AppDrawerScreen({
         {loading ? 'Loading apps' : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
       </Text>
       <FlatList
+        ref={listRef}
+        requireToFail={swipe}
+        onScroll={e => {
+          scrollY.value = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
         data={listData}
         keyExtractor={item => (item.type === 'folder' ? `folder:${item.folder.id}` : appKey(item))}
         renderItem={renderItem}
@@ -364,11 +414,20 @@ export default function AppDrawerScreen({
         onClose={() => setFolderSheetId(null)}
       />
     </View>
+    </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, paddingTop: 48},
+  container: {flex: 1, paddingTop: 36},
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    marginBottom: 8,
+    backgroundColor: 'rgba(128,128,128,0.5)',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

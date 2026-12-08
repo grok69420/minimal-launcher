@@ -30,7 +30,9 @@ jobs:
   # mistake fails the pull request instead of the next EAS build.
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Reanimated and Worklets compile C++ for every ABI and build type
+    # (about 10 minutes each without a warm cache).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

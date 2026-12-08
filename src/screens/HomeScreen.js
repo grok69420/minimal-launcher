@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Pressable,
-  PanResponder,
   StyleSheet,
   AppState,
   useWindowDimensions,
@@ -22,7 +21,11 @@ import {openApp} from '../utils/apps';
 import {clockParts, scheduledEnd} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
 import {homeLayout} from '../utils/homeLayout';
+import {useSharedValue, withSpring} from 'react-native-reanimated';
+import {scheduleOnRN} from 'react-native-worklets';
+import {GestureDetector, usePanGesture} from 'react-native-gesture-handler';
 import ModeSheet from '../components/ModeSheet';
+import {PANEL_SPRING, shouldFinish} from '../utils/motion';
 import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
 
 // Open the app the user chose for a role, or the system default.
@@ -54,6 +57,9 @@ export default function HomeScreen({
   onStartTimer,
   onStopTimer,
   blockingCheckPending,
+  // How far the app list is slid down (screen height = closed). A swipe up
+  // drags the list in with the finger.
+  drawerY,
 }) {
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
@@ -81,23 +87,55 @@ export default function HomeScreen({
     return () => sub.remove();
   }, [refresh]);
 
-  // The responder is made once, so it reads the latest settings from a ref.
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.max(Math.abs(g.dx), Math.abs(g.dy)) > 15,
-      onPanResponderRelease: (_, g) => {
-        const s = settingsRef.current;
-        const dir = swipeDirection(g.dx, g.dy);
-        if (dir === 'up') {
-          if (s.swipeUp === 'web') openDefault('websearch').catch(reportTo('home.search'));
-          else navigate(s.swipeUp === 'search' ? 'search' : 'drawer');
-        } else if (dir === 'right') openRole(s.phoneApp, 'phone');
-        else if (dir === 'left') openRole(s.cameraApp, 'camera');
-      },
-    }),
-  ).current;
+  // Finished swipes: up opens the list, search or web search; right and
+  // left open the phone and camera apps.
+  const onSwipe = useCallback(
+    (dx, dy) => {
+      const dir = swipeDirection(dx, dy);
+      if (dir === 'up') {
+        if (settings.swipeUp === 'web') openDefault('websearch').catch(reportTo('home.search'));
+        else navigate(settings.swipeUp === 'search' ? 'search' : 'drawer');
+      } else if (dir === 'right') openRole(settings.phoneApp, 'phone');
+      else if (dir === 'left') openRole(settings.cameraApp, 'camera');
+    },
+    [settings, navigate],
+  );
+
+  // A swipe up pulls the app list in with the finger (unless swipe-up is
+  // set to web search). It all runs on the UI thread.
+  const ownY = useSharedValue(height);
+  const listY = drawerY || ownY;
+  const dragsList = settings.swipeUp !== 'web';
+  const vertical = useSharedValue(false);
+  const target = settings.swipeUp === 'search' ? 'search' : 'drawer';
+  const pan = usePanGesture({
+    minDistance: 15,
+    onActivate: e => {
+      'worklet';
+      vertical.value = Math.abs(e.translationY) >= Math.abs(e.translationX);
+    },
+    onUpdate: e => {
+      'worklet';
+      if (dragsList && vertical.value) {
+        listY.value = Math.min(height, Math.max(0, height + e.translationY));
+      }
+    },
+    onDeactivate: e => {
+      'worklet';
+      if (dragsList && vertical.value) {
+        const spring = {...PANEL_SPRING, velocity: e.velocityY};
+        if (!e.canceled && shouldFinish(-e.translationY, -e.velocityY, height)) {
+          listY.value = withSpring(0, spring, done => {
+            if (done) scheduleOnRN(navigate, target);
+          });
+        } else {
+          listY.value = withSpring(height, spring);
+        }
+        return;
+      }
+      if (!e.canceled) scheduleOnRN(onSwipe, e.translationX, e.translationY);
+    },
+  });
 
   // Double tap on an empty part of the home screen locks the phone.
   const lastTap = useRef(0);
@@ -147,7 +185,8 @@ export default function HomeScreen({
   const family = favFont.fontFamily ? {fontFamily: favFont.fontFamily} : null;
 
   return (
-    <View style={[styles.container, {backgroundColor: mode.bg}]} {...pan.panHandlers}>
+    <GestureDetector gesture={pan}>
+    <View style={[styles.container, {backgroundColor: mode.bg}]}>
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onBackgroundTap}
@@ -251,6 +290,7 @@ export default function HomeScreen({
         onStopTimer={onStopTimer}
       />
     </View>
+    </GestureDetector>
   );
 }
 
