@@ -80,6 +80,7 @@ jobs:
             adb install -r "$(find apks -name app-release-androidTest.apk)"
             adb shell am instrument -w -r com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
             adb logcat -d -b crash > crash.txt || true
+            adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
             ! grep -q "FAILURES!!!" result.txt && grep -q "OK (" result.txt
       - if: always()
         uses: actions/upload-artifact@v4
@@ -88,4 +89,5 @@ jobs:
           path: |
             result.txt
             crash.txt
+            qa
           retention-days: 7

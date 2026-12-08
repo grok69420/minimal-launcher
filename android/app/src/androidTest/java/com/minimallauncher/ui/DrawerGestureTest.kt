@@ -6,6 +6,10 @@ import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.rules.TestName
+import com.minimallauncher.service.saveDeviceScreenshot
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -33,10 +37,29 @@ class DrawerGestureTest {
         return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
     }
 
+    private var lastDump = ""
+
     private fun screenXml(): String {
-        shell("uiautomator dump /sdcard/drawer-test.xml")
-        return shell("cat /sdcard/drawer-test.xml")
+        lastDump = shell("uiautomator dump /sdcard/drawer-test.xml") + shell("cat /sdcard/drawer-test.xml")
+        return lastDump
     }
+
+    /** What was on screen, for failure messages: the dump's texts and labels. */
+    private fun seen(): String =
+        Regex("""(?:text|content-desc)="([^"]+)"""").findAll(lastDump).map { it.groupValues[1] }
+            .take(40).joinToString(" | ").ifEmpty { lastDump.take(400) } +
+            " | top: " + shell("dumpsys activity activities").lineSequence()
+                .firstOrNull { "ResumedActivity" in it }?.trim()
+
+    private fun check(message: String, ok: Boolean) {
+        if (!ok) {
+            saveDeviceScreenshot(ui, instrumentation.targetContext, "drawer", testName.methodName)
+            fail("$message. Seen: ${seen()}")
+        }
+    }
+
+    @get:Rule
+    val testName = TestName()
 
     private fun listOpen(xml: String = screenXml()) = "Search apps" in xml
 
@@ -57,7 +80,7 @@ class DrawerGestureTest {
 
     private fun openList() {
         swipe(w / 2, 0.8, 0.2)
-        assertTrue("Swipe up on home did not open the app list", waitFor(5_000) { listOpen() })
+        check("Swipe up on home did not open the app list", waitFor(5_000) { listOpen() })
     }
 
     @Before
@@ -67,7 +90,7 @@ class DrawerGestureTest {
         // No force-stop: the tests run inside the app's own process.
         shell("am start -W -n $pkg/.MainActivity")
         if (waitFor(3_000) { listOpen() }) shell("input keyevent KEYCODE_BACK")
-        assertTrue(
+        check(
             "Home screen did not show",
             waitFor(20_000) { screenXml().let { "All apps" in it && !listOpen(it) } },
         )
@@ -77,14 +100,14 @@ class DrawerGestureTest {
     fun swipeDownFromTopOfScreenCloses() {
         openList()
         swipe(w / 2, 0.08, 0.75)
-        assertTrue("Swipe down from the top did not close the list", waitFor(4_000) { !listOpen() })
+        check("Swipe down from the top did not close the list", waitFor(4_000) { !listOpen() })
     }
 
     @Test
     fun swipeDownOnListAtTopCloses() {
         openList()
         swipe(w / 2, 0.45, 0.95)
-        assertTrue("Swipe down on the list at its top did not close it", waitFor(4_000) { !listOpen() })
+        check("Swipe down on the list at its top did not close it", waitFor(4_000) { !listOpen() })
     }
 
     @Test
@@ -92,7 +115,7 @@ class DrawerGestureTest {
         openList()
         swipe(w / 2, 0.45, 0.52, 600)
         SystemClock.sleep(600)
-        assertTrue("A small slow swipe closed the list", listOpen())
+        check("A small slow swipe closed the list", listOpen())
     }
 
     @Test
@@ -105,17 +128,17 @@ class DrawerGestureTest {
         swipe(w / 2, 0.9, 0.3, 400)
         swipe(w / 2, 0.9, 0.3, 400)
         swipe(w / 2, 0.45, 0.6, 500)
-        assertTrue("Swipe down on a scrolled list closed it", listOpen())
+        check("Swipe down on a scrolled list closed it", listOpen())
         // From the top of the screen it still closes.
         swipe(w / 2, 0.08, 0.75)
-        assertTrue("Swipe down from the top did not close a scrolled list", waitFor(4_000) { !listOpen() })
+        check("Swipe down from the top did not close a scrolled list", waitFor(4_000) { !listOpen() })
     }
 
     @Test
     fun backClosesListAndSwipeUpOpensAgain() {
         openList()
         shell("input keyevent KEYCODE_BACK")
-        assertTrue("Back did not close the list", waitFor(4_000) { !listOpen() })
+        check("Back did not close the list", waitFor(4_000) { !listOpen() })
         openList()
     }
 
@@ -128,6 +151,6 @@ class DrawerGestureTest {
             assertTrue(waitFor(4_000) { !listOpen() })
         }
         val log = shell("logcat -d -b crash")
-        assertTrue("Crash while swiping:\n$log", pkg !in log)
+        check("Crash while swiping:\n$log", pkg !in log)
     }
 }
