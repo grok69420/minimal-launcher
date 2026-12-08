@@ -67,7 +67,8 @@ class HelperFeaturesTest {
             if (n == null || depth > 25) return
             val id = n.viewIdResourceName
             val text = n.text?.toString()?.take(60)
-            if (id != null || !text.isNullOrEmpty()) sb.append("  ".repeat(depth)).append(id).append(" '").append(text).append("'\n")
+            if (id != null || !text.isNullOrEmpty()) sb.append("  ".repeat(depth)).append(id).append(" '").append(text).append("' ")
+                .append(Rect().also { n.getBoundsInScreen(it) }.toShortString()).append(if (n.isVisibleToUser) "" else " hidden").append("\n")
             for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
         }
         walk(ui.rootInActiveWindow, 0)
@@ -223,10 +224,10 @@ class HelperFeaturesTest {
         val m = context.resources.displayMetrics
         val big = m.widthPixels * m.heightPixels * 0.8
         val buttons = taken.filter { it.width().toDouble() * it.height() < big }
-        for (fy in listOf(0.55f, 0.45f, 0.65f, 0.35f, 0.75f, 0.25f)) for (fx in listOf(0.9f, 0.75f, 0.5f, 0.25f, 0.1f)) {
+        for (fy in (6..36).map { it / 40f }) for (fx in listOf(0.9f, 0.75f, 0.5f, 0.25f, 0.1f)) {
             val x = m.widthPixels * fx
             val y = m.heightPixels * fy
-            if (buttons.none { Rect(it).apply { inset(-40, -40) }.contains(x.toInt(), y.toInt()) }) return x to y
+            if (buttons.none { Rect(it).apply { inset(-20, -20) }.contains(x.toInt(), y.toInt()) }) return x to y
         }
         throw AssertionError("No empty space on the home screen. " + dumpWindow("Home"))
     }
