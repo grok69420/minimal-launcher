@@ -3,6 +3,7 @@ package com.minimallauncher.service
 import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -147,8 +148,29 @@ class HelperFeaturesTest {
         settings("""{"blockSites":true}""")
         prefs.edit().putStringSet("blockedApps", setOf("com.google.android.youtube")).commit()
         enableHelper()
-        shell("am start -a android.intent.action.VIEW -d $url -p com.android.chrome")
+        val view = "am start -a android.intent.action.VIEW -d $url -p com.android.chrome"
+        shell(view)
         assertTrue("Chrome did not open", waitFor(15_000) { topPackage() == "com.android.chrome" })
+        // Some phones ignore the flags above: tap through Chrome's first-run screens, then open the page again.
+        if (skipChromeFirstRun()) shell(view)
+    }
+
+    private fun chromeNode(id: String): AccessibilityNodeInfo? =
+        ui.rootInActiveWindow?.findAccessibilityNodeInfosByViewId("com.android.chrome:id/$id")?.firstOrNull()
+
+    private fun skipChromeFirstRun(): Boolean {
+        val buttons = listOf("terms_accept", "signin_fre_dismiss_button", "negative_button", "button_secondary", "ack_button")
+        var tapped = false
+        val end = SystemClock.uptimeMillis() + 30_000
+        while (SystemClock.uptimeMillis() < end && chromeNode("url_bar") == null) {
+            val b = buttons.firstNotNullOfOrNull { chromeNode(it) }
+            if (b != null) {
+                b.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                tapped = true
+            }
+            SystemClock.sleep(1_500)
+        }
+        return tapped
     }
 
     @Test
@@ -189,6 +211,26 @@ class HelperFeaturesTest {
         }
     }
 
+    /** A point on the home screen that no button, clock or app name covers. */
+    private fun emptySpot(): Pair<Float, Float> {
+        val taken = mutableListOf<Rect>()
+        fun walk(n: AccessibilityNodeInfo?) {
+            if (n == null) return
+            if (n.isClickable || n.text != null) taken += Rect().also { n.getBoundsInScreen(it) }
+            for (i in 0 until n.childCount) walk(n.getChild(i))
+        }
+        walk(ui.rootInActiveWindow)
+        val m = context.resources.displayMetrics
+        val big = m.widthPixels * m.heightPixels * 0.8
+        val buttons = taken.filter { it.width().toDouble() * it.height() < big }
+        for (fy in listOf(0.55f, 0.45f, 0.65f, 0.35f, 0.75f, 0.25f)) for (fx in listOf(0.9f, 0.75f, 0.5f, 0.25f, 0.1f)) {
+            val x = m.widthPixels * fx
+            val y = m.heightPixels * fy
+            if (buttons.none { Rect(it).apply { inset(-40, -40) }.contains(x.toInt(), y.toInt()) }) return x to y
+        }
+        throw AssertionError("No empty space on the home screen. " + dumpWindow("Home"))
+    }
+
     private fun screenOn(): Boolean = shell("dumpsys power").contains("mWakefulness=Awake")
 
     @Test
@@ -204,10 +246,7 @@ class HelperFeaturesTest {
         )
         assertTrue("Launcher home did not open", waitFor(15_000) { topPackage() == pkg })
         SystemClock.sleep(5_000)
-        val m = context.resources.displayMetrics
-        // Empty space to the right, between the clock and the app list.
-        val x = m.widthPixels * 0.85f
-        val y = m.heightPixels * 0.30f
+        val (x, y) = emptySpot()
         tap(x, y)
         SystemClock.sleep(120)
         tap(x, y)
