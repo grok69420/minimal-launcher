@@ -73,7 +73,7 @@ class DrawerGestureTest {
     @get:Rule
     val testName = TestName()
 
-    private fun listOpen(xml: String = screenXml()) = "Search apps" in xml
+    private fun listOpen(xml: String = screenXml()) = xml.contains("Search apps", ignoreCase = true)
 
     private fun waitFor(timeoutMs: Long, check: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + timeoutMs
@@ -104,7 +104,7 @@ class DrawerGestureTest {
         if (waitFor(3_000) { listOpen() }) shell("input keyevent KEYCODE_BACK")
         check(
             "Home screen did not show",
-            waitFor(20_000) { screenXml().let { "All apps" in it && !listOpen(it) } },
+            waitFor(20_000) { screenXml().let { it.contains("All apps", ignoreCase = true) && !listOpen(it) } },
         )
     }
 
