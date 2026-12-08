@@ -3,6 +3,7 @@ package com.minimallauncher.ui
 import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -39,17 +40,28 @@ class DrawerGestureTest {
 
     private var lastDump = ""
 
+    // Reads the screen through the test's own UiAutomation: the
+    // uiautomator command can't connect while the test holds it.
     private fun screenXml(): String {
-        lastDump = shell("uiautomator dump /sdcard/drawer-test.xml") + shell("cat /sdcard/drawer-test.xml")
+        val out = StringBuilder()
+        fun walk(node: AccessibilityNodeInfo?) {
+            if (node == null) return
+            // The closed list is slid off screen: skip what can't be seen.
+            if (!node.isVisibleToUser) return
+            node.text?.let { out.append("text=\"").append(it).append("\" ") }
+            node.contentDescription?.let { out.append("content-desc=\"").append(it).append("\" ") }
+            if (node.isScrollable) out.append("scrollable=\"true\" ")
+            for (i in 0 until node.childCount) walk(node.getChild(i))
+        }
+        walk(ui.rootInActiveWindow)
+        lastDump = out.toString()
         return lastDump
     }
 
-    /** What was on screen, for failure messages: the dump's texts and labels. */
+    /** What was on screen, for failure messages. */
     private fun seen(): String =
-        Regex("""(?:text|content-desc)="([^"]+)"""").findAll(lastDump).map { it.groupValues[1] }
-            .take(40).joinToString(" | ").ifEmpty { lastDump.take(400) } +
-            " | top: " + shell("dumpsys activity activities").lineSequence()
-                .firstOrNull { "ResumedActivity" in it }?.trim()
+        lastDump.take(1200) + " | top: " + shell("dumpsys activity activities").lineSequence()
+            .firstOrNull { "ResumedActivity" in it }?.trim()
 
     private fun check(message: String, ok: Boolean) {
         if (!ok) {
