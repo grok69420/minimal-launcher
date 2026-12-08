@@ -43,10 +43,10 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
-      - name: Unit tests and debug APK
+      - name: Unit tests, debug APK and instrumentation APK
         working-directory: android
         # The repo default (2 GB) ran out of heap in Jetify on a CI runner.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug assembleRelease assembleFull
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest assembleRelease assembleFull
       # Play Protect blocks browser installs of apps that declare an
       # accessibility service or notification listener. Only "full" may.
       - name: Main release has no Play Protect-blocked services

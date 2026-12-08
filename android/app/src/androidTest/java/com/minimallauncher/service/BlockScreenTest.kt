@@ -13,6 +13,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.TestName
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -29,17 +31,17 @@ class BlockScreenTest {
     private val context: Context = instrumentation.targetContext
     private val ui: UiAutomation = instrumentation.uiAutomation
     private val pkg = context.packageName
-    // Not Settings: Android hides other apps' overlays on its Settings
-    // screens on purpose, so the block screen can never cover Settings.
-    private val blockedPkg: String by lazy {
-        listOf(
-            "com.android.chrome", "com.google.android.deskclock", "com.android.deskclock",
-            "com.google.android.calculator", "com.android.calculator2",
-            "com.google.android.contacts", "com.android.contacts", "com.android.camera2",
-        ).first { context.packageManager.getLaunchIntentForPackage(it) != null }
-            .also { Log.i(TAG, "blocking $it") }
+    private val blockedPkg by lazy { testApp(context).also { Log.i(TAG, "blocking $it") } }
+    private val homePkg by lazy {
+        context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            0,
+        )?.activityInfo?.packageName ?: error("Could not resolve the device’s Home activity.")
     }
     private val TAG = "BlockScreenTest"
+
+    @get:Rule
+    val testName = TestName()
 
     private fun shell(cmd: String): String {
         val pfd: ParcelFileDescriptor = ui.executeShellCommand(cmd)
@@ -58,6 +60,9 @@ class BlockScreenTest {
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("input keyevent KEYCODE_HOME")
+        // The key event is delivered asynchronously. Without this wait it
+        // could land after the test opens the blocked app and send it home.
+        checkDevice("Home screen did not open in setUp", waitFor(5_000) { topPackage() == homePkg })
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
     }
 
@@ -111,14 +116,19 @@ class BlockScreenTest {
         return check()
     }
 
-    /** Package of the activity the user is looking at, from the activity manager. */
-    private fun topPackage(): String? {
-        val dump = shell("dumpsys activity activities")
-        val line = dump.lineSequence().firstOrNull {
-            it.contains("topResumedActivity") || it.contains("mResumedActivity")
-        } ?: return null
-        return Regex("""u0 ([\w.]+)/""").find(line)?.groupValues?.get(1)
+    private fun topPackage(): String? = foregroundPackage(shell("dumpsys activity activities"))
+
+    private fun checkDevice(message: String, result: Boolean) {
+        if (!result) {
+            val activity = shell("dumpsys activity activities").lineSequence()
+                .filter { "ResumedActivity" in it }.joinToString("\n")
+            Log.e(TAG, "$message. Foreground records:\n$activity\nOverlay window:\n${overlaySection()}")
+            saveDeviceScreenshot(ui, context, TAG, testName.methodName)
+        }
+        assertTrue(message, result)
     }
+
+    private fun blockedAppCovered(): Boolean = topPackage() == blockedPkg && overlayWindowVisible()
 
     private fun key(name: String) {
         Log.i(TAG, "pressing $name")
@@ -127,10 +137,7 @@ class BlockScreenTest {
 
     private fun openBlockedApp() {
         launchBlockedApp()
-        assertTrue(
-            "Block screen did not appear over the blocked app",
-            waitFor(20_000) { overlayWindowVisible() },
-        )
+        checkDevice("Block screen did not appear over the blocked app", waitFor(20_000) { blockedAppCovered() })
     }
 
     private fun launchBlockedApp() {
@@ -139,22 +146,25 @@ class BlockScreenTest {
         context.startActivity(intent)
     }
 
-    /** The blocked app must never be on screen without the block screen over it. */
     private fun assertBlockedAppCovered(afterAction: String) {
-        // Give the blocker a few poll ticks to react, then check for a while.
-        SystemClock.sleep(2_000)
         val end = SystemClock.uptimeMillis() + 5_000
+        var known = false
+        var uncoveredSince: Long? = null
         while (SystemClock.uptimeMillis() < end) {
             val top = topPackage()
-            if (top == blockedPkg) {
-                assertTrue(
-                    "Blocked app usable without block screen after $afterAction",
-                    waitFor(3_000) { overlayWindowVisible() },
-                )
+            val now = SystemClock.uptimeMillis()
+            if (top != null) known = true
+            if (top == blockedPkg && !overlayWindowVisible()) {
+                val since = uncoveredSince ?: now
+                uncoveredSince = since
+                checkDevice("Blocked app stayed uncovered after $afterAction", now - since < 1_500)
+            } else if (top != null) {
+                uncoveredSince = null
             }
-            SystemClock.sleep(500)
+            SystemClock.sleep(250)
         }
-        Log.i(TAG, "after $afterAction top=${topPackage()} overlay=${overlayWindowVisible()}")
+        checkDevice("No foreground activity could be identified after $afterAction", known)
+        checkDevice("Blocked app was uncovered at the end of $afterAction", uncoveredSince == null)
     }
 
     @Test
@@ -170,14 +180,11 @@ class BlockScreenTest {
     fun recentsButtonDoesNotUnblockApp() {
         openBlockedApp()
         key("KEYCODE_APP_SWITCH")
-        SystemClock.sleep(1_500)
         assertBlockedAppCovered("Recents")
         // Pick the blocked app again from Recents (it is the most recent task).
         key("KEYCODE_APP_SWITCH")
         assertBlockedAppCovered("Recents twice (switch back)")
-        launchBlockedApp()
-        assertTrue("Block screen did not come back when reopening the blocked app",
-            waitFor(20_000) { overlayWindowVisible() })
+        openBlockedApp()
     }
 
     /** Blocker (re)started while the blocked app is already open, e.g. after
@@ -186,25 +193,21 @@ class BlockScreenTest {
     fun blockedAppAlreadyOpenWhenBlockerStartsIsCovered() {
         // Let the service started in setUp reach startForeground first:
         // stopping it earlier makes Android kill the app.
-        SystemClock.sleep(2_000)
+        checkDevice("Blocker did not start in setUp", waitFor(5_000) { AppBlockerService.isRunning })
         context.stopService(Intent(context, AppBlockerService::class.java))
+        checkDevice("Blocker did not stop", waitFor(5_000) { !AppBlockerService.isRunning && overlayWindowGone() })
         launchBlockedApp()
-        SystemClock.sleep(3_000)
+        checkDevice("Test app was not foreground before blocker restart", waitFor(10_000) { topPackage() == blockedPkg })
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
-        assertTrue(
-            "Block screen did not cover an app that was already open",
-            waitFor(20_000) { overlayWindowVisible() },
-        )
+        checkDevice("Block screen did not cover an app that was already open", waitFor(20_000) { blockedAppCovered() })
     }
 
     @Test
     fun homeButtonLeavesBlockedAppAndClearsBlockScreen() {
         openBlockedApp()
         key("KEYCODE_HOME")
-        assertTrue(
-            "Block screen still showing after Home",
-            waitFor(10_000) { overlayWindowGone() },
-        )
-        assertTrue("Blocked app still in front after Home", topPackage() != blockedPkg)
+        checkDevice("Home did not reach the launcher with the block screen cleared", waitFor(10_000) {
+            topPackage() == homePkg && overlayWindowGone()
+        })
     }
 }

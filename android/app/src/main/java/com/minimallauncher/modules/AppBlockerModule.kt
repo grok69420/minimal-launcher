@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
@@ -129,8 +131,19 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun startBlockerService(promise: Promise) {
         try {
-            startService()
-            promise.resolve(true)
+            if (!AppBlockerService.isRunning) startService()
+            val handler = Handler(Looper.getMainLooper())
+            val deadline = SystemClock.uptimeMillis() + 3_000L
+            handler.post(object : Runnable {
+                override fun run() {
+                    when {
+                        AppBlockerService.isRunning -> promise.resolve(true)
+                        SystemClock.uptimeMillis() >= deadline ->
+                            promise.reject("ERR_SERVICE", "The blocking service did not start.")
+                        else -> handler.postDelayed(this, 100L)
+                    }
+                }
+            })
         } catch (e: Exception) {
             promise.reject("ERR_SERVICE", e)
         }
@@ -302,6 +315,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun getPermissionStatus(promise: Promise) {
         val map = Arguments.createMap().apply {
             putBoolean("usageStats", usageStatsGranted())
+            putBoolean("focusRunning", LauncherConfig.focusUntil(prefs()) > System.currentTimeMillis())
             putBoolean("overlay", overlayGranted())
             putBoolean("notifications", notificationsGranted())
             putBoolean("batteryOptIgnored", batteryOptIgnored())
@@ -401,8 +415,9 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         val prefs = prefs()
         // Strict mode can't be switched off while it is running.
         if (key == "launcher" && LauncherConfig.isStrictNow(prefs)) {
-            val old = LauncherConfig.read(prefs).strictModes
-            if (FocusRules.relaxes(old, LauncherConfig.parse(value).strictModes)) {
+            val old = LauncherConfig.read(prefs)
+            val next = LauncherConfig.parse(value)
+            if (FocusRules.relaxes(old.strictModes, next.strictModes) || old.modeSchedule != next.modeSchedule) {
                 promise.reject(ERR_STRICT, STRICT_MESSAGE)
                 return
             }

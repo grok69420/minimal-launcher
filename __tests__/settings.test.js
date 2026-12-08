@@ -11,6 +11,9 @@ import {
 import {swipeDirection} from '../src/screens/HomeScreen';
 import HomeScreen from '../src/screens/HomeScreen';
 import SettingsScreen from '../src/screens/SettingsScreen';
+import ModeScheduleSheet from '../src/components/ModeScheduleSheet';
+import ModeSheet from '../src/components/ModeSheet';
+import {SheetRow} from '../src/components/BottomSheet';
 import {MODES} from '../src/utils/modes';
 import {launchApp, openDefault} from '../src/utils/nativeApi';
 
@@ -28,6 +31,10 @@ jest.mock('../src/utils/nativeApi', () => ({
   startBlockerService: jest.fn(() => Promise.resolve()),
   launchApp: jest.fn(() => Promise.resolve()),
   openDefault: jest.fn(() => Promise.resolve()),
+  isAccessibilityEnabled: jest.fn(() => Promise.resolve(false)),
+  isNotificationAccessEnabled: jest.fn(() => Promise.resolve(false)),
+  getFilteredNotifications: jest.fn(() => Promise.resolve([])),
+  canSetGrayscale: jest.fn(() => Promise.resolve(false)),
 }));
 
 const texts = tree => tree.root.findAllByType(Text).map(t => [].concat(t.props.children).join(''));
@@ -124,8 +131,45 @@ test('settings lists every option with its current value', async () => {
       'Change with the mode',
       'Font',
       'Text size',
+      'Mode schedule',
       'Default',
     ]),
   );
+  act(() => tree.unmount());
+});
+
+test('the schedule editor saves the selected day and preserves the other days', async () => {
+  const schedule = DEFAULT_SETTINGS.modeSchedule;
+  const onSave = jest.fn();
+  let tree;
+  await act(async () => {
+    tree = renderer.create(<ModeScheduleSheet schedule={schedule} onSave={onSave} onClose={jest.fn()} />);
+  });
+  const control = (label, handler) => tree.root.findAll(node =>
+    node.props.accessibilityLabel === label && typeof node.props[handler] === 'function',
+  )[0];
+  act(() => control('Monday', 'onPress').props.onPress());
+  act(() => control('Focus start time', 'onChangeText').props.onChangeText('0830'));
+  const save = tree.root.findAllByType(SheetRow).find(row => row.props.label === 'Save schedule');
+  await act(async () => save.props.onPress());
+  expect(onSave).toHaveBeenCalledWith(schedule.map((day, i) =>
+    i === 1 ? {...day, focus: [510, 1080]} : day,
+  ));
+  act(() => tree.unmount());
+});
+
+test('the last successful focus duration is the first timer choice', async () => {
+  const {focusMinutes} = parseSettings('{"focusMinutes":50}');
+  const onStartTimer = jest.fn();
+  let tree;
+  await act(async () => {
+    tree = renderer.create(
+      <ModeSheet visible current="focus" scheduled="focus" preferredMinutes={focusMinutes} onStartTimer={onStartTimer} />,
+    );
+  });
+  const rows = tree.root.findAllByType(SheetRow);
+  expect(rows.map(row => row.props.label)).toEqual(['Focus for 50 minutes', 'Focus for 25 minutes']);
+  act(() => rows[0].props.onPress());
+  expect(onStartTimer).toHaveBeenCalledWith(50);
   act(() => tree.unmount());
 });

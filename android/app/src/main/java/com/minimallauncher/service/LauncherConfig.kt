@@ -1,6 +1,7 @@
 package com.minimallauncher.service
 
 import android.content.SharedPreferences
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 
@@ -19,7 +20,11 @@ class LauncherConfig(
     /** "off", "always" or "focus" (focus and sleep hours, or a focus timer). */
     val notifFilter: String = "off",
     val notifAllowed: Set<String> = emptySet(),
+    val modeSchedule: List<Map<String, FocusRules.ScheduleSlot?>> = FocusRules.defaultSchedule,
 ) {
+    fun scheduledMode(now: Long): String =
+        FocusRules.scheduledMode(Calendar.getInstance().apply { timeInMillis = now }, modeSchedule)
+
     companion object {
         const val PREFS_NAME = "AppBlocker"
         const val SETTINGS_KEY = "setting.launcher"
@@ -30,6 +35,7 @@ class LauncherConfig(
         private var cachedRaw: String? = null
         private var cached = LauncherConfig(emptySet(), emptyMap())
 
+        @Synchronized
         fun read(prefs: SharedPreferences): LauncherConfig {
             val raw = prefs.getString(SETTINGS_KEY, null)
             if (raw == cachedRaw) return cached
@@ -66,10 +72,31 @@ class LauncherConfig(
                     grayApps = strings(json, "grayApps"),
                     notifFilter = json.optString("notifFilter", "off"),
                     notifAllowed = strings(json, "notifAllowed"),
+                    modeSchedule = parseSchedule(json.optJSONArray("modeSchedule")),
                 )
             } catch (e: Exception) {
                 LauncherConfig(emptySet(), emptyMap())
             }
+        }
+
+        private fun parseSchedule(days: JSONArray?): List<Map<String, FocusRules.ScheduleSlot?>> {
+            if (days == null || days.length() != 7) return FocusRules.defaultSchedule
+            return FocusRules.defaultSchedule.mapIndexed { index, defaults ->
+                val day = days.optJSONObject(index) ?: return@mapIndexed defaults
+                FocusRules.scheduleModes.associateWith { mode ->
+                    if (day.has(mode) && day.isNull(mode)) null
+                    else parseSlot(day.optJSONArray(mode)) ?: defaults[mode]
+                }
+            }
+        }
+
+        private fun parseSlot(slot: JSONArray?): FocusRules.ScheduleSlot? {
+            if (slot == null || slot.length() != 2) return null
+            val start = (slot.opt(0) as? Number)?.toDouble() ?: return null
+            val end = (slot.opt(1) as? Number)?.toDouble() ?: return null
+            if (start % 1 != 0.0 || end % 1 != 0.0 || start == end) return null
+            if (start.toInt() !in 0..1439 || end.toInt() !in 0..1439) return null
+            return FocusRules.ScheduleSlot(start.toInt(), end.toInt())
         }
 
         private fun strings(json: JSONObject, key: String): Set<String> {
@@ -90,12 +117,9 @@ class LauncherConfig(
 
         fun focusUntil(prefs: SharedPreferences): Long = prefs.getLong(FOCUS_UNTIL_KEY, 0L)
 
-        fun isStrictNow(prefs: SharedPreferences, now: Long = System.currentTimeMillis()): Boolean =
-            FocusRules.isStrict(
-                read(prefs).strictModes,
-                FocusRules.scheduledMode(Calendar.getInstance()),
-                focusUntil(prefs),
-                now,
-            )
+        fun isStrictNow(prefs: SharedPreferences, now: Long = System.currentTimeMillis()): Boolean {
+            val config = read(prefs)
+            return FocusRules.isStrict(config.strictModes, config.scheduledMode(now), focusUntil(prefs), now)
+        }
     }
 }

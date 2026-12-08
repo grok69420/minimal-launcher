@@ -11,17 +11,15 @@ import {
 import {
   getInstalledApps,
   getBlockedApps,
-  isBlockingEnabled,
-  getPermissionStatus,
-  startBlockerService,
   launchApp,
   openDefault,
   lockScreen,
 } from '../utils/nativeApi';
+import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import {reportTo} from '../utils/report';
 import {askAccessibility} from '../utils/disclosures';
 import {openApp} from '../utils/apps';
-import {clockParts, modeEndsAt} from '../utils/modes';
+import {clockParts, scheduledEnd} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
 import {homeLayout} from '../utils/homeLayout';
 import ModeSheet from '../components/ModeSheet';
@@ -55,11 +53,12 @@ export default function HomeScreen({
   focusUntil = 0,
   onStartTimer,
   onStopTimer,
+  blockingCheckPending,
 }) {
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
-  const [enabled, setEnabled] = useState(true);
-  const [coreReady, setCoreReady] = useState(true);
+  const {state: blockingState} = useBlockingStatus(focusUntil);
+  const needsSetup = ['missing', 'failed', 'unknown'].includes(blockingState);
   const [modesOpen, setModesOpen] = useState(false);
   // The Home button closes the mode sheet, like Back does.
   useEffect(() => setModesOpen(false), [homePresses]);
@@ -72,14 +71,6 @@ export default function HomeScreen({
         setBlocked(new Set(blockedList));
       })
       .catch(reportTo('home.apps'));
-    isBlockingEnabled().then(setEnabled).catch(reportTo('home.enabled'));
-    getPermissionStatus()
-      .then(s => {
-        const ready = !!(s.usageStats && s.overlay);
-        setCoreReady(ready);
-        if (ready) startBlockerService().catch(reportTo('home.service'));
-      })
-      .catch(reportTo('home.permissions'));
   }, []);
 
   useEffect(() => {
@@ -129,8 +120,8 @@ export default function HomeScreen({
     month: 'long',
   });
   const timerEnd = focusUntil ? clockParts(new Date(focusUntil)) : null;
-  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : modeEndsAt(mode.key);
-  const layout = homeLayout(height, !coreReady);
+  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : scheduledEnd(now, mode.key, settings.modeSchedule);
+  const layout = homeLayout(height, needsSetup || blockingCheckPending);
   const clockStyle = {
     fontSize: layout.clockSize,
     lineHeight: layout.clockLine,
@@ -176,7 +167,9 @@ export default function HomeScreen({
           </Text>
         </Pressable>
         <Text style={[styles.meta, fg]}>
-          {enabled ? `${blocked.size} blocked` : 'Blocking paused'}
+          {blockingState === 'active'
+            ? `Active · ${blocked.size} blocked`
+            : BLOCKING_STATUS[blockingState]}
         </Text>
       </View>
 
@@ -190,13 +183,13 @@ export default function HomeScreen({
         <Text style={[styles.date, dateFont, fg]}>{dateStr}</Text>
       </Pressable>
 
-      {!coreReady ? (
+      {needsSetup || blockingCheckPending ? (
         <Pressable
           onPress={() => navigate('permissions')}
           accessibilityRole="button"
           style={[styles.warn, {backgroundColor: mode.fg}]}>
           <Text style={[styles.warnText, {color: mode.bg}]}>
-            Blocking is off. Tap to finish setup.
+            {blockingCheckPending ? 'Finish blocking check' : 'Review blocking setup'}
           </Text>
         </Pressable>
       ) : null}
@@ -246,6 +239,8 @@ export default function HomeScreen({
         }}
         onClose={() => setModesOpen(false)}
         focusUntil={focusUntil}
+        preferredMinutes={settings.focusMinutes}
+        today={settings.modeSchedule?.[now.getDay()]}
         onStartTimer={
           onStartTimer &&
           (m => {

@@ -1,4 +1,5 @@
 import {getSetting, setSetting} from './nativeApi';
+import {DEFAULT_SCHEDULE, normalizeSchedule} from './modes';
 
 // Launcher preferences, saved as one JSON string on the device.
 export const DEFAULT_SETTINGS = {
@@ -12,6 +13,8 @@ export const DEFAULT_SETTINGS = {
   theme: 'modes',
   font: 'system',
   textScale: 1,
+  modeSchedule: DEFAULT_SCHEDULE,
+  focusMinutes: 25,
   appRules: {}, // package -> {delay, timer, exitBlock}; see utils/rules.js
   strictModes: [], // modes during which blocking can't be loosened
   doubleTapLock: false,
@@ -69,7 +72,12 @@ export function parseSettings(raw) {
     value = {};
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) value = {};
-  return {...DEFAULT_SETTINGS, ...value};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...value,
+    modeSchedule: normalizeSchedule(value.modeSchedule),
+    focusMinutes: value.focusMinutes === 50 ? 50 : 25,
+  };
 }
 
 export const loadSettings = () =>
