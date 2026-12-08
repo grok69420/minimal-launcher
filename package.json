@@ -13,7 +13,10 @@
     "@sentry/react-native": "^8.37.0",
     "react": "19.3.0",
     "react-native": "0.88.1",
-    "react-native-safe-area-context": "^5.11.1"
+    "react-native-gesture-handler": "^3.5.1",
+    "react-native-reanimated": "^4.8.1",
+    "react-native-safe-area-context": "^5.11.1",
+    "react-native-worklets": "^0.14.1"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -38,9 +41,14 @@
   "jest": {
     "preset": "@react-native/jest-preset",
     "setupFiles": [
-      "<rootDir>/jest.setup.js"
+      "<rootDir>/jest.setup.js",
+      "react-native-gesture-handler/jest-setup/disableRootViewCheck.js"
     ],
-    "testTimeout": 20000
+    "testTimeout": 20000,
+    "resolver": "react-native-reanimated/jest/resolver",
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native(-reanimated|-worklets|-gesture-handler)?|@react-native(-community)?)/)"
+    ]
   },
   "engines": {
     "node": ">= 22.11.0"

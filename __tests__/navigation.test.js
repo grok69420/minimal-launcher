@@ -2,7 +2,9 @@ import React from 'react';
 import {BackHandler, DeviceEventEmitter, Modal, Text, TextInput} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import App from '../App';
+import AppDrawerScreen from '../src/screens/AppDrawerScreen';
 import HomeScreen from '../src/screens/HomeScreen';
+import BottomSheet from '../src/components/BottomSheet';
 import {MODES} from '../src/utils/modes';
 import {backTarget, HOME_PRESSED_EVENT} from '../src/utils/navigation';
 
@@ -65,7 +67,8 @@ const pressButton = (tree, label) =>
       .findAll(n => n.props.onPress && n.findAllByType(Text).some(t => t.props.children === label))[0]
       .props.onPress(),
   );
-const onDrawer = tree => tree.root.findAllByType(TextInput).length > 0;
+// The app list stays mounted under home; it is open when visible.
+const onDrawer = tree => tree.root.findByType(AppDrawerScreen).props.visible;
 
 test('Back target for every screen: home never exits, PIN setup returns to the blocklist', () => {
   expect(backTarget('home')).toBeNull();
@@ -128,7 +131,9 @@ test('the Home button closes the focus mode sheet', async () => {
       .props.onPress(),
   );
   expect(tree.root.findByType(Modal).props.visible).toBe(true);
+  expect(tree.root.findByType(BottomSheet).props.visible).toBe(true);
 
+  // The sheet slides out first, then the Modal goes away.
   act(() => tree.update(<HomeScreen {...props} homePresses={1} />));
-  expect(tree.root.findByType(Modal).props.visible).toBe(false);
+  expect(tree.root.findByType(BottomSheet).props.visible).toBe(false);
 });
