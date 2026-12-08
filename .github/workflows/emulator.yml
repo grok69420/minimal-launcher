@@ -29,7 +29,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: npm ci
       - name: Release APK and its test APK (x86_64 only, for emulators)
         working-directory: android
