@@ -1,0 +1,127 @@
+package com.minimallauncher.ui
+
+import android.app.UiAutomation
+import android.graphics.Rect
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.minimallauncher.service.saveDeviceScreenshot
+import org.junit.After
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The home screen fits the screen in portrait and landscape: every text sits
+ * inside the side margins and no two texts overlap. Saves a screenshot of
+ * each orientation to the qa folder.
+ */
+@RunWith(AndroidJUnit4::class)
+class HomeLayoutTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val ui: UiAutomation = instrumentation.uiAutomation
+    private val context = instrumentation.targetContext
+    private val pkg = context.packageName
+    private val density = context.resources.displayMetrics.density
+
+    private fun shell(cmd: String): String {
+        val pfd: ParcelFileDescriptor = ui.executeShellCommand(cmd)
+        return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+    }
+
+    private data class Item(val text: String, val box: Rect)
+
+    private fun texts(): List<Item> {
+        val out = mutableListOf<Item>()
+        fun walk(node: AccessibilityNodeInfo?) {
+            if (node == null || !node.isVisibleToUser) return
+            val t = node.text?.toString()
+            if (!t.isNullOrBlank() && node.childCount == 0) {
+                val r = Rect()
+                node.getBoundsInScreen(r)
+                out.add(Item(t, r))
+            }
+            for (i in 0 until node.childCount) walk(node.getChild(i))
+        }
+        walk(ui.rootInActiveWindow)
+        return out
+    }
+
+    private fun waitFor(timeoutMs: Long, check: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < end) {
+            if (check()) return true
+            SystemClock.sleep(300)
+        }
+        return check()
+    }
+
+    private fun onHome() = texts().any { it.text.equals("All apps", ignoreCase = true) }
+
+    @Before
+    fun startOnHome() {
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        shell("am start -W -n $pkg/.MainActivity")
+        if (!waitFor(20_000) { onHome() }) {
+            shell("input keyevent KEYCODE_BACK")
+            if (!waitFor(5_000) { onHome() }) fail("Home screen did not show")
+        }
+    }
+
+    @After
+    fun restoreRotation() {
+        shell("settings put system user_rotation 0")
+        if (Build.VERSION.SDK_INT >= 29) shell("wm fixed-to-user-rotation default")
+        shell("settings put system accelerometer_rotation 1")
+    }
+
+    private fun checkFits(name: String) {
+        SystemClock.sleep(1_500)
+        val window = Rect()
+        ui.rootInActiveWindow?.getBoundsInScreen(window)
+        val items = texts()
+        saveDeviceScreenshot(ui, context, "home", name)
+        val margin = (12 * density).toInt()
+        val problems = mutableListOf<String>()
+        items.forEach {
+            if (it.box.left < window.left + margin || it.box.right > window.right - margin) {
+                problems.add("\"${it.text}\" touches the screen edge (${it.box}, window $window)")
+            }
+        }
+        for (i in items.indices) for (j in i + 1 until items.size) {
+            val a = items[i].box
+            val b = items[j].box
+            val overlap = Rect()
+            // A few pixels of shared line box are fine; real overlaps are bigger.
+            if (overlap.setIntersect(a, b) && overlap.width() > 4 && overlap.height() > 4) {
+                problems.add("\"${items[i].text}\" overlaps \"${items[j].text}\"")
+            }
+        }
+        if (problems.isNotEmpty()) fail("$name: " + problems.joinToString("; "))
+    }
+
+    @Test
+    fun portraitFits() {
+        checkFits("portrait")
+    }
+
+    @Test
+    fun landscapeFits() {
+        shell("settings put system accelerometer_rotation 0")
+        if (Build.VERSION.SDK_INT >= 29) shell("wm fixed-to-user-rotation enabled")
+        shell("settings put system user_rotation 1")
+        val turned = waitFor(5_000) {
+            val r = Rect()
+            ui.rootInActiveWindow?.getBoundsInScreen(r)
+            r.width() > r.height()
+        }
+        if (!turned) fail("The home screen did not turn to landscape")
+        if (!waitFor(10_000) { onHome() }) fail("Home screen did not show in landscape")
+        checkFits("landscape")
+    }
+}
