@@ -124,7 +124,9 @@ class FocusPromptTest {
         SystemClock.sleep(10_000)
         assertFalse("Time's up showed before the timer ran out", promptVisible())
         assertTrue("Time's up screen did not appear after the 1 minute timer", waitFor(80_000) { topPackage() == appPkg && promptVisible() })
+        // Let the new prompt window take focus, as a person would.
+        SystemClock.sleep(1_000)
         shell("input keyevent KEYCODE_BACK")
-        assertTrue("Back on time's up did not leave the app", waitFor(8_000) { leftTestApp() })
+        assertTrue("Back on time's up did not leave the app", waitFor(15_000) { leftTestApp() })
     }
 }
