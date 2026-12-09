@@ -232,11 +232,14 @@ class HelperFeaturesTest {
         val m = context.resources.displayMetrics
         val big = m.widthPixels * m.heightPixels * 0.8
         val buttons = taken.filter { it.width().toDouble() * it.height() < big }
-        for (fy in (6..36).map { it / 40f }) for (fx in listOf(0.9f, 0.75f, 0.5f, 0.25f, 0.1f, 0.97f, 0.03f)) {
-            val x = m.widthPixels * fx
-            val y = m.heightPixels * fy
-            if (buttons.none { Rect(it).apply { inset(-20, -20) }.contains(x.toInt(), y.toInt()) }) return x to y
-        }
+        // Screen edges come last: with gesture navigation they are back-swipe
+        // zones, where Android may not pass a tap to the app.
+        for (xs in listOf(listOf(0.9f, 0.75f, 0.5f, 0.25f, 0.1f), listOf(0.97f, 0.03f)))
+            for (fy in (6..36).map { it / 40f }) for (fx in xs) {
+                val x = m.widthPixels * fx
+                val y = m.heightPixels * fy
+                if (buttons.none { Rect(it).apply { inset(-20, -20) }.contains(x.toInt(), y.toInt()) }) return x to y
+            }
         throw AssertionError("No empty space on the home screen. " + dumpWindow("Home"))
     }
 
