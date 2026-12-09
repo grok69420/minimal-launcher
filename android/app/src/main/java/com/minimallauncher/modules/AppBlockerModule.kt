@@ -525,6 +525,24 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         }
     }
 
+    /** "phone", "always" or "portrait"; see MainActivity.orientationFor. */
+    @ReactMethod
+    fun setRotation(rotation: String, promise: Promise) {
+        val activity = reactApplicationContext.currentActivity
+        if (activity == null) {
+            promise.resolve(false)
+            return
+        }
+        activity.runOnUiThread {
+            try {
+                activity.requestedOrientation = com.minimallauncher.MainActivity.orientationFor(rotation)
+                promise.resolve(true)
+            } catch (e: Exception) {
+                promise.reject("ERR_ROTATION", e)
+            }
+        }
+    }
+
     /** Rejects ERR_NO_ACCESSIBILITY when the helper is off or Android is older than 9. */
     @ReactMethod
     fun lockScreen(promise: Promise) {

@@ -66,6 +66,7 @@ export const getFocusState = () => AppBlockerModule.getFocusState();
 export const isAccessibilityEnabled = () => AppBlockerModule.isAccessibilityEnabled();
 export const openAccessibilitySettings = () => AppBlockerModule.openAccessibilitySettings();
 export const lockScreen = () => AppBlockerModule.lockScreen();
+export const setRotation = value => AppBlockerModule.setRotation(value);
 
 // ---- Notification filter and grayscale -------------------------------------
 export const isNotificationAccessEnabled = () => AppBlockerModule.isNotificationAccessEnabled();

@@ -68,7 +68,13 @@ export default function HomeScreen({
   const [modesOpen, setModesOpen] = useState(false);
   // The Home button closes the mode sheet, like Back does.
   useEffect(() => setModesOpen(false), [homePresses]);
-  const {height} = useWindowDimensions();
+  const {height, width, fontScale} = useWindowDimensions();
+  // The space the home screen really gets, inside the system bars.
+  const [frame, setFrame] = useState(null);
+  const onFrame = e => {
+    const {width: w, height: h} = e.nativeEvent.layout;
+    if (!frame || frame.width !== w || frame.height !== h) setFrame({width: w, height: h});
+  };
 
   const refresh = useCallback(() => {
     Promise.all([getInstalledApps(), getBlockedApps()])
@@ -160,10 +166,19 @@ export default function HomeScreen({
   });
   const timerEnd = focusUntil ? clockParts(new Date(focusUntil)) : null;
   const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : scheduledEnd(now, mode.key, settings.modeSchedule);
-  const layout = homeLayout(height, needsSetup || blockingCheckPending);
+  const showWarning = needsSetup || blockingCheckPending;
+  const box = frame || {width, height};
+  const layout = homeLayout(
+    box.height,
+    showWarning,
+    box.width,
+    (fontScale || 1) * (settings.textScale || 1),
+  );
   const clockStyle = {
     fontSize: layout.clockSize,
     lineHeight: layout.clockLine,
+    // Big digits carry a side bearing: pull them back to the text edge.
+    marginLeft: -Math.round(layout.clockSize * 0.03),
   };
   const named = withNames(
     apps.filter(a => !a.work),
@@ -184,90 +199,172 @@ export default function HomeScreen({
   const favFont = textStyle(settings, 30);
   const dateFont = textStyle(settings, 16);
   const family = favFont.fontFamily ? {fontFamily: favFont.fontFamily} : null;
+  // Short status beside the mode. Problems get the card below the clock
+  // instead, so the top row never runs off the screen.
+  const topStatus =
+    blockingState === 'active'
+      ? blocked.size
+        ? `${blocked.size} blocked`
+        : 'Blocking on'
+      : blockingState === 'paused'
+      ? 'Paused'
+      : null;
+  const warnTitle = blockingCheckPending
+    ? 'Blocking check not finished'
+    : BLOCKING_STATUS[blockingState];
+  const warnAction = blockingCheckPending ? 'Finish blocking check' : 'Review blocking setup';
+
+  const topBar = (
+    <View style={styles.topBar} pointerEvents="box-none">
+      <Pressable
+        onPress={() => setModesOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Focus mode: ${mode.name}. Change mode`}
+        hitSlop={6}
+        style={[styles.chip, {borderColor: mode.fg}]}>
+        <View style={[styles.dot, {backgroundColor: mode.fg}]} />
+        <Text style={[styles.chipText, fg]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          {mode.name}
+          {ends ? ` · until ${ends}` : ''}
+        </Text>
+      </Pressable>
+      {topStatus ? (
+        <Text
+          style={[styles.meta, fg]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}>
+          {topStatus}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const clock = (
+    <Pressable
+      onPress={() => openRole(settings.clockApp, 'clock')}
+      accessibilityRole="button"
+      accessibilityLabel={`${hh}:${mm}, ${dateStr}`}
+      accessibilityHint="Opens the clock app"
+      style={styles.clockBox}>
+      {layout.wide ? (
+        <Text
+          style={[styles.clock, clockStyle, family, fg]}
+          numberOfLines={1}
+          allowFontScaling={false}>
+          {hh}:{mm}
+        </Text>
+      ) : (
+        <>
+          <Text style={[styles.clock, clockStyle, family, fg]} allowFontScaling={false}>
+            {hh}
+          </Text>
+          <Text style={[styles.clock, clockStyle, family, fg]} allowFontScaling={false}>
+            {mm}
+          </Text>
+        </>
+      )}
+      <Text style={[styles.date, dateFont, fg]} numberOfLines={1}>
+        {dateStr}
+      </Text>
+    </Pressable>
+  );
+
+  const warning = showWarning ? (
+    <Pressable
+      onPress={() => navigate('permissions')}
+      accessibilityRole="button"
+      accessibilityLabel={`${warnTitle}. ${warnAction}`}
+      style={({pressed}) => [styles.warn, {backgroundColor: mode.fg}, pressed && styles.pressed]}>
+      <View style={styles.warnBody}>
+        <Text style={[styles.warnTitle, {color: mode.bg}]} numberOfLines={1}>
+          {warnTitle}
+        </Text>
+        <Text style={[styles.warnText, {color: mode.bg}]} numberOfLines={1}>
+          {warnAction}
+        </Text>
+      </View>
+      <Text style={[styles.warnArrow, {color: mode.bg}]}>›</Text>
+    </Pressable>
+  ) : null;
+
+  const favList = (
+    <View accessibilityRole="menu" pointerEvents="box-none">
+      {favs.map(a => (
+        <Pressable
+          key={a.packageName}
+          onPress={() => openApp(a).catch(reportTo('home.launch'))}
+          accessibilityRole="button"
+          style={({pressed}) => [styles.fav, pressed && styles.pressed]}>
+          <Text style={[styles.favText, favFont, fg]} numberOfLines={1}>
+            {a.appName}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const links = (
+    <View style={styles.bottomRow} pointerEvents="box-none">
+      {[
+        ['drawer', 'All apps'],
+        ['blocked', 'Blocklist'],
+        ['settings', 'Settings'],
+      ].map(([to, label]) => (
+        <Pressable
+          key={to}
+          onPress={() => navigate(to)}
+          accessibilityRole="button"
+          style={({pressed}) => [styles.link, pressed && styles.pressed]}>
+          <Text
+            style={[styles.linkText, fg]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}>
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
 
   return (
     <GestureDetector gesture={pan}>
-    <View style={[styles.container, {backgroundColor: mode.bg}]}>
+    <View
+      onLayout={onFrame}
+      style={[
+        styles.container,
+        {backgroundColor: mode.bg, paddingTop: layout.padTop, paddingBottom: layout.padBottom},
+      ]}>
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onBackgroundTap}
         accessible={false}
         importantForAccessibility="no"
       />
-      <View style={styles.topBar} pointerEvents="box-none">
-        <Pressable
-          onPress={() => setModesOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`Focus mode: ${mode.name}. Change mode`}
-          style={[styles.chip, {borderColor: mode.fg}]}>
-          <View style={[styles.dot, {backgroundColor: mode.fg}]} />
-          <Text style={[styles.chipText, fg]}>
-            {mode.name}
-            {ends ? ` · until ${ends}` : ''}
-          </Text>
-        </Pressable>
-        <Text style={[styles.meta, fg]}>
-          {blockingState === 'active'
-            ? `Active · ${blocked.size} blocked`
-            : BLOCKING_STATUS[blockingState]}
-        </Text>
-      </View>
-
-      <Pressable
-        onPress={() => openRole(settings.clockApp, 'clock')}
-        accessibilityRole="button"
-        accessibilityLabel={`${hh}:${mm}, ${dateStr}`}
-        accessibilityHint="Opens the clock app">
-        <Text style={[styles.clock, clockStyle, family, fg]}>{hh}</Text>
-        <Text style={[styles.clock, clockStyle, family, fg]}>{mm}</Text>
-        <Text style={[styles.date, dateFont, fg]}>{dateStr}</Text>
-      </Pressable>
-
-      {needsSetup || blockingCheckPending ? (
-        <Pressable
-          onPress={() => navigate('permissions')}
-          accessibilityRole="button"
-          style={[styles.warn, {backgroundColor: mode.fg}]}>
-          <Text style={[styles.warnText, {color: mode.bg}]}>
-            {blockingCheckPending ? 'Finish blocking check' : 'Review blocking setup'}
-          </Text>
-        </Pressable>
-      ) : null}
-
-      <View style={styles.spacer} pointerEvents="none" />
-
-      <View accessibilityRole="menu" pointerEvents="box-none">
-        {favs.map(a => (
-          <Pressable
-            key={a.packageName}
-            onPress={() => openApp(a).catch(reportTo('home.launch'))}
-            accessibilityRole="button"
-            style={styles.fav}>
-            <Text style={[styles.favText, favFont, fg]}>{a.appName}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      <View style={styles.bottomRow} pointerEvents="box-none">
-        <Pressable
-          onPress={() => navigate('drawer')}
-          accessibilityRole="button"
-          style={styles.link}>
-          <Text style={[styles.linkText, fg]}>All apps</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => navigate('blocked')}
-          accessibilityRole="button"
-          style={styles.link}>
-          <Text style={[styles.linkText, fg]}>Blocklist</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => navigate('settings')}
-          accessibilityRole="button"
-          style={styles.link}>
-          <Text style={[styles.linkText, fg]}>Settings</Text>
-        </Pressable>
-      </View>
+      {topBar}
+      {layout.wide ? (
+        <View style={styles.columns} pointerEvents="box-none">
+          <View style={styles.column} pointerEvents="box-none">
+            {clock}
+            {warning}
+          </View>
+          <View style={styles.column} pointerEvents="box-none">
+            {favList}
+            {links}
+          </View>
+        </View>
+      ) : (
+        <>
+          {clock}
+          {warning}
+          <View style={styles.spacer} pointerEvents="none" />
+          {favList}
+          {links}
+        </>
+      )}
 
       <ModeSheet
         visible={modesOpen}
@@ -299,48 +396,69 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 28,
-    paddingTop: 52,
-    paddingBottom: 28,
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 16,
   },
   chip: {
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    flexShrink: 0,
+    maxWidth: '100%',
     paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 2,
   },
   dot: {width: 8, height: 8, borderRadius: 4, marginRight: 8},
-  chipText: {fontSize: 14, fontWeight: '600'},
-  meta: {fontSize: 13, fontWeight: '500'},
+  chipText: {fontSize: 14, fontWeight: '600', flexShrink: 1},
+  meta: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    opacity: 0.8,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  clockBox: {alignSelf: 'flex-start', marginTop: 12},
   clock: {
     fontWeight: '700',
     letterSpacing: -8,
     includeFontPadding: false,
-    marginTop: 4,
   },
   date: {fontSize: 16, fontWeight: '500', marginTop: 14},
   warn: {
     marginTop: 20,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderRadius: 16,
+    paddingLeft: 18,
+    paddingRight: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  warnText: {fontSize: 15, fontWeight: '600'},
+  warnBody: {flex: 1},
+  warnTitle: {fontSize: 15, fontWeight: '700'},
+  warnText: {fontSize: 13, fontWeight: '500', marginTop: 2, opacity: 0.8},
+  warnArrow: {fontSize: 28, lineHeight: 30, fontWeight: '500'},
+  pressed: {opacity: 0.6},
   spacer: {flex: 1},
+  columns: {flex: 1, flexDirection: 'row', gap: 32},
+  column: {flex: 1, justifyContent: 'flex-end'},
   fav: {minHeight: 48, justifyContent: 'center'},
   favText: {fontSize: 30, fontWeight: '500'},
-  bottomRow: {flexDirection: 'row', gap: 24, marginTop: 16},
-  link: {minHeight: 44, justifyContent: 'center'},
+  bottomRow: {flexDirection: 'row', justifyContent: 'space-between', gap: 16, marginTop: 16},
+  // Links share the row and shrink a little with very large system text.
+  link: {minHeight: 44, justifyContent: 'center', flexShrink: 1},
   linkText: {
     fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 1.5,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
 });
