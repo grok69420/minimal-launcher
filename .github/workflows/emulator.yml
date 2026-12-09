@@ -12,11 +12,11 @@ on:
         description: Build to test (full adds the focus helper and notification filter)
         type: choice
         options: [release, full]
-        default: release
+        default: full
 
 env:
-  BT: ${{ inputs.build || 'release' }}
-  BTCAP: ${{ inputs.build == 'full' && 'Full' || 'Release' }}
+  BT: ${{ inputs.build || 'full' }}
+  BTCAP: ${{ inputs.build == 'release' && 'Release' || 'Full' }}
 
 permissions:
   contents: read

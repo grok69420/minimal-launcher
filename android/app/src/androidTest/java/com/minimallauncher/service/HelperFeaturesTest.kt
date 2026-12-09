@@ -1,6 +1,7 @@
 package com.minimallauncher.service
 
 import android.app.UiAutomation
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -81,6 +82,14 @@ class HelperFeaturesTest {
 
     @Before
     fun wake() {
+        // The helpers are only in the "full" build; skip on the plain release build.
+        val hasHelpers = try {
+            context.packageManager.getServiceInfo(ComponentName(pkg, FocusAccessibilityService::class.java.name), 0)
+            true
+        } catch (e: Exception) {
+            false
+        }
+        assumeTrue(hasHelpers)
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("input keyevent KEYCODE_HOME")
