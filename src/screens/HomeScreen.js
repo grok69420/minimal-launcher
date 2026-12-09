@@ -68,7 +68,7 @@ export default function HomeScreen({
   const [modesOpen, setModesOpen] = useState(false);
   // The Home button closes the mode sheet, like Back does.
   useEffect(() => setModesOpen(false), [homePresses]);
-  const {height, width} = useWindowDimensions();
+  const {height, width, fontScale} = useWindowDimensions();
   // The space the home screen really gets, inside the system bars.
   const [frame, setFrame] = useState(null);
   const onFrame = e => {
@@ -167,7 +167,12 @@ export default function HomeScreen({
   const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : scheduledEnd(now, mode.key, settings.modeSchedule);
   const showWarning = needsSetup || blockingCheckPending;
   const box = frame || {width, height};
-  const layout = homeLayout(box.height, showWarning, box.width);
+  const layout = homeLayout(
+    box.height,
+    showWarning,
+    box.width,
+    (fontScale || 1) * (settings.textScale || 1),
+  );
   const clockStyle = {
     fontSize: layout.clockSize,
     lineHeight: layout.clockLine,
@@ -217,13 +222,18 @@ export default function HomeScreen({
         hitSlop={6}
         style={[styles.chip, {borderColor: mode.fg}]}>
         <View style={[styles.dot, {backgroundColor: mode.fg}]} />
-        <Text style={[styles.chipText, fg]} numberOfLines={1}>
+        <Text style={[styles.chipText, fg]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {mode.name}
           {ends ? ` · until ${ends}` : ''}
         </Text>
       </Pressable>
       {topStatus ? (
-        <Text style={[styles.meta, fg]} numberOfLines={1}>
+        <Text
+          style={[styles.meta, fg]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}>
           {topStatus}
         </Text>
       ) : null}
@@ -238,13 +248,20 @@ export default function HomeScreen({
       accessibilityHint="Opens the clock app"
       style={styles.clockBox}>
       {layout.wide ? (
-        <Text style={[styles.clock, clockStyle, family, fg]} numberOfLines={1}>
+        <Text
+          style={[styles.clock, clockStyle, family, fg]}
+          numberOfLines={1}
+          allowFontScaling={false}>
           {hh}:{mm}
         </Text>
       ) : (
         <>
-          <Text style={[styles.clock, clockStyle, family, fg]}>{hh}</Text>
-          <Text style={[styles.clock, clockStyle, family, fg]}>{mm}</Text>
+          <Text style={[styles.clock, clockStyle, family, fg]} allowFontScaling={false}>
+            {hh}
+          </Text>
+          <Text style={[styles.clock, clockStyle, family, fg]} allowFontScaling={false}>
+            {mm}
+          </Text>
         </>
       )}
       <Text style={[styles.date, dateFont, fg]} numberOfLines={1}>
@@ -390,7 +407,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    flexShrink: 1,
+    flexShrink: 0,
+    maxWidth: '100%',
     paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 2,

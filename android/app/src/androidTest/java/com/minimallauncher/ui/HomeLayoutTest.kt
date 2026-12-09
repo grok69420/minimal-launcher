@@ -1,11 +1,13 @@
 package com.minimallauncher.ui
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.minimallauncher.service.saveDeviceScreenshot
@@ -62,16 +64,38 @@ class HomeLayoutTest {
 
     private fun onHome() = texts().any { it.text.equals("All apps", ignoreCase = true) }
 
-    @Before
-    fun startOnHome() {
+    private fun goHome() {
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("am start -W -n $pkg/.MainActivity")
-        if (!waitFor(20_000) { onHome() }) {
-            shell("input keyevent KEYCODE_BACK")
-            if (!waitFor(5_000) { onHome() }) fail("Home screen did not show")
+        // A font size change restarts the activity, and React Native takes a
+        // while to come back on a slow emulator.
+        if (waitFor(30_000) { onHome() }) return
+        shell("input keyevent KEYCODE_BACK")
+        shell("input keyevent KEYCODE_HOME")
+        if (!waitFor(15_000) { onHome() }) {
+            saveDeviceScreenshot(ui, context, "home", "not_shown")
+            val top = shell("dumpsys activity activities").lineSequence()
+                .firstOrNull { "ResumedActivity" in it }?.trim()
+            fail("Home screen did not show. Top: $top")
         }
     }
+
+    @Before
+    fun startOnHome() {
+        // Lets the test see the status and navigation bar windows.
+        ui.serviceInfo = ui.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        goHome()
+    }
+
+    /** Status and navigation bars on screen now. */
+    private fun systemBars(): List<Rect> = runCatching {
+        ui.windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.map { w ->
+            Rect().also { w.getBoundsInScreen(it) }
+        }.filter { !it.isEmpty && it.width() > 0 && it.height() > 0 }
+    }.getOrDefault(emptyList())
 
     @After
     fun restoreRotation() {
@@ -103,6 +127,15 @@ class HomeLayoutTest {
                 problems.add("\"${items[i].text}\" overlaps \"${items[j].text}\"")
             }
         }
+        val bars = systemBars()
+        items.forEach { item ->
+            bars.forEach { bar ->
+                val o = Rect()
+                if (o.setIntersect(item.box, bar) && o.width() > 4 && o.height() > 4) {
+                    problems.add("\"${item.text}\" is under a system bar ($bar)")
+                }
+            }
+        }
         if (problems.isNotEmpty()) fail("$name: " + problems.joinToString("; "))
     }
 
@@ -115,9 +148,12 @@ class HomeLayoutTest {
     @Test
     fun portraitLargeTextFits() {
         shell("settings put system font_scale 1.3")
-        SystemClock.sleep(1_500)
-        if (!waitFor(10_000) { onHome() }) fail("Home screen did not show with large text")
+        SystemClock.sleep(2_000)
+        goHome()
         checkFits("portrait_large_text")
+        shell("settings put system font_scale 1.0")
+        SystemClock.sleep(2_000)
+        goHome()
     }
 
     @Test

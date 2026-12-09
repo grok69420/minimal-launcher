@@ -15,20 +15,25 @@ const MAX_FAVS = 4;
 // A one-line "23:24" in a bold face is about 2.7 times its font size wide.
 const CLOCK_WIDTH_EM = 2.7;
 
-export function homeLayout(height, showWarning, width = 0) {
+// textScale: system font scale times the app's text size setting. The clock
+// ignores it (it is sized here); the date and app names grow with it.
+export function homeLayout(height, showWarning, width = 0, textScale = 1) {
   const h = Math.max(0, height || 0);
+  const ts = Math.max(1, textScale || 1);
+  const favRow = Math.max(FAV_ROW, Math.ceil(36 * ts));
+  const date = Math.ceil(DATE * ts);
   const w = Math.max(0, width || 0);
   const wide = w > h && w >= 480;
   if (wide) {
     // Left column: mode, one-line clock, date, warning. Right column: apps
     // and links, kept to the bottom.
     const column = (w - PAD_SIDE * 2) / 2 - 16;
-    const room = h - PAD_TOP_WIDE - PAD_BOTTOM_WIDE - CHIP - DATE - (showWarning ? WARN : 0) - 12;
+    const room = h - PAD_TOP_WIDE - PAD_BOTTOM_WIDE - CHIP - date - (showWarning ? WARN : 0) - 12;
     const clockSize = Math.round(
       Math.min(140, Math.max(40, Math.min(room, column / CLOCK_WIDTH_EM))),
     );
     const favRoom = h - PAD_TOP_WIDE - PAD_BOTTOM_WIDE - BOTTOM_ROW;
-    const favCount = Math.min(MAX_FAVS, Math.max(1, Math.floor(favRoom / FAV_ROW)));
+    const favCount = Math.min(MAX_FAVS, Math.max(1, Math.floor(favRoom / favRow)));
     return {wide, clockSize, clockLine: clockSize, favCount, padTop: PAD_TOP_WIDE, padBottom: PAD_BOTTOM_WIDE};
   }
   // Two stacked clock lines. Line height matches the font size: a smaller
@@ -36,7 +41,7 @@ export function homeLayout(height, showWarning, width = 0) {
   const clockSize = Math.round(Math.min(168, Math.max(56, h * 0.17)));
   const clockLine = clockSize;
   const used =
-    PAD_TOP + CHIP + clockLine * 2 + DATE + (showWarning ? WARN : 0) + BOTTOM_ROW + PAD_BOTTOM;
-  const favCount = Math.min(MAX_FAVS, Math.max(1, Math.floor((h - used) / FAV_ROW)));
+    PAD_TOP + CHIP + clockLine * 2 + date + (showWarning ? WARN : 0) + BOTTOM_ROW + PAD_BOTTOM;
+  const favCount = Math.min(MAX_FAVS, Math.max(1, Math.floor((h - used) / favRow)));
   return {wide, clockSize, clockLine, favCount, padTop: PAD_TOP, padBottom: PAD_BOTTOM};
 }

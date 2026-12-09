@@ -40,3 +40,11 @@ test('a narrow or square window keeps the stacked layout', () => {
   expect(homeLayout(640, false, 360).wide).toBe(false);
   expect(homeLayout(400, false, 420).wide).toBe(false);
 });
+
+test('large system text leaves fewer, taller app rows so the links still fit', () => {
+  const normal = homeLayout(640, false, 360, 1);
+  const large = homeLayout(640, false, 360, 1.3);
+  expect(large.favCount).toBeLessThanOrEqual(normal.favCount);
+  const used = 52 + 44 + large.clockLine * 2 + Math.ceil(34 * 1.3) + 60 + 28;
+  expect(used + large.favCount * Math.max(48, Math.ceil(36 * 1.3))).toBeLessThanOrEqual(640);
+});
