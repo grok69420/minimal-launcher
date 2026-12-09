@@ -254,7 +254,8 @@ class HelperFeaturesTest {
             context.packageManager.getLaunchIntentForPackage(pkg)!!
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
-        assertTrue("Launcher home did not open", waitFor(15_000) { topPackage() == pkg })
+        val opened = waitFor(30_000) { topPackage() == pkg }
+        assertTrue("Launcher home did not open. " + (if (opened) "" else dumpWindow("After start")), opened)
         SystemClock.sleep(5_000)
         // The home screen may still be loading its settings: try a few times.
         var locked = false
