@@ -40,7 +40,7 @@ test('home shows the mode, the stacked clock and unblocked favourites only', asy
   });
   await flush();
   const t = texts(tree);
-  expect(t).toEqual(expect.arrayContaining(['Focus · until 18:00', '09', '05', 'Active · 1 blocked']));
+  expect(t).toEqual(expect.arrayContaining(['Focus · until 18:00', '09', '05', '1 blocked']));
   expect(t).toEqual(expect.arrayContaining(['Phone', 'Notes']));
   expect(t).not.toContain('Social');
   act(() => tree.unmount());

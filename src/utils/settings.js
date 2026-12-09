@@ -25,12 +25,19 @@ export const DEFAULT_SETTINGS = {
   grayscale: 'off', // 'off' | 'always' | 'apps'
   grayApps: [],
   folders: [], // see utils/folders.js
+  rotation: 'phone', // 'phone' | 'always' | 'portrait'
 };
 
 export const NOTIF_FILTERS = [
   {value: 'off', label: 'Off'},
   {value: 'always', label: 'Always'},
   {value: 'focus', label: 'During focus and sleep hours'},
+];
+
+export const ROTATION = [
+  {value: 'phone', label: 'Follow phone setting'},
+  {value: 'always', label: 'Always turn'},
+  {value: 'portrait', label: 'Portrait only'},
 ];
 
 export const GRAYSCALE = [

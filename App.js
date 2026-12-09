@@ -38,6 +38,7 @@ import {
   getFocusState,
   startFocusTimer,
   stopFocusTimer,
+  setRotation,
 } from './src/utils/nativeApi';
 import {explainStrict} from './src/utils/rules';
 
@@ -151,6 +152,13 @@ function Launcher() {
     },
     [scheduledKey],
   );
+
+  // Screen rotation choice (MainActivity also applies it at start).
+  useEffect(() => {
+    Promise.resolve()
+      .then(() => setRotation(settings.rotation || 'phone'))
+      .catch(reportTo('settings.rotation'));
+  }, [settings.rotation]);
 
   // Android Back: see backTarget. Always handled, so a launcher never exits.
   useEffect(() => {
