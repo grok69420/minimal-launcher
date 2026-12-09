@@ -88,10 +88,11 @@ jobs:
           script: |
             adb install -r -g "$(find apks -name app-$BT.apk)"
             adb install -r "$(find apks -name app-$BT-androidTest.apk)"
-            adb logcat -G 16M || true
+            adb logcat -c || true
+            nohup adb logcat -s AppBlockerService:I BlockScreenTest:I > blocker.txt 2>&1 &
             adb shell am instrument -w -r com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
             adb logcat -d -b crash > crash.txt || true
-            adb logcat -d -s AppBlockerService:I BlockScreenTest:I > blocker.txt || true
+            pkill -f "adb logcat -s" || true
             adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
             ! grep -q "FAILURES!!!" result.txt && grep -q "OK (" result.txt
       - if: always()
