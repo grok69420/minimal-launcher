@@ -271,6 +271,7 @@ class AppBlockerService : Service() {
     private class Resumed(var count: Int, var since: Long)
     private val resumed = HashMap<String, Resumed>()
     private var lastQueryEnd = 0L
+    private var lastTop: String? = null
     // Events can be recorded shortly after their time stamp, so each query
     // overlaps the last one; events already counted are skipped.
     private var seen = HashSet<String>()
@@ -303,9 +304,16 @@ class AppBlockerService : Service() {
                 }
             }
         }
+        val first = lastQueryEnd == 0L
         lastQueryEnd = now
         seen = nowSeen
-        return resumed.maxByOrNull { it.value.since }?.key?.substringBefore('/')
+        val top = resumed.maxByOrNull { it.value.since }?.key?.substringBefore('/')
+        if (first || top != lastTop) {
+            android.util.Log.i("AppBlockerService", "foreground=$top resumed=" +
+                resumed.entries.sortedBy { it.value.since }.joinToString { "${it.key}x${it.value.count}@${now - it.value.since}ms" })
+            lastTop = top
+        }
+        return top
     }
 
     private fun activityKey(event: UsageEvents.Event) = "${event.packageName}/${event.className}"
