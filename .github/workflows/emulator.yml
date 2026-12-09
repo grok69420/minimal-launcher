@@ -88,8 +88,8 @@ jobs:
           script: |
             adb install -r -g "$(find apks -name app-$BT.apk)"
             adb install -r "$(find apks -name app-$BT-androidTest.apk)"
-            # Keep the stock launcher as Home: with ours installed too, Android may show a Home chooser instead.
-            H=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r ' | grep / | grep -v -e minimallauncher -e Fallback | head -1); echo "home=$H"; [ -n "$H" ] && adb shell cmd package set-home-activity "$H" || true
+            # Make this launcher the default Home, as on a user's phone. With no default, Android may show a Home chooser.
+            H=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r ' | grep / | grep minimallauncher | head -1); echo "home=$H"; [ -n "$H" ] && adb shell cmd package set-home-activity "$H" || true
             adb logcat -c || true
             nohup adb logcat -s AppBlockerService:I BlockScreenTest:I > blocker.txt 2>&1 &
             adb shell am instrument -w -r com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
