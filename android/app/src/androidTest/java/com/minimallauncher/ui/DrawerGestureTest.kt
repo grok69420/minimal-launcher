@@ -159,8 +159,9 @@ class DrawerGestureTest {
         shell("logcat -c")
         repeat(3) {
             openList()
-            swipe(w / 2, 0.08, 0.75, 150)
-            assertTrue(waitFor(4_000) { !listOpen() })
+            // 150 ms flicks did not always register on the Android 14 emulator.
+            swipe(w / 2, 0.08, 0.75, 250)
+            check("Quick swipe down did not close the list", waitFor(4_000) { !listOpen() })
         }
         val log = shell("logcat -d -b crash")
         check("Crash while swiping:\n$log", pkg !in log)

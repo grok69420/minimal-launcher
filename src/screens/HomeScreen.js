@@ -143,7 +143,8 @@ export default function HomeScreen({
     },
   });
 
-  // Double tap on an empty part of the home screen locks the phone.
+  // Double tap on an empty part of the home screen locks the phone. The row
+  // containers below pass taps through (box-none) so their gaps count as empty.
   const lastTap = useRef(0);
   const onBackgroundTap = () => {
     if (!settings.doubleTapLock) return;
@@ -214,7 +215,7 @@ export default function HomeScreen({
   const warnAction = blockingCheckPending ? 'Finish blocking check' : 'Review blocking setup';
 
   const topBar = (
-    <View style={styles.topBar}>
+    <View style={styles.topBar} pointerEvents="box-none">
       <Pressable
         onPress={() => setModesOpen(true)}
         accessibilityRole="button"
@@ -289,7 +290,7 @@ export default function HomeScreen({
   ) : null;
 
   const favList = (
-    <View accessibilityRole="menu">
+    <View accessibilityRole="menu" pointerEvents="box-none">
       {favs.map(a => (
         <Pressable
           key={a.packageName}
@@ -305,7 +306,7 @@ export default function HomeScreen({
   );
 
   const links = (
-    <View style={styles.bottomRow}>
+    <View style={styles.bottomRow} pointerEvents="box-none">
       {[
         ['drawer', 'All apps'],
         ['blocked', 'Blocklist'],
@@ -345,12 +346,12 @@ export default function HomeScreen({
       />
       {topBar}
       {layout.wide ? (
-        <View style={styles.columns}>
-          <View style={styles.column}>
+        <View style={styles.columns} pointerEvents="box-none">
+          <View style={styles.column} pointerEvents="box-none">
             {clock}
             {warning}
           </View>
-          <View style={styles.column}>
+          <View style={styles.column} pointerEvents="box-none">
             {favList}
             {links}
           </View>
@@ -359,7 +360,7 @@ export default function HomeScreen({
         <>
           {clock}
           {warning}
-          <View style={styles.spacer} />
+          <View style={styles.spacer} pointerEvents="none" />
           {favList}
           {links}
         </>

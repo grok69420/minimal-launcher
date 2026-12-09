@@ -46,7 +46,7 @@ class AppBlockerService : Service() {
         private const val POLL_INTERVAL_MS = 400L
         private const val PREFS_NAME = "AppBlocker"
         private const val FIRST_LOOKBACK_MS = 60 * 60 * 1000L
-        private const val QUERY_OVERLAP_MS = 2000L
+        private const val QUERY_OVERLAP_MS = 60_000L
         private const val BLOCKED_APPS_KEY = "blockedApps"
         private const val BLOCKING_ENABLED_KEY = "blockingEnabled"
 
@@ -268,11 +268,18 @@ class AppBlockerService : Service() {
     // Counted per class, because two instances of one screen can overlap: a
     // new one resumes, then the old one stops or is finished. Every resume is
     // matched by exactly one pause, so stops are ignored.
-    private class Resumed(var count: Int, var since: Long)
+    // Some launchers (Android 14 Recents) resume twice without a pause, so a
+    // count can stay above zero after the app has left. An entry paused after
+    // its last resume therefore only counts as the foreground when no entry
+    // without such a pause is left.
+    private class Resumed(var count: Int, var since: Long, var pausedAt: Long = 0L)
     private val resumed = HashMap<String, Resumed>()
     private var lastQueryEnd = 0L
-    // Events can be recorded shortly after their time stamp, so each query
-    // overlaps the last one; events already counted are skipped.
+    private var lastTop: String? = null
+    // Events can be recorded long after their time stamp (seen on Android
+    // 13 and 14 emulators: up to about 22 s, so an app opened just before the
+    // blocker started was never covered), so each query overlaps the last one by
+    // QUERY_OVERLAP_MS; events already counted are skipped.
     private var seen = HashSet<String>()
 
     private fun getForegroundPackage(): String? {
@@ -299,13 +306,21 @@ class AppBlockerService : Service() {
                 UsageEvents.Event.ACTIVITY_PAUSED -> {
                     val key = activityKey(event)
                     val entry = resumed[key] ?: continue
-                    if (--entry.count <= 0) resumed.remove(key)
+                    if (--entry.count <= 0) resumed.remove(key) else entry.pausedAt = maxOf(entry.pausedAt, event.timeStamp)
                 }
             }
         }
+        val first = lastQueryEnd == 0L
         lastQueryEnd = now
         seen = nowSeen
-        return resumed.maxByOrNull { it.value.since }?.key?.substringBefore('/')
+        val clean = resumed.filter { it.value.pausedAt <= it.value.since }.ifEmpty { resumed }
+        val top = clean.maxByOrNull { it.value.since }?.key?.substringBefore('/')
+        if (first || top != lastTop) {
+            android.util.Log.i("AppBlockerService", "foreground=$top resumed=" +
+                resumed.entries.sortedBy { it.value.since }.joinToString { "${it.key}x${it.value.count}@${now - it.value.since}ms" })
+            lastTop = top
+        }
+        return top
     }
 
     private fun activityKey(event: UsageEvents.Event) = "${event.packageName}/${event.className}"

@@ -7,6 +7,16 @@ on:
   pull_request:
     paths: [App.js, index.js, 'src/**', 'android/**', package-lock.json, .github/workflows/emulator.yml]
   workflow_dispatch:
+    inputs:
+      build:
+        description: Build to test (full adds the focus helper and notification filter)
+        type: choice
+        options: [release, full]
+        default: full
+
+env:
+  BT: ${{ inputs.build || 'full' }}
+  BTCAP: ${{ inputs.build == 'release' && 'Release' || 'Full' }}
 
 permissions:
   contents: read
@@ -33,13 +43,13 @@ jobs:
       - run: npm ci
       - name: Release APK and its test APK (x86_64 only, for emulators)
         working-directory: android
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assembleRelease :app:assembleAndroidTest -PtestBuildType=release
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apks
           path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+            android/app/build/outputs/apk/${{ env.BT }}/app-${{ env.BT }}.apk
+            android/app/build/outputs/apk/androidTest/${{ env.BT }}/app-${{ env.BT }}-androidTest.apk
           retention-days: 3
 
   phone:
@@ -76,10 +86,13 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
-            adb install -r -g "$(find apks -name app-release.apk)"
-            adb install -r "$(find apks -name app-release-androidTest.apk)"
+            adb install -r -g "$(find apks -name app-$BT.apk)"
+            adb install -r "$(find apks -name app-$BT-androidTest.apk)"
+            adb logcat -c || true
+            nohup adb logcat -s AppBlockerService:I BlockScreenTest:I > blocker.txt 2>&1 &
             adb shell am instrument -w -r com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
             adb logcat -d -b crash > crash.txt || true
+            pkill -f "[a]db logcat -s" || true
             adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
             ! grep -q "FAILURES!!!" result.txt && grep -q "OK (" result.txt
       - if: always()
@@ -89,5 +102,6 @@ jobs:
           path: |
             result.txt
             crash.txt
+            blocker.txt
             qa
           retention-days: 7
