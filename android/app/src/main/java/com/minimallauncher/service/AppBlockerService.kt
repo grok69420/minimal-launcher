@@ -46,7 +46,7 @@ class AppBlockerService : Service() {
         private const val POLL_INTERVAL_MS = 400L
         private const val PREFS_NAME = "AppBlocker"
         private const val FIRST_LOOKBACK_MS = 60 * 60 * 1000L
-        private const val QUERY_OVERLAP_MS = 2000L
+        private const val QUERY_OVERLAP_MS = 15_000L
         private const val BLOCKED_APPS_KEY = "blockedApps"
         private const val BLOCKING_ENABLED_KEY = "blockingEnabled"
 
@@ -272,8 +272,10 @@ class AppBlockerService : Service() {
     private val resumed = HashMap<String, Resumed>()
     private var lastQueryEnd = 0L
     private var lastTop: String? = null
-    // Events can be recorded shortly after their time stamp, so each query
-    // overlaps the last one; events already counted are skipped.
+    // Events can be recorded seconds after their time stamp (seen on Android
+    // 13 and 14: an app opened just before the blocker started showed up
+    // late and was never covered), so each query overlaps the last one by
+    // QUERY_OVERLAP_MS; events already counted are skipped.
     private var seen = HashSet<String>()
 
     private fun getForegroundPackage(): String? {
