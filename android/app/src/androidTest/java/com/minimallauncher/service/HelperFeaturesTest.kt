@@ -3,7 +3,6 @@ package com.minimallauncher.service
 import android.app.UiAutomation
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -250,10 +249,10 @@ class HelperFeaturesTest {
         settings("""{"doubleTapLock":true}""")
         enableHelper()
         // Start the home screen afresh, so it reads the setting written above.
-        context.startActivity(
-            context.packageManager.getLaunchIntentForPackage(pkg)!!
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        )
+        // Started from the shell: Android may block an activity start from the
+        // test process while another app is in front.
+        val main = context.packageManager.getLaunchIntentForPackage(pkg)!!.component!!.flattenToShortString()
+        shell("am start -W --activity-clear-task -n $main")
         val opened = waitFor(30_000) { topPackage() == pkg }
         assertTrue("Launcher home did not open. " + (if (opened) "" else dumpWindow("After start")), opened)
         SystemClock.sleep(5_000)
