@@ -203,12 +203,14 @@ class AppFlowTest {
             }.onFailure { failed += "case ${c.id}: ${it.message?.take(80)}"; runCatching { tab("cases") } }
         }
         tab("home"); waitTag("open_search"); top()
-        tapText("Loopholes")
+        tapText("Loopholes"); waitTag("gap_${lib.gapsSorted.first().id}")
+        // Loopholes expand in place: open each, check its sections, close it again.
         lib.gapsSorted.forEach { g ->
             runCatching {
                 tapTag("gap_${g.id}")
-                waitText("HOW IT WAS CLOSED", 8_000)
-                back(); waitTag("gap_${g.id}", 8_000)
+                rule.waitUntil(8_000) { !gone("How it was closed") }
+                tapTag("gap_${g.id}")
+                rule.waitUntil(8_000) { gone("How it was closed") }
             }.onFailure { failed += "loophole ${g.id}: ${it.message?.take(80)}" }
         }
         shot("30-every-item-opened")
