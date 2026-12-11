@@ -60,6 +60,27 @@ took 28 minutes (so a 4.6-minute video takes about 2 hours).
   the kept person gets a soft, picture-guided edge (hair); the painted areas get the video's
   own grain.
 
+## Shot plan (keep one person)
+After painting, every shot gets one decision so the video looks as if it was filmed with only
+your person (`shot_plan.py`):
+- **Zoom in**: your person is there but other people covered much of the picture (18% or more).
+  A steady virtual camera follows your person at up to 1.5x, so most of the painted area is
+  outside the picture. Used only if it at least halves the painted area that stays visible.
+- **Replace**: your person is not in the shot and other people filled it (30% or more painted,
+  for example a close-up of another singer). The shot is replaced, at the same length, with
+  footage of your person from clean shots (at most 12% painted) that are not used anywhere else.
+  Neighbouring shots are avoided. If there is not enough clean footage, the painted shot stays.
+- Everything else stays as painted. A shot without your person and with little to remove stays
+  too (it shows the empty set).
+
+The sound is never changed. Replaced footage is not lip-synced to the song. The finished
+screen lists every changed shot. To undo one, press **No, fix something** and choose
+**Undo the zoom / replacement of this shot**. You can also force a replacement with
+**Replace this shot with other footage of my person**. Only the joining step runs again, not the
+painting. `KOP_SHOTPLAN=0` turns the plan off. The decisions are saved in the job folder as
+`shot_plan.json`. The plan is CPU-only; the extra time is one re-encode of the finished video.
+Test (no GPU needed): `python tools/shot_plan_test.py`.
+
 ## How it works
 Scene cuts are detected; every chosen person is recognised again in each scene (face and
 clothing); SAM 2 tracks people pixel-accurately. Removed areas are filled in two ways:

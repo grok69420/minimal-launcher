@@ -37,7 +37,9 @@ MODES = ["Keep one person - remove everyone else", "Remove some people - keep ev
 GREEN, RED = np.array([0, 220, 0]), np.array([0, 0, 235])
 FB_KINDS = {"A person is still here": "person", "Smudged or blurry here": "smudge",
             "Outline or shadow of a person is visible": "edges",
-            "Wrong person - this one should stay": "wrong"}
+            "Wrong person - this one should stay": "wrong",
+            "Undo the zoom / replacement of this shot": "shot_keep",
+            "Replace this shot with other footage of my person": "shot_swap"}
 
 
 def is_remove(st):
@@ -302,6 +304,11 @@ def _done_text(st):
         lines.append("🔎 The self-check found leftover people and fixed them automatically.")
     elif sc:
         lines.append("🔎 Self-check: no leftover people found.")
+    rep = st.get("shot_plan_report") or []
+    if rep and not is_remove(st):
+        lines.append("🎬 **Shots changed so only your person is seen** (undo any of them with "
+                     "**No, fix something**):<br>" + "<br>".join(rep[:12])
+                     + (f"<br>... and {len(rep) - 12} more" if len(rep) > 12 else ""))
     steps = {k: v for k, v in t.items() if k not in ("total", "parts_done", "workers") and v >= 1}
     steps.update({k: v for k, v in (st.get("prep") or {}).items() if v >= 1})
     if steps:

@@ -24,6 +24,16 @@ What newer open-source work can make the tool faster and cleaner, ranked by valu
 | 9 | **MatAnyone 2** for the kept person's edge (hair, motion blur) | pq-yang/MatAnyone2 (CVPR 2026) | real video matting instead of the guided-filter soft edge; removes halos | to build |
 | 10 | **VOID** (Netflix) for scenes where a removed person touches things | Netflix/void-model (ECCV 2026, CogVideoX) | removes physical interactions too (objects they hold or move) | niche; later |
 
+## Whole-video goal ("filmed with only that person")
+
+| # | What | Status |
+|---|---|---|
+| 11 | **Shot plan**: per shot keep / zoom in on the kept person / replace with unused clean footage of them / empty (`shot_plan.py`, undo from the fix screen) | **Done** - CPU-tested on synthetic video; needs a real music-video run on Colab to tune the thresholds (18% zoom, 30% replace) |
+| 12 | One background per location: fill a shot from other shots of the same set where the background is visible | to build |
+| 13 | Gradual transitions (dissolves, fades) and strobe-safe cut detection (TransNetV2) | to build |
+| 14 | High-res painted areas (painters work at 832x480): upscale only the painted pixels + grain match on 1080p/4K | to build |
+| 15 | Contact between people (hands on shoulders, hugs): VOID (#10) moves from niche to core | to build |
+
 ## Licences to keep in mind
 SAM 3: SAM License (permissive, gated download). EffectErase: CC BY-NC 4.0. MatAnyone 2: NTU S-Lab License 1.0 (non-commercial). YOLO26: AGPL-3.0. SageAttention: Apache 2.0.
 The tool is already non-commercial because of MiniMax-Remover, ProPainter and InsightFace.

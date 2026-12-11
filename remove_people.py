@@ -32,6 +32,9 @@ import cv2
 import numpy as np
 import torch
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shot_plan  # noqa: E402
+
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 if DEVICE == "cuda":  # faster maths on A100 / L4 at no visible quality cost
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -3574,6 +3577,13 @@ def process_part(st, p, vid_pred, img_pred, pp_dir, grow, pad=PAD, self_check=Tr
     with open(_part_file(st["job_dir"], p, ".json") + ".tmp", "w") as f:
         json.dump(_part_signature(st, p, grow, pad), f)
     os.replace(_part_file(st["job_dir"], p, ".json") + ".tmp", _part_file(st["job_dir"], p, ".json"))
+    if st.get("mode") != "remove":  # numbers for the shot plan (before the masks are deleted)
+        try:
+            d = ctx["d"]
+            shot_plan.save_stats(_part_file(st["job_dir"], p, "_shots.npz"), shot_plan.collect(
+                a, b, lambda i: _read_mask(d["final"], i), lambda i: _read_mask(d["protect"], i)))
+        except Exception:
+            traceback.print_exc()
     # free local disk: this part's frames and masks are no longer needed
     shutil.rmtree(work, ignore_errors=True)
     st["_video"].drop(a, b)
@@ -3612,7 +3622,8 @@ def log_feedback(st, fb_dir, kind, frame=None, x=None, y=None, text=""):
 
 def add_feedback(st, img_pred, kind, frame, x=None, y=None, text="", fb_dir=None):
     """Apply one correction from the user to the job (the affected part is redone on the
-    next run) and log it. kind: person | smudge | edges | note. Returns a message."""
+    next run) and log it. kind: person | smudge | edges | shot_keep | shot_swap | note.
+    Returns a message."""
     frame = int(frame)
     u, p = int(st["_unit_of"][frame]), part_of(st, frame)
     opts = st.setdefault("part_opts", {}).setdefault(p, {})
@@ -3652,6 +3663,11 @@ def add_feedback(st, img_pred, kind, frame, x=None, y=None, text="", fb_dir=None
     elif kind == "edges":
         opts["grow_mult"] = round(opts.get("grow_mult", 1.0) * 1.5, 3)
         msg = "remove a wider area around people there"
+    elif kind in ("shot_keep", "shot_swap"):  # shot plan choice (no part is redone)
+        k = next(j for j, (a, b) in enumerate(st["shots"]) if a <= frame < b)
+        st.setdefault("shot_actions", {})[k] = "keep" if kind == "shot_keep" else "swap"
+        msg = (f"shot {k + 1}: no zoom or replacement" if kind == "shot_keep" else
+               f"shot {k + 1}: replace with other footage of your person")
     else:
         msg = "note saved"
     log_feedback(st, fb_dir, kind, frame, x, y, text)
@@ -3889,6 +3905,50 @@ def join_parts(st):
     return outs[0], outs[1]
 
 
+SHOT_PLAN = os.environ.get("KOP_SHOTPLAN", "1") != "0"
+
+
+def make_shot_plan(st):
+    """One decision per shot (keep / zoom in on the kept person / replace with other footage of
+    them / empty) from the numbers each part saved. None in remove mode or when switched off."""
+    if st.get("mode") == "remove" or not SHOT_PLAN or not st.get("shot_plan_on", True):
+        return None
+    stats = shot_plan.load_stats([_part_file(st["job_dir"], p, "_shots.npz")
+                                  for p in range(len(st["parts"]))])
+    plan = shot_plan.plan(st["shots"], stats, fps_float(st["fps"]), st.get("shot_actions"))
+    st["shot_plan"] = shot_plan.to_json(plan)
+    st["shot_plan_report"] = shot_plan.report(plan, fps_float(st["fps"]))
+    try:
+        with open(os.path.join(st["job_dir"], "shot_plan.json"), "w") as f:
+            json.dump(st["shot_plan"], f, indent=1, default=float)
+    except Exception:
+        traceback.print_exc()
+    save_job(st)
+    return plan
+
+
+def apply_shot_plan(st, plan, joined):
+    """Re-encode the joined video with the zoomed and replaced shots (sound unchanged)."""
+    ch = shot_plan.changes(plan)
+    nz = sum(d["action"] == "crop" for d in ch)
+    log(f"Shot plan: {nz} shot(s) zoomed in on your person, {len(ch) - nz} replaced with other "
+        f"footage of them ...", 0.99)
+    for line in st.get("shot_plan_report", []):
+        log("  " + line)
+    tmp = joined + ".shots.mp4"
+    audio = os.path.join(st["cache"], st["audio"]) if st.get("audio") else None
+    wr = FFWriter(tmp, st["w"], st["h"], st["fps"], audio_src=audio,
+                  duration=st["n"] / fps_float(st["fps"]))
+    try:
+        shot_plan.render(joined, wr, plan, st["n"], st["w"], st["h"], fps_float(st["fps"]))
+    finally:
+        wr.close()
+    os.replace(tmp, joined)
+    _copy_atomic(joined, final_path(st["job_dir"], st))
+    st["shot_plan_sig"] = shot_plan.signature(plan)
+    save_job(st)
+
+
 def remove_others(st, reid, vid_pred, img_pred, pp_dir, grow=None, photos=()):
     """Erase everyone except the kept person, part by part (finished parts are skipped,
     so this also resumes an interrupted job). Returns (video, check video) paths."""
@@ -3938,9 +3998,14 @@ def remove_others(st, reid, vid_pred, img_pred, pp_dir, grow=None, photos=()):
             process_part(st, p, vid_pred, img_pred, pp_dir, grow)
     final = final_path(st["job_dir"], st)
     local = os.path.join(st["cache"], os.path.basename(final))
-    if todo or not os.path.exists(final):
+    plan = make_shot_plan(st)
+    replan = (shot_plan.signature(plan) if plan else "[]") != st.get("shot_plan_sig", "[]")
+    if todo or replan or not os.path.exists(final):
         log("Joining parts and adding audio ...", 0.99)
         out, chk = join_parts(st)
+        st["shot_plan_sig"] = "[]"
+        if plan is not None and shot_plan.changes(plan):
+            apply_shot_plan(st, plan, out)
     else:
         chk = os.path.join(st["cache"], os.path.basename(final_path(st["job_dir"], st, True)))
         out = local
