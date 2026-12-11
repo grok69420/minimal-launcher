@@ -1,0 +1,723 @@
+{
+ "note": "Moved out of the Startup Law Library on 2026-12-11 at Abhi's request, kept for a separate marketing/sales app. Their court cases, loopholes, quiz questions and updates stayed in the law app (re-filed to volumes II, VI and IX). Copied from library rev 1796974176; sources and verified dates are as they were.",
+ "modules": [
+  {
+   "title": "Go-to-Market & Pricing",
+   "vol": "VIII",
+   "order": 8,
+   "blurb": "Launch strategy, pricing and discounts under competition law, dealer deals, and selling through marketplaces.",
+   "id": "gtm"
+  },
+  {
+   "title": "Marketing & Advertising Law",
+   "vol": "X",
+   "order": 10,
+   "blurb": "Ad claims, comparative ads, influencers, dark patterns and what regulators now punish.",
+   "id": "marketing"
+  },
+  {
+   "title": "Sales, Consumers & Contracts",
+   "vol": "XI",
+   "order": 11,
+   "blurb": "Selling to consumers and businesses: consumer commissions, unfair terms, refunds, MRP and getting paid.",
+   "id": "sales"
+  }
+ ],
+ "lessons": [
+  {
+   "module": "gtm",
+   "order": 1,
+   "title": "Go-to-market: who you sell to, where, and how",
+   "summary": "A go-to-market (GTM) plan picks the first customer, the message, the channel, the sales motion and the price.",
+   "plain": "Go-to-market means your plan for getting a product into customers' hands and getting paid. You decide who exactly you sell to first, why they should care, where they will find you, who does the selling (the product itself, a sales team or partners) and what you charge. Each of those choices also comes with legal rules, which the rest of Volumes VIII to XI cover.",
+   "body": [
+    "A GTM plan answers five questions. (1) Ideal customer profile (ICP): the narrow group that feels the problem most and can pay. (2) Positioning: the one reason they should pick you over the alternative, including doing nothing. (3) Channels: where those customers already look, such as search, marketplaces, distributors, direct sales or communities. (4) Motion: product-led (users try and buy on their own), sales-led (people sell, usually to businesses) or partner-led (distributors, resellers, platforms). (5) Pricing and packaging.",
+    "Start with a beachhead: one segment you can win outright, then expand to the next. Track unit economics from day one: customer acquisition cost (CAC) against the gross margin a customer brings over their lifetime (LTV). If CAC is higher than LTV, growth only burns cash.",
+    "Legal checkpoints for each GTM choice: pricing and discounts (Competition Act, 2002, next lesson); dealers and distributors (rules on resale prices and exclusivity); marketplaces (Consumer Protection (E-Commerce) Rules, 2020 and FDI rules); ads and influencers (Volume X); consumer sales, refunds and contracts (Volume XI); your brand name and inventions (Volume IX). Build these into the plan before launch rather than after a notice arrives.",
+    "Use the Mood boards tab in the Playbook to set the look and feel of a launch, and check Volume IX before copying any brand's look too closely."
+   ],
+   "keyPoints": [
+    "ICP → positioning → channel → motion → price",
+    "Win one beachhead segment first",
+    "Each GTM choice has a legal checklist (Vols VIII–XI)"
+   ],
+   "sources": [
+    {
+     "t": "India Code: Competition Act, 2002",
+     "u": "https://www.indiacode.nic.in/handle/123456789/2010"
+    },
+    {
+     "t": "DPIIT Press Note 2 (2018 Series): FDI in e-commerce",
+     "u": "https://www.dpiit.gov.in/static/uploads/2025/07/2959b696766693441f5eb45d3eb49f97.pdf"
+    },
+    {
+     "t": "PIB, 26 Dec 2018: FDI in e-commerce (Press Note 2 of 2018)",
+     "u": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1557380"
+    },
+    {
+     "t": "IBC Law: Consumer Protection (E-Commerce) Rules, 2020 text",
+     "u": "https://ibclaw.in/consumer-protection-e-commerce-rules-2020/"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "gtm1",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "gtm",
+   "order": 2,
+   "title": "Pricing, discounts and competition law",
+   "summary": "Discounting is legal; controlling your dealers' resale prices, or pricing below cost while dominant, is not.",
+   "plain": "You can set your own prices and run discounts. Two things get companies fined: telling independent dealers or resellers what price they must sell at (or how small a discount they may give), and, only if you dominate a market, selling below cost to push rivals out. Fines can reach 10% of turnover, and turnover now means global turnover.",
+   "body": [
+    "The Competition Act, 2002 polices pricing in two ways. Section 3 bans anti-competitive agreements; section 3(4) covers vertical agreements along the supply chain (tie-ins, exclusive supply or distribution, refusal to deal and resale price maintenance) when they cause an appreciable adverse effect on competition in India. Section 4 bans abuse of a dominant position, including unfair or discriminatory prices and predatory pricing, meaning selling below cost to reduce competition or eliminate competitors.",
+    "Resale price maintenance in practice: on 23 August 2021 the CCI fined Maruti Suzuki ₹200 crore for a 'Discount Control Policy' that capped the discounts its dealers could give, enforced through mystery shopping agencies and penalties on dealers. Maruti's appeal is pending before NCLAT, which stayed the penalty on 22 November 2021 on a 10% deposit. Recommending a price is generally safe; policing it is the risk.",
+    "Predatory pricing needs dominance first. A new startup giving launch discounts is rarely dominant, but platforms that become dominant face scrutiny of deep discounting, exclusivity and self-preferencing, as the CCI's Google Android case and its investigation of Amazon and Flipkart show.",
+    "Penalty: up to 10% of the average turnover (or income) of the last three financial years. Since amended section 27(b) took effect in March 2024, 'turnover' for this purpose means global turnover; the CCI's penalty guidelines of 6 March 2024 start from up to 30% of average relevant turnover and cap the result at that legal maximum."
+   ],
+   "keyPoints": [
+    "Recommend prices to dealers; never enforce them",
+    "Below-cost pricing is illegal only for a dominant firm",
+    "Penalty up to 10% of average global turnover"
+   ],
+   "sources": [
+    {
+     "t": "Maruti Suzuki BSE filing, 23 Nov 2021: NCLAT stay on 10% deposit",
+     "u": "https://bseindia.com/xml-data/corpfiling/AttachHis/af763828-f17d-47d8-b6f4-c2c6ceab3699.pdf"
+    },
+    {
+     "t": "NewsGram/PTI, 24 Aug 2021: CCI ₹200 crore order",
+     "u": "https://www.newsgram.com/amp/story/general/2021/08/24/cci-imposes-rs-200-cr-penalty-on-maruti-suzuki-over-discount-diktat"
+    },
+    {
+     "t": "PIB, 8 Mar 2024: CCI regulations and penalty guidelines",
+     "u": "https://pib.gov.in/PressReleasePage.aspx?PRID=2012824"
+    },
+    {
+     "t": "Legal 500: amended s.27(b), global turnover, 2024 guidelines",
+     "u": "https://legal500.com/developments/?p=41330"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "gtm2",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "gtm",
+   "order": 3,
+   "title": "Selling through marketplaces and your own online store",
+   "summary": "The E-Commerce Rules set disclosure, grievance and cancellation duties; FDI rules keep foreign-funded marketplaces out of inventory.",
+   "plain": "If you sell online, on Amazon or Flipkart or through your own site, the Consumer Protection (E-Commerce) Rules, 2020 apply. Show who the seller is, the total price, return and refund terms and the country of origin, and have a grievance officer who answers complaints. If you run a marketplace with foreign investment, you may not own the stock sold on it.",
+   "body": [
+    "The Consumer Protection (E-Commerce) Rules, 2020 were notified on 23 July 2020 and cover marketplace and inventory models, including platforms based abroad that systematically offer goods or services to people in India. A platform must appoint a grievance officer who acknowledges complaints within 48 hours and redresses them within one month; make sure marketplace sellers show the total price with a breakup of charges, seller details and country of origin; and must not charge cancellation fees unless it bears similar charges when it cancels an order itself.",
+    "FDI policy (Press Note 2 of 2018, in force from 1 February 2019) allows foreign investment only in the marketplace model. A foreign-funded marketplace cannot own or control the inventory sold on it; a seller in which the marketplace group holds equity cannot sell on that marketplace; and if more than 25% of a vendor's purchases come from the marketplace group, its inventory is treated as controlled by the marketplace.",
+    "A marketplace keeps 'intermediary' protection only while it stays passive. In Christian Louboutin v Nakul Bajaj (Delhi High Court, 2 November 2018) an online store that vouched for authenticity and ran the sale itself could not claim safe harbour for counterfeits (a Division Bench later disapproved parts of that reasoning, on 4 April 2019). If you curate, warehouse or guarantee products, expect to carry the seller's legal risk."
+   ],
+   "keyPoints": [
+    "Grievance officer: acknowledge in 48 hours",
+    "No one-sided cancellation fees",
+    "Foreign-funded marketplaces can't own inventory"
+   ],
+   "sources": [
+    {
+     "t": "IBC Law: Consumer Protection (E-Commerce) Rules, 2020 text",
+     "u": "https://ibclaw.in/consumer-protection-e-commerce-rules-2020/"
+    },
+    {
+     "t": "PIB, 26 Dec 2018: Press Note 2 of 2018",
+     "u": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1557380"
+    },
+    {
+     "t": "SFLC: Christian Louboutin v Nakul Bajaj",
+     "u": "https://sflc.in/?p=3310"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "gtm3",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "marketing",
+   "order": 1,
+   "title": "Ad claims and comparative advertising",
+   "summary": "You may boast and compare honestly; you may not mislead or run down a rival's product.",
+   "plain": "Ads can boast ('the best coffee in town') and can compare you with a rival, as long as the comparison is true and fair. You cannot make false or unproven claims, hide key conditions in tiny print, or unfairly make a rival look bad. The consumer regulator can fine advertisers and endorsers, and rivals can get court orders to pull the ad.",
+   "body": [
+    "The Consumer Protection Act, 2019 defines a 'misleading advertisement' in section 2(28). On 9 June 2022 the Central Consumer Protection Authority (CCPA) issued the Guidelines for Prevention of Misleading Advertisements and Endorsements for Misleading Advertisements, covering bait ads, 'free' claims, surrogate ads, ads aimed at children and endorsements. The CCPA can fine manufacturers, advertisers and endorsers up to ₹10 lakh, and up to ₹50 lakh for later contraventions, and can bar an endorser for up to 1 year, or 3 years for later contraventions.",
+    "Rivals enforce comparative-advertising limits in court. The principles from Reckitt & Colman v Kiwi TTK (Delhi High Court, 1996), Pepsi Co v Hindustan Coca Cola (Delhi High Court division bench, 2003) and Dabur India v Colortek Meghalaya (Delhi High Court division bench, 2 February 2010): puffery is allowed and you may say your product is the best or better, but you may not denigrate or defame a rival's goods. Courts look at the ad's intent, manner and overall message, and are stricter with TV because of its impact.",
+    "Same claim, different medium: Complan's 'one cup equals two cups of Horlicks' protein comparison was allowed as a print ad that explained the different serving sizes; the court refused an interim injunction (Horlicks v Heinz, Delhi High Court, 17 December 2018), but its TV commercial was restrained on 14 May 2020 (Horlicks v Zydus Wellness) because a few seconds on screen could not make the serving-size difference clear.",
+    "Working rules: hold substantiation (tests, data) before an ad runs; make disclaimers readable and in the same medium as the claim; compare like with like; never mock the rival's product."
+   ],
+   "keyPoints": [
+    "Puffery yes, denigration no",
+    "Substantiate every factual claim before it airs",
+    "CCPA fines up to ₹10 lakh, ₹50 lakh for repeats; endorser bans"
+   ],
+   "sources": [
+    {
+     "t": "PIB: Misleading ads guidelines 2022",
+     "u": "https://pib.gov.in/PressReleasePage.aspx?PRID=1832906"
+    },
+    {
+     "t": "Mondaq: Dabur v Colortek",
+     "u": "https://www.mondaq.com/india/patent/137354/colorteks-advertisement-found-not-disparaging-delhi-high-court"
+    },
+    {
+     "t": "Global Freedom of Expression: Horlicks v Heinz",
+     "u": "https://globalfreedomofexpression.columbia.edu/cases/horlicks-limited-v-heinz-india-private-limited"
+    },
+    {
+     "t": "Khaitan: Horlicks v Zydus",
+     "u": "https://khaitanco.com/thought-leaderships/Advertisement-in-electronic-media-has-an-indelible-impression-in-the-minds-of-viewers"
+    },
+    {
+     "t": "Delhi HC: Horlicks v Heinz, 17 Dec 2018 (Indian Kanoon)",
+     "u": "https://future.indiankanoon.org/doc/24661017/"
+    },
+    {
+     "t": "Delhi HC: Reckitt & Colman v Kiwi TTK, 1996 (Indian Kanoon)",
+     "u": "https://future.indiankanoon.org/doc/1037711"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "mk1",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "marketing",
+   "order": 2,
+   "title": "Influencers, celebrities and the Patanjali rule",
+   "summary": "Advertisers and endorsers share responsibility, and a self-declaration must be filed before an ad runs.",
+   "plain": "If you pay influencers or celebrities to promote you, both you and they are answerable if the ad misleads. Paid posts must be clearly marked as ads. Since the Supreme Court's Patanjali order, advertisers must file a self-declaration that the ad follows the rules before it is published.",
+   "body": [
+    "Indian Medical Association v Union of India (the Patanjali misleading-ads case): on 7 May 2024 the Supreme Court (Justices Hima Kohli and Ahsanuddin Amanullah) said advertisers and endorsers are responsible for misleading ads and that celebrities and influencers must act responsibly, and directed that a self-declaration be submitted before any advertisement is printed, aired or displayed, on the lines of Rule 7 of the Cable Television Networks Rules, 1994.",
+    "The Ministry of Information and Broadcasting put this into practice from 18 June 2024: self-declaration certificates were required for new ads across broadcast, print and digital media (TV and radio through the Broadcast Seva portal, print and digital through the Press Council of India portal), with proof of upload given to the broadcaster or publisher. On 3 July 2024 the Ministry narrowed this, as reported: advertisers of food and health products now file an annual self-declaration, and every advertiser remains responsible for compliance.",
+    "The CCPA's 2022 guidelines also cover endorsements: an endorsement should reflect the endorser's genuine opinion based on adequate information or experience, and any material connection with the brand, such as payment or a stake, must be disclosed. Since November 2023, 'disguised advertisement' (paid content made to look like organic content) is also a specified dark pattern.",
+    "Working rules: start paid posts with 'Ad' or 'Sponsored'; brief endorsers in writing with substantiated claims only; keep a copy of every self-declaration and every approved script."
+   ],
+   "keyPoints": [
+    "Advertisers and endorsers are both answerable",
+    "Self-declare compliance before an ad runs",
+    "Label paid content clearly"
+   ],
+   "sources": [
+    {
+     "t": "LiveLaw: SC directions on misleading ads",
+     "u": "https://www.livelaw.in/top-stories/supreme-court-influencer-ads-misleading-guideliens-self-declaration-257318"
+    },
+    {
+     "t": "Bar & Bench: self-declaration mandate",
+     "u": "https://www.barandbench.com/law-firms/view-point/self-declaration-certificates-advertisements-supreme-court-mib-mandate"
+    },
+    {
+     "t": "PIB: Misleading ads guidelines 2022",
+     "u": "https://pib.gov.in/PressReleasePage.aspx?PRID=1832906"
+    },
+    {
+     "t": "PIB via ASCI: self-declaration certificates from 18 Jun 2024",
+     "u": "https://ascionline.in/wp-content/uploads/2024/07/PIB2022649.pdf"
+    },
+    {
+     "t": "Inc42, 4 Jul 2024: MIB narrows certificates to food and health ads",
+     "u": "https://inc42.com/?p=465817"
+    },
+    {
+     "t": "TaxGuru: text of the 2022 misleading-ads guidelines (clauses 13–14)",
+     "u": "https://taxguru.in/?p=828129"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "mk2",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "marketing",
+   "order": 3,
+   "title": "Dark patterns, surrogate ads and 'T&C apply' tricks",
+   "summary": "Thirteen dark patterns are specified, surrogate ads are prohibited, and a guarantee buried in fine print is misleading.",
+   "plain": "Some growth tricks are now illegal in India: fake countdown timers, sneaking items into the cart, shaming people who say no, making cancellation hard, revealing extra fees only at checkout, and ads disguised as content. Advertising a banned product such as alcohol through a 'soda' or 'music' line with the same name is banned too. A big promise whose real conditions sit in tiny print counts as misleading.",
+   "body": [
+    "On 30 November 2023 the CCPA notified the Guidelines for Prevention and Regulation of Dark Patterns, 2023, which list 13 specified dark patterns: false urgency, basket sneaking, confirm shaming, forced action, subscription trap, interface interference, bait and switch, drip pricing, disguised advertisement, nagging, trick question, SaaS billing and rogue malware. They apply to platforms systematically offering goods or services in India, and to advertisers and sellers.",
+    "Surrogate advertising: the 2022 misleading-ads guidelines prohibit surrogate or indirect ads for goods or services whose advertising is banned or restricted, for example promoting a liquor brand through a soda or music line carrying the same name.",
+    "Fine print is no defence. In August 2025 the CCPA fined Rapido ₹10 lakh over 'Guaranteed Auto' and 'Auto in 5 min or get ₹50' ads: the ₹50 was paid as Rapido coins usable only for bike rides and valid for 7 days, the 'T&C apply' text was too small to read, and the terms said the guarantee came from individual drivers rather than Rapido. It ordered the ads stopped and consumers compensated.",
+    "Audit your funnel: real stock and real deadlines only; add-ons only when the customer opts in; cancelling as easy as signing up; the full price shown up front; sponsored content labelled."
+   ],
+   "keyPoints": [
+    "13 specified dark patterns since 30 Nov 2023",
+    "Surrogate ads prohibited (2022 guidelines)",
+    "A headline promise must survive its own fine print"
+   ],
+   "sources": [
+    {
+     "t": "JSA: Dark Patterns Guidelines 2023",
+     "u": "https://jsalaw.com/wp-content/uploads/2023/12/JSA-Prism-Consumer-Protection-Guidelines-for-Prevention-and-Regulation-of-Dark-Patterns-20233-Final.pdf"
+    },
+    {
+     "t": "The Leaflet: surrogate ads banned",
+     "u": "https://theleaflet.in/?p=45109"
+    },
+    {
+     "t": "PIB: CCPA penalty on Rapido",
+     "u": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2158830"
+    },
+    {
+     "t": "SCC Online: Dark Patterns Guidelines notified and in force 30 Nov 2023",
+     "u": "https://www.scconline.com/blog/post/2023/12/04/ccpa-notifies-guidelines-for-prevention-and-regulation-of-dark-patterns-2023-legal-news/"
+    },
+    {
+     "t": "Deloitte: 13 specified dark patterns",
+     "u": "https://www2.deloitte.com/in/en/pages/tax/articles/tax-alert-the-guidelines-for-prevention-and-regulation-of-dark-patterns-2023.html"
+    },
+    {
+     "t": "TaxGuru: 2022 guidelines clause 6 (surrogate ads)",
+     "u": "https://taxguru.in/?p=828129"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "mk3",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "sales",
+   "order": 1,
+   "title": "Selling to consumers: the Consumer Protection Act, 2019",
+   "summary": "Consumers can complain cheaply to consumer commissions; one-sided terms and defective products carry real liability.",
+   "plain": "Anyone who buys from you for personal use is a 'consumer' and can complain to a consumer commission cheaply, even without a lawyer. One-sided contract terms can be struck down, you are liable if your product is defective, and an arbitration clause will not keep a consumer out of the consumer commission.",
+   "body": [
+    "The Consumer Protection Act, 2019 has three tiers of consumer commissions. Under rules notified on 30 December 2021, District Commissions hear complaints where the price paid is up to ₹50 lakh, State Commissions above ₹50 lakh and up to ₹2 crore, and the National Commission above ₹2 crore. Complaints can be filed online through e-Daakhil.",
+    "Unfair contracts: section 2(46) defines an 'unfair contract', for example one requiring manifestly excessive security deposits, imposing disproportionate penalties, refusing early repayment, allowing one side to terminate without reasonable cause, or imposing other unreasonable conditions. The State and National Commissions can declare such terms null and void. Even under the 1986 Act, the Supreme Court in Pioneer Urban Land v Govindan Raghavan (2 April 2019) held that one-sided builder–buyer clauses were an unfair trade practice that did not bind the buyer.",
+    "Arbitration does not oust consumer commissions: in Emaar MGF Land v Aftab Singh (Supreme Court, review decided 10 December 2018) a consumer could pursue a consumer complaint despite an arbitration clause in the purchase agreement.",
+    "Product liability (Chapter VI of the 2019 Act) can make the manufacturer, the service provider and the seller of a product liable for harm caused by a defective product or deficient service, each on the grounds the Act lists. Keep warnings, instructions and quality records."
+   ],
+   "keyPoints": [
+    "District ≤ ₹50 lakh · State ≤ ₹2 crore · National > ₹2 crore",
+    "One-sided terms can be declared void",
+    "An arbitration clause won't stop a consumer complaint"
+   ],
+   "sources": [
+    {
+     "t": "SCC Online: consumer commission limits",
+     "u": "https://www.scconline.com/blog/post/2022/01/03/pecuniary-jurisdiction-of-district-state-and-national-commissions-revised-vide-consumer-protection-jurisdiction-of-the-district-commission-the-state-commission-and-the-national-commission-rules-2/"
+    },
+    {
+     "t": "Supreme Court: Pioneer v Govindan Raghavan",
+     "u": "https://api.sci.gov.in/supremecourt/2018/46308/46308_2018_Judgement_02-Apr-2019.pdf"
+    },
+    {
+     "t": "Supreme Court: Emaar MGF v Aftab Singh",
+     "u": "https://api.sci.gov.in/supremecourt/2018/26696/26696_2018_Judgement_10-Dec-2018.pdf"
+    },
+    {
+     "t": "PIB, 30 Dec 2021: consumer commission limits and e-Daakhil",
+     "u": "https://pib.gov.in/PressReleasePage.aspx?PRID=1786342"
+    },
+    {
+     "t": "PIB: unfair contract examples under the 2019 Act",
+     "u": "https://pib.gov.in/PressReleasePage.aspx?PRID=1657006"
+    },
+    {
+     "t": "TaxGuru: ss.49(2), 59(2) null-and-void power",
+     "u": "https://taxguru.in/?p=732585"
+    },
+    {
+     "t": "Nishith Desai: product liability, Chapter VI (ss.82–87)",
+     "u": "https://nishithdesai.com/research-and-articles/hotline/dispute-resolution-hotline/new-consumer-protection-law-in-india-broadening-the-horizon-4536"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "sl1",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "sales",
+   "order": 2,
+   "title": "B2B sales contracts that get you paid",
+   "summary": "Clear scope, payment terms, a liability cap and the MSME 45-day rule protect your cash.",
+   "plain": "When you sell to other businesses, the contract decides whether you get paid and how much you risk. Define what you deliver, when you get paid and what happens if you aren't, cap your liability, and use the MSME law: if you are a registered micro or small enterprise, buyers must pay you within 45 days or owe heavy interest.",
+   "body": [
+    "Core clauses: scope and acceptance criteria; price, invoicing and payment period; interest on late payment; limitation of liability (usually a cap tied to fees paid, plus exclusion of indirect losses); indemnities limited to things you control, such as IP infringement; termination; and dispute resolution (governing law and seat of arbitration).",
+    "Damages: under sections 73 and 74 of the Indian Contract Act, 1872 you recover losses that naturally arise from a breach. An agreed amount ('liquidated damages') works as a ceiling: courts award reasonable compensation up to that figure rather than paying it automatically.",
+    "MSME payments: under section 15 of the MSMED Act, 2006 a buyer must pay a micro or small enterprise supplier by the date agreed in writing, which can never be more than 45 days from acceptance; with no agreement, payment is due within 15 days. Late payment carries compound interest at three times the bank rate notified by the RBI (section 16), and the supplier can approach the Micro and Small Enterprises Facilitation Council (section 18).",
+    "Sales hygiene: make purchase orders incorporate your terms; record acceptance of deliveries; invoice promptly; for large or new accounts, ask for milestone or advance payments."
+   ],
+   "keyPoints": [
+    "Cap liability; exclude indirect losses",
+    "Liquidated damages are a ceiling, not automatic",
+    "MSME suppliers must be paid within 45 days"
+   ],
+   "sources": [
+    {
+     "t": "India Code: MSMED Act, 2006 (ss.15–16 on payment within 45 days)",
+     "u": "https://www.indiacode.nic.in/handle/123456789/2013"
+    },
+    {
+     "t": "India Code: Indian Contract Act, 1872",
+     "u": "https://www.indiacode.nic.in/handle/123456789/2187"
+    },
+    {
+     "t": "Indian Kanoon: MSMED Act s.16 (three times bank rate)",
+     "u": "https://future.indiankanoon.org/doc/1723683"
+    },
+    {
+     "t": "SCC Online: s.15 45-day cap and 15-day appointed day",
+     "u": "https://www.scconline.com/blog/post/2022/12/14/when-is-the-interest-rate-payable-under-section-16-of-the-msmed-act-2006-applicable/"
+    },
+    {
+     "t": "Supreme Court: Kailash Nath Associates v DDA, 9 Jan 2015 (s.74 cap)",
+     "u": "https://api.sci.gov.in/jonew/judis/42243.pdf"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "sl2",
+   "verified": "2026-12-07"
+  },
+  {
+   "module": "sales",
+   "order": 3,
+   "title": "Prices, MRP, refunds and warranties",
+   "summary": "Show the full price, never charge above MRP on packaged goods, and honour your refund and warranty promises.",
+   "plain": "Packaged goods must carry a maximum retail price (MRP) that includes all taxes, and you cannot charge more than it. Online, show the total price including all charges before checkout. Publish your return, refund and warranty terms and follow them, because breaking your own promises gives customers a consumer complaint.",
+   "body": [
+    "The Legal Metrology (Packaged Commodities) Rules, 2011 require pre-packaged goods to declare the retail sale price as a maximum retail price inclusive of all taxes, along with the maker's, packer's or importer's details and net quantity, plus a consumer-care contact (rule 6(2)). E-commerce entities must show these declarations online too (rule 6(10)). Selling above the MRP is an offence.",
+    "Drip pricing, revealing extra charges only at checkout, is a specified dark pattern since 30 November 2023, and the E-Commerce Rules require the total price with a breakup of charges.",
+    "Refunds and cancellations: platforms must display return, refund, exchange, warranty and delivery terms, and cannot charge cancellation fees unless they bear similar charges when they cancel.",
+    "Warranties are promises. Failing to honour one, or selling defective goods, exposes you to consumer complaints and product-liability claims. Write warranty terms in plain language, say clearly what is excluded, and keep service records."
+   ],
+   "keyPoints": [
+    "MRP includes all taxes; never exceed it",
+    "Show the total price up front",
+    "Publish and honour return and refund terms"
+   ],
+   "sources": [
+    {
+     "t": "ONDC handbook: E-Commerce Rules",
+     "u": "https://www.ondc.org/legal-compliance-handbook/ANNEXURE-%E2%80%93-E.1086291982.html"
+    },
+    {
+     "t": "JSA: Dark Patterns Guidelines 2023",
+     "u": "https://jsalaw.com/wp-content/uploads/2023/12/JSA-Prism-Consumer-Protection-Guidelines-for-Prevention-and-Regulation-of-Dark-Patterns-20233-Final.pdf"
+    },
+    {
+     "t": "Legal Metrology (Packaged Commodities) Rules 2011, as amended to 13 Feb 2026",
+     "u": "https://www.khaitanco.com/sites/default/files/2026-03/Legal%20Metrology%20%28Packaged%20Commodities%29%20Rules%202011.pdf"
+    },
+    {
+     "t": "IBC Law: E-Commerce Rules 2020 text",
+     "u": "https://ibclaw.in/consumer-protection-e-commerce-rules-2020/"
+    }
+   ],
+   "updated": "2026-11-25",
+   "id": "sl3",
+   "verified": "2026-12-07"
+  }
+ ],
+ "glossary": [
+  {
+   "term": "Go-to-market (GTM)",
+   "aliases": [
+    "go-to-market",
+    "GTM"
+   ],
+   "plain": "Your plan for reaching paying customers: who you sell to first, what you tell them, where you find them, who does the selling and what you charge.",
+   "hl": true,
+   "id": "gtm"
+  },
+  {
+   "term": "Ideal customer profile (ICP)",
+   "aliases": [
+    "ideal customer profile",
+    "ICP"
+   ],
+   "plain": "A description of the customer who needs your product most and can pay for it, such as 'clinics with 5 to 20 doctors in tier-2 cities'.",
+   "hl": true,
+   "id": "icp"
+  },
+  {
+   "term": "Beachhead market",
+   "aliases": [
+    "beachhead"
+   ],
+   "plain": "The first small market you aim to win completely before expanding, like landing on one beach before moving inland.",
+   "hl": true,
+   "id": "beachhead"
+  },
+  {
+   "term": "Product-led growth",
+   "aliases": [
+    "product-led",
+    "product-led growth"
+   ],
+   "plain": "A way of selling where people try the product themselves (free trial or free plan) and upgrade without talking to a salesperson.",
+   "hl": true,
+   "id": "product-led"
+  },
+  {
+   "term": "Customer acquisition cost (CAC)",
+   "aliases": [
+    "CAC",
+    "customer acquisition cost"
+   ],
+   "plain": "What you spend on marketing and sales to win one new paying customer.",
+   "hl": true,
+   "id": "cac"
+  },
+  {
+   "term": "Lifetime value (LTV)",
+   "aliases": [
+    "LTV",
+    "lifetime value"
+   ],
+   "plain": "The total profit you expect from one customer over the whole time they stay with you. It should be well above CAC.",
+   "hl": true,
+   "id": "ltv"
+  },
+  {
+   "term": "Mood board",
+   "aliases": [
+    "mood board",
+    "mood boards"
+   ],
+   "plain": "A collection of colours, images and type that sets the look and feeling of a brand or campaign before design work starts.",
+   "hl": true,
+   "id": "mood-board"
+  }
+ ],
+ "palettes": [
+  {
+   "order": 1,
+   "brand": "Rolex",
+   "title": "Crown green and gold",
+   "mood": "Heritage, permanence, quiet authority. Deep green carries the weight; gold is used sparingly, like a hallmark.",
+   "swatches": [
+    {
+     "name": "Rolex green",
+     "hex": "#006039",
+     "role": "Primary",
+     "basis": "Widely cited third-party value (≈ PMS 3425 C); Rolex does not publish hex codes"
+    },
+    {
+     "name": "Crown gold",
+     "hex": "#A37E2C",
+     "role": "Accent",
+     "basis": "Widely cited third-party value; not published by Rolex"
+    },
+    {
+     "name": "Deep forest",
+     "hex": "#0B241A",
+     "role": "Background",
+     "basis": "My approximation for dark surfaces, not a Rolex colour"
+    },
+    {
+     "name": "Dial ivory",
+     "hex": "#F4F1E8",
+     "role": "Text",
+     "basis": "My approximation, not a Rolex colour"
+    }
+   ],
+   "use": "Positioning that sells trust and longevity: wealth and finance products, premium professional services, anything priced as a long-term asset. Let green dominate and keep gold below about 10% of the layout.",
+   "guardrail": "The crown device and the ROLEX wordmark are registered trademarks. In watches and jewellery, green with gold is strongly associated with Rolex, so using it there risks a passing-off claim. In unrelated industries take the mood, never the crown, wordmark or typography.",
+   "basis": "Rolex publishes no colour codes. Green and gold are commonly cited third-party values; the dark and light tones are my own approximations.",
+   "src": [
+    {
+     "t": "Bob's Watches: Rolex logo colours",
+     "u": "https://bobswatches.com/rolex-blog/?p=3500"
+    }
+   ],
+   "id": "rolex"
+  },
+  {
+   "order": 2,
+   "brand": "Rolls-Royce",
+   "title": "Purple Spirit",
+   "mood": "Nocturnal, majestic, bespoke. A night-like purple instead of black, with metallic rose gold kept for rare printed moments.",
+   "swatches": [
+    {
+     "name": "Purple Spirit",
+     "hex": "#2A1438",
+     "role": "Background",
+     "basis": "Name published by Rolls-Royce (2020 identity); hex is my approximation, no official value published"
+    },
+    {
+     "name": "Rose gold",
+     "hex": "#B76E79",
+     "role": "Accent",
+     "basis": "Name published (used only in print); hex is my approximation"
+    },
+    {
+     "name": "Noir",
+     "hex": "#0B0B0D",
+     "role": "Surface",
+     "basis": "My approximation of the Black Badge noir imagery"
+    },
+    {
+     "name": "Moonlight",
+     "hex": "#EFEAF2",
+     "role": "Text",
+     "basis": "My approximation, not a Rolls-Royce colour"
+    }
+   ],
+   "use": "Ultra-premium or made-to-order offers where scarcity and personalisation are the product. Use the purple as the environment, not as decoration, and keep the accent for invitations, certificates or a single call to action.",
+   "guardrail": "The Spirit of Ecstasy, the double-R monogram and the Rolls-Royce name are protected marks. Never use them or a look-alike figurine; a purple-and-rose-gold scheme alone in a different industry is inspiration, not imitation.",
+   "basis": "Pentagram and Rolls-Royce published the names 'Purple Spirit' and rose gold in August 2020 but no colour values; all hex codes here are approximations.",
+   "src": [
+    {
+     "t": "Pentagram: Rolls-Royce identity",
+     "u": "https://www.pentagram.com/work/rolls-royce-3"
+    },
+    {
+     "t": "Rolls-Royce press release, 25 Aug 2020",
+     "u": "https://www.press.rolls-roycemotorcars.com/rolls-royce-motor-cars-pressclub/article/detail/T0314766EN/rolls-royce-announces-new-brand-identity"
+    }
+   ],
+   "id": "rolls-royce"
+  },
+  {
+   "order": 3,
+   "brand": "Blank Street",
+   "title": "Greens from 6 AM to 6 PM",
+   "mood": "Everyday, friendly, quick. One signature green plus lighter and deeper greens that shift with the time of day, on a warm off-white.",
+   "swatches": [
+    {
+     "name": "Blank Street Green",
+     "hex": "#2F6E4B",
+     "role": "Primary",
+     "basis": "Name published by Blank Street; hex is my approximation"
+    },
+    {
+     "name": "6 AM Green",
+     "hex": "#CFE3C8",
+     "role": "Surface",
+     "basis": "Name published by Wolff Olins; hex is my approximation"
+    },
+    {
+     "name": "6 PM Green",
+     "hex": "#1E3F2D",
+     "role": "Accent",
+     "basis": "Name published by Wolff Olins; hex is my approximation"
+    },
+    {
+     "name": "Shop white",
+     "hex": "#FFFDFC",
+     "role": "Background",
+     "basis": "Exact value from the theme-color tag on blankstreet.com"
+    },
+    {
+     "name": "Ink",
+     "hex": "#18231C",
+     "role": "Text",
+     "basis": "My approximation"
+    }
+   ],
+   "use": "High-frequency consumer brands, cafés, D2C and apps used daily. Borrow the system idea: one hero colour plus a family of shades named after moments in the customer's day, so every seasonal campaign looks different yet stays on-brand.",
+   "guardrail": "Green is crowded in coffee. Don't copy Blank Street's logo symbol, cup design or store fronts; build your own mark and name your shades after your own customer moments.",
+   "basis": "Wolff Olins named the shades (6 AM Green to 6 PM Green) but published no values. Only the off-white is an exact value, taken from blankstreet.com.",
+   "src": [
+    {
+     "t": "Wolff Olins: Blank Street",
+     "u": "https://wolffolins.com/work/blank-street"
+    },
+    {
+     "t": "Blank Street: brand refresh",
+     "u": "https://www.blankstreet.com/brand-refresh"
+    }
+   ],
+   "id": "blank-street"
+  },
+  {
+   "order": 4,
+   "brand": "Erewhon",
+   "title": "Wellness market",
+   "mood": "Aspirational wellness: clean, natural and premium. Dark green and soft linen tones feel like produce, paper bags and good light.",
+   "swatches": [
+    {
+     "name": "Market green",
+     "hex": "#1F3A2B",
+     "role": "Primary",
+     "basis": "My approximation of the logo green; no official value published"
+    },
+    {
+     "name": "Linen",
+     "hex": "#EDE6D6",
+     "role": "Background",
+     "basis": "My approximation"
+    },
+    {
+     "name": "Sage",
+     "hex": "#A9B89A",
+     "role": "Surface",
+     "basis": "My approximation"
+    },
+    {
+     "name": "Charcoal",
+     "hex": "#1A1A18",
+     "role": "Text",
+     "basis": "My approximation"
+    },
+    {
+     "name": "Citrus",
+     "hex": "#E8B23A",
+     "role": "Accent",
+     "basis": "My own accent suggestion, not an Erewhon colour"
+    }
+   ],
+   "use": "Premium food, wellness and organic products, and merch or collaboration drops that turn customers into walking ads. Pair the palette with natural textures and generous white space.",
+   "guardrail": "The Erewhon name and logo are its own. Health claims on food and wellness products are heavily regulated in India; the palette can signal 'clean', but every health claim still needs proof (see Volume X).",
+   "basis": "Erewhon publishes no palette. All values are approximations of the look.",
+   "src": [
+    {
+     "t": "Highsnobiety: luxury grocers case study",
+     "u": "https://highsnobiety.com/p/luxury-grocers-a-case-study"
+    }
+   ],
+   "id": "erewhon"
+  },
+  {
+   "order": 5,
+   "brand": "igloo",
+   "title": "Night ice",
+   "mood": "Futuristic, immersive, calm tech. Deep night, frosted glass and a cold cyan glow; the look this app is built on.",
+   "swatches": [
+    {
+     "name": "Night",
+     "hex": "#05080D",
+     "role": "Background",
+     "basis": "Exact value used in this app's igloo-inspired theme"
+    },
+    {
+     "name": "Frost",
+     "hex": "#EAF4FA",
+     "role": "Text",
+     "basis": "Exact value used in this app"
+    },
+    {
+     "name": "Ice cyan",
+     "hex": "#8FE8FF",
+     "role": "Primary",
+     "basis": "Exact value used in this app"
+    },
+    {
+     "name": "Deep cyan",
+     "hex": "#2BB8E0",
+     "role": "Surface",
+     "basis": "Exact value used in this app"
+    },
+    {
+     "name": "Aurora",
+     "hex": "#B59CFF",
+     "role": "Accent",
+     "basis": "Exact value used in this app"
+    }
+   ],
+   "use": "Deep-tech, AI, crypto and developer products, launch pages and dashboards. Dark backgrounds with one luminous accent make data and 3D visuals stand out; monospace labels add a HUD feel.",
+   "guardrail": "igloo.inc's site (Awwwards Site of the Year 2024) belongs to Igloo Inc, the parent of Pudgy Penguins. Its 3D scenes, characters and penguin IP are protected; borrow the mood, not the assets.",
+   "basis": "igloo.inc publishes no palette. These are the exact colours this app uses for its igloo-inspired look.",
+   "src": [
+    {
+     "t": "Awwwards: Site of the Year 2024",
+     "u": "https://www.awwwards.com/annual-awards-2024/site-of-the-year"
+    }
+   ],
+   "id": "igloo"
+  }
+ ]
+}

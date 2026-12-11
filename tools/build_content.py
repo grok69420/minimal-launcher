@@ -11,8 +11,11 @@ document with that id, so app-only fields such as a lesson's "plain" summary sur
 {
   "date": "2026-11-26",
   "upserts": [ {"c": "updates", "id": "u-2026-11-26-x", "data": { ...full document... }} ],
-  "meta": {"lastChecked": "2026-11-26"}            # optional
+  "meta": {"lastChecked": "2026-11-26"},           # optional
+  "deletes": [ {"c": "lessons", "id": "gtm1"} ]     # optional; applied after this patch's upserts
 }
+Deleted items stay deleted unless a LATER patch upserts them again. Keep a copy of anything you
+delete under archive/ (outside patches/).
 """
 import glob, json, os, re, sys, time
 
@@ -68,6 +71,12 @@ def main(base_path, patch_dir, out_path):
                 # Shallow merge: fields the patch leaves out (e.g. the app-only "plain" summary) are kept.
                 if old.get("id") == i: items[k] = {**old, **d}; break
             else: items.append(d)
+        for x in patch.get("deletes", []):
+            c, i = (x or {}).get("c"), (x or {}).get("id")
+            if c not in COLLS or not isinstance(i, str) or not i:
+                err(f"{p}: bad delete {str(x)[:120]}"); continue
+            n = len(lib[c]); lib[c] = [d for d in lib[c] if d.get("id") != i]
+            if len(lib[c]) == n: err(f"{p}: delete {c}/{i}: no such item")
         if isinstance(patch.get("meta"), dict):
             lib.setdefault("meta", {}).update(patch["meta"])
 
