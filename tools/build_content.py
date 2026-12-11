@@ -123,6 +123,30 @@ def main(base_path, patch_dir, out_path):
     for c, n in {"modules": 8, "lessons": 30, "cases": 15, "quiz": 20, "glossary": 100}.items():
         if len(lib[c]) < n: err(f"{c}: only {len(lib[c])} items; refusing to publish a shrunken library")
 
+    # Hard integrity checks (11 Dec 2026). Mirrored by the app's ContentIntegrityTest.
+    now = time.strftime("%Y-%m-%d")
+    owner = {}
+    for t in lib["glossary"]:
+        for w in {str(t.get("term", "")).strip().lower(), *[str(a).strip().lower() for a in t.get("aliases") or []]} - {""}:
+            if w in owner and owner[w] != t.get("id"): err(f"glossary: word '{w}' belongs to both {owner[w]} and {t.get('id')} (a tap could open the wrong meaning)")
+            owner.setdefault(w, t.get("id"))
+    deck = {}
+    for c in ("lessons", "cases", "gaps", "traps", "stories", "quiz", "updates"):
+        for d in lib[c]:
+            if d.get("id") in deck: err(f"{c}/{d.get('id')}: id also used in {deck[d['id']]}")
+            deck.setdefault(d.get("id"), c)
+    for d in lib["quiz"]:
+        o = [str(x).strip().lower() for x in d.get("opts") or []]
+        if len(o) < 3 or "" in o or len(set(o)) != len(o): err(f"quiz/{d.get('id')}: needs 3+ distinct, non-blank options")
+        if not str(d.get("why", "")).strip(): err(f"quiz/{d.get('id')}: missing explanation (why)")
+    for d in lib["cases"]:
+        if d.get("sk") not in ("good", "narrowed", "overruled", "pending"): err(f"cases/{d.get('id')}: sk must be good|narrowed|overruled|pending")
+    for c in ("cases", "gaps", "lessons"):
+        for d in lib[c]:
+            if DATE.match(str(d.get("verified", ""))) and d["verified"] > now: err(f"{c}/{d.get('id')}: verified date is in the future")
+    for d in lib["updates"]:
+        if DATE.match(str(d.get("date", ""))) and d["date"] > now: err(f"updates/{d.get('id')}: date is in the future")
+
     # Source-quality checks (audit 25 Nov 2026). Warnings by default; set STRICT=1 to block publishing on them.
     warns = []
     for c in ("cases", "gaps", "lessons"):

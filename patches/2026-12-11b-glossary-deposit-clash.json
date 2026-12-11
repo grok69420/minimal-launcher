@@ -1,0 +1,1 @@
+{"date":"2026-12-11","note":"'deposit' was an alias of both 'deposit' and 'earnest-money'; tapping the word could open either. Keep it on 'deposit' only.","upserts":[{"c":"glossary","id":"earnest-money","data":{"aliases":["earnest money"]}}]}
