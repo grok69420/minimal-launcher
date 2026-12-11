@@ -75,8 +75,13 @@ jobs:
               old=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('rev',0))" app/src/main/assets/content.json)
               echo "published library rev $new, bundled rev $old"
               if [ "$new" -gt "$old" ]; then cp "$RUNNER_TEMP/lib/content.json" app/src/main/assets/content.json; echo "Bundled published library."; fi
+              now=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('rev',0))" app/src/main/assets/content.json)
+              # Rule: the library inside the APK is exactly the published one.
+              if [ "$now" != "$new" ] || ! cmp -s "$RUNNER_TEMP/lib/content.json" app/src/main/assets/content.json; then
+                echo "::error::Bundled library (rev $now) is not the published library (rev $new)."; exit 1
+              fi
             else
-              echo "::warning::Published library signature did not verify; keeping the copy in the repo."
+              echo "::error::Published library signature did not verify with the app key; refusing to build."; exit 1
             fi
           else
             echo "No published library yet; bundling the copy in the repo."

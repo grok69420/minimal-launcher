@@ -179,4 +179,89 @@ class AppFlowTest {
         scrollTo(hasTestTag("branch_foundations"))
         assertTrue(rule.onAllNodes(hasText("✓ What counts as a ‘startup’: the DPIIT 2026 framework")).fetchSemanticsNodes().isNotEmpty())
     }
+
+    private val lib by lazy {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        com.abhi.startuplaw.data.Library.parse(ctx.assets.open("content.json").bufferedReader().readText())!!
+    }
+
+    private fun gone(text: String, ignoreCase: Boolean = true) =
+        rule.onAllNodes(hasText(text, substring = true, ignoreCase = ignoreCase)).fetchSemanticsNodes().isEmpty()
+
+    /** Opens EVERY case and EVERY loophole in the library: none may be blank, crash, or miss its sections. */
+    @Test
+    fun everyCaseAndLoopholeOpens() {
+        waitTag("open_search", 30_000)
+        tab("cases"); waitTag("list")
+        val failed = mutableListOf<String>()
+        lib.casesSorted.forEach { c ->
+            runCatching {
+                tapTag("case_${c.id}")
+                waitText("HELD", 8_000)
+                waitText(c.name, 8_000)
+                back(); waitTag("case_${c.id}", 8_000)
+            }.onFailure { failed += "case ${c.id}: ${it.message?.take(80)}"; runCatching { tab("cases") } }
+        }
+        tab("home"); waitTag("open_search"); top()
+        tapText("Loopholes")
+        lib.gapsSorted.forEach { g ->
+            runCatching {
+                tapTag("gap_${g.id}")
+                waitText("HOW IT WAS CLOSED", 8_000)
+                back(); waitTag("gap_${g.id}", 8_000)
+            }.onFailure { failed += "loophole ${g.id}: ${it.message?.take(80)}" }
+        }
+        shot("30-every-item-opened")
+        assertTrue("items that did not open (${failed.size}): $failed", failed.isEmpty())
+    }
+
+    /** Undo, empty states, hostile input and rapid taps. */
+    @Test
+    fun edgeCasesHoldUp() {
+        waitTag("open_search", 30_000)
+
+        // Learned can be undone, and undo really clears it.
+        tapTag("continue"); waitTag("plain")
+        tapTag("mark_learned"); waitText("✓ LEARNED — TAP TO UNDO")
+        tapTag("mark_learned"); rule.waitUntil(8_000) { gone("TAP TO UNDO") }
+        back(); waitTag("open_search")
+
+        // Search: nonsense gives a clear empty state; hostile input does not crash.
+        tapTag("open_search"); waitTag("search_field")
+        rule.onNodeWithTag("search_field").performTextInput("zzzzqqqxx")
+        rule.waitUntil(8_000) { !gone("No matches") }
+        shot("31-search-empty")
+        rule.onNodeWithTag("search_field").performTextInput(" ((( \\ .* 😀 ई-कॉमर्स " + "x".repeat(400))
+        rule.waitForIdle()
+        back(); waitTag("open_search")
+
+        // Tutor with an empty question does not crash or open anything.
+        tapText("Tutor"); waitTag("tutor_field")
+        runCatching { rule.onNodeWithTag("tutor_find").tap() } // may be disabled while empty: either way, no crash
+        rule.waitForIdle()
+        back(); waitTag("open_search")
+
+        // 40 rapid tab switches end on the right tab with the app still responsive.
+        val routes = listOf("cases", "playbook", "practice", "map", "home")
+        repeat(40) { rule.onNodeWithTag("tab_${routes[it % routes.size]}").tap() }
+        rule.waitForIdle()
+        waitTag("open_search")
+        tab("cases"); waitTag("case_tiger-global-2026")
+        shot("32-after-rapid-tabs")
+
+        // Quiz: answering every question in one sitting never crashes and never repeats a question.
+        tab("practice"); waitTag("quiz_question")
+        val seen = mutableSetOf<String>()
+        repeat(minOf(lib.quiz.size, 60)) {
+            if (rule.onAllNodesWithTag("quiz_question").fetchSemanticsNodes().isEmpty()) return@repeat
+            val q = rule.onNodeWithTag("quiz_question").fetchSemanticsNode().config
+                .getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.joinToString { it.text }
+            if (q.isNotBlank()) assertTrue("question repeated in one round: $q", seen.add(q))
+            if (rule.onAllNodesWithTag("opt_0").fetchSemanticsNodes().isEmpty()) return@repeat
+            rule.onNodeWithTag("opt_0").tap(); rule.waitForIdle()
+            if (rule.onAllNodesWithTag("quiz_next").fetchSemanticsNodes().isEmpty()) return@repeat
+            tapTag("quiz_next")
+        }
+        shot("33-quiz-run")
+    }
 }
