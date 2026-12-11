@@ -26,8 +26,10 @@ class CoreTest {
     private val lib = Library.parse(text)!!
 
     @Test fun bundledLibraryIsComplete() {
-        assertEquals(12, lib.modules.size)
-        assertTrue(listOf("gtm", "ip", "marketing", "sales").all { m -> lib.lessonsByModule[m].orEmpty().size >= 3 })
+        assertEquals(9, lib.modules.size)
+        // Law-only scope (11 Dec 2026): marketing, sales and go-to-market volumes moved out.
+        assertTrue(listOf("gtm", "marketing", "sales").none { m -> lib.modules.any { it.id == m } })
+        assertTrue(lib.lessonsByModule["ip"].orEmpty().size >= 3)
         assertTrue(lib.glossary.size >= 150)
         assertEquals("basics", lib.lessonsInOrder.first().module)
         assertTrue(lib.lessons.all { it.plain.isNotBlank() })
@@ -152,20 +154,6 @@ class CoreTest {
         assertEquals("sweat-equity", t.substring(r.first, r.last + 1))
         assertEquals("Investors want vetoes.", com.abhi.startuplaw.data.Glossary.sentenceAt(t, 40))
         assertNull(com.abhi.startuplaw.data.Glossary.wordAt(t, 34))
-    }
-
-    @Test fun moodBoardsAreHonestAndValid() {
-        assertTrue(lib.palettes.size >= 5)
-        lib.palettes.forEach { p ->
-            assertTrue(p.id, p.basis.isNotBlank() && p.guardrail.isNotBlank() && p.swatches.size >= 3)
-            p.swatches.forEach { s -> assertTrue("${p.id}/${s.name}", s.argb != null && s.basis.isNotBlank()) }
-        }
-        // Malformed colours are dropped, never crash a screen.
-        val bad = Library.parse(text.replaceFirst("\"#006039\"", "\"green\""))!!
-        assertTrue(bad.palettes.first { it.id == "rolex" }.swatches.none { it.name == "Rolex green" })
-        assertEquals(0xFF006039L, lib.palettes.first { it.id == "rolex" }.swatches.first().argb)
-        // Mood boards are searchable.
-        assertTrue(SearchIndex(lib).search("Purple Spirit").any { it.kind == com.abhi.startuplaw.data.Kind.Palette && it.id == "rolls-royce" })
     }
 
     @Test fun oldProgressWithGameFieldsStillLoads() {

@@ -139,7 +139,6 @@ fun routeFor(kind: Kind, id: String): String = when (kind) {
     Kind.Update -> "updates"
     Kind.Quiz -> "practice"
     Kind.Term -> "glossary"
-    Kind.Palette -> "playbook?tab=2&focus=$id"
 }
 
 @Composable

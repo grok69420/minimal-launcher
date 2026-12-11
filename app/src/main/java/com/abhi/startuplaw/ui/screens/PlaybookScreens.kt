@@ -69,21 +69,20 @@ import com.abhi.startuplaw.ui.theme.Mono
 @Composable
 fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: String?, go: (String) -> Unit) {
     val prog by vm.progress.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, 2)) }
+    var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, 1)) }
     var open by rememberSaveable { mutableStateOf(focus) }
     val state = rememberLazyListState()
     LaunchedEffect(focus) {
         if (focus != null) {
-            val i = if (tab == 2) lib.palettesSorted.indexOfFirst { it.id == focus } else lib.trapsSorted.indexOfFirst { it.id == focus }
+            val i = lib.trapsSorted.indexOfFirst { it.id == focus }
             if (i >= 0) state.scrollToItem(i + 1)
         }
     }
-    Screen(title = "Founder playbook", hud = "Stories · term sheets · mood boards", onBack = null, state = state) {
+    Screen(title = "Founder playbook", hud = "Stories · term sheets", onBack = null, state = state) {
         item(key = "tabs") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterPill("Stories · ${lib.stories.size}", tab == 0, { tab = 0 })
                 FilterPill("Term-sheet traps · ${lib.traps.size}", tab == 1, { tab = 1 })
-                if (lib.palettes.isNotEmpty()) FilterPill("Mood boards · ${lib.palettes.size}", tab == 2, { tab = 2 })
             }
         }
         if (tab == 0) {
@@ -102,7 +101,7 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
                     Pill(s.outcome, statusColor(s.outcome))
                 }
             }
-        } else if (tab == 1) {
+        } else {
             item(key = "t-check") {
                 val n = lib.traps.count { it.id in prog.traps }
                 FrostCard(Modifier.animateItem().fillMaxWidth().testTag("trap_checklist"), accent = Ice.Mint) {
@@ -118,14 +117,6 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
             }
             items(lib.trapsSorted, key = { "t-" + it.id }) { t ->
                 TrapCard(t, expanded = open == t.id, checked = t.id in prog.traps, onCheck = { vm.toggleTrap(t.id) }, modifier = Modifier.animateItem()) { open = if (open == t.id) null else t.id }
-            }
-        } else {
-            items(lib.palettesSorted, key = { "p-" + it.id }) { p ->
-                PaletteCard(p, expanded = open == p.id, Modifier.animateItem()) { open = if (open == p.id) null else p.id }
-            }
-            item(key = "p-note") {
-                Text("Inspiration for your own strategy decks and mood boards. Brand names, logos and signature looks belong to their owners; see Volume IX before using a look in the same market.",
-                    style = MaterialTheme.typography.bodyMedium, color = Ice.Dim, modifier = Modifier.animateItem().padding(top = 4.dp))
             }
         }
     }

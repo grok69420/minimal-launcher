@@ -100,10 +100,7 @@ class AppFlowTest {
         back(); waitTag("lesson_f1")
         back(); waitTag("open_search")
 
-        // New volumes: GTM, IP, marketing, sales
-        tapTag("vol_gtm"); waitTag("lesson_gtm2"); shot("05c-volume-gtm")
-        tapTag("lesson_gtm2"); waitText("Pricing, discounts and competition law"); shot("05d-lesson-pricing")
-        back(); waitTag("lesson_gtm2"); back(); waitTag("vol_gtm")
+        // IP volume
         tapTag("vol_ip"); waitTag("lesson_ip2"); tapTag("lesson_ip2"); waitText("Patents for software, AI and medicines"); shot("05e-lesson-patents")
         back(); waitTag("lesson_ip2"); back(); waitTag("vol_ip")
         top(); waitTag("open_search")
@@ -122,13 +119,6 @@ class AppFlowTest {
         back(); waitTag("tab_playbook")
         scrollTo(hasText("Term-sheet traps ·", substring = true)); rule.onNodeWithText("Term-sheet traps ·", substring = true).tap(); rule.waitForIdle()
         tapTag("trap_participating-pref"); waitText("ASK FOR INSTEAD"); shot("10-trap-open")
-        // Mood boards: open one, see the preview, copy a colour
-        scrollTo(hasText("Mood boards ·", substring = true)); rule.onNodeWithText("Mood boards ·", substring = true).tap(); rule.waitForIdle()
-        waitTag("palette_rolls-royce"); shot("10b-mood-boards")
-        tapTag("palette_rolex"); waitText("A headline in this mood"); shot("10c-mood-board-open")
-        tapTag("swatch_006039"); waitText("COPIED"); shot("10d-colour-copied")
-        scrollTo(hasText("LEGAL GUARDRAIL")); shot("10e-mood-board-guardrail")
-
         // Practice: quiz + flashcards
         tab("practice"); waitTag("quiz_question"); shot("11-quiz")
         rule.onNodeWithTag("opt_0").tap(); rule.waitForIdle()
