@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useCallback, useRef, useMemo} from 'react';
+import React, {memo, useState, useEffect, useCallback, useRef, useMemo} from 'react';
 import {
   View,
   Text,
@@ -13,15 +13,13 @@ import {GestureDetector, FlatList} from 'react-native-gesture-handler';
 import {useSwipeDownToClose} from '../utils/gestures';
 import {TOP_ZONE_SHARE} from '../utils/motion';
 import {
-  getInstalledApps,
-  getBlockedApps,
-  setBlockedApps,
   blockFor,
   clearTempBlock,
   getTempBlocks,
   getUsageToday,
   haptic,
 } from '../utils/nativeApi';
+import {knownApps, knownBlocked, loadApps as readApps, loadBlocked, saveBlocked as writeBlocked} from '../utils/appList';
 import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
 import {openApp, appKey} from '../utils/apps';
@@ -40,6 +38,40 @@ import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
 
 const noop = () => {};
 
+// One app in the list. memo, with plain values as props, so opening the list,
+// searching or blocking an app only redraws the rows that change.
+const AppRow = memo(function AppRow({item, isBlocked, minutes, isHidden, color, nameStyle, onOpen, onOptions}) {
+  const fg = {color};
+  const tag = [styles.tag, fg, {borderColor: color}];
+  return (
+    <View style={styles.row}>
+      <Pressable
+        onPress={() => onOpen(item)}
+        onLongPress={() => {
+          haptic('longPress');
+          onOptions(item);
+        }}
+        accessibilityRole="button"
+        accessibilityHint={isBlocked ? 'Blocked app' : undefined}
+        style={[styles.rowMain, item.inFolder && styles.indent, isBlocked && styles.dim]}>
+        <Text style={[styles.appName, nameStyle, fg]} numberOfLines={1}>
+          {item.appName}
+        </Text>
+        {isBlocked ? <Text style={tag}>{minutes ? `${minutes} min` : 'Blocked'}</Text> : null}
+        {item.work ? <Text style={tag}>Work</Text> : null}
+        {isHidden ? <Text style={tag}>Hidden</Text> : null}
+      </Pressable>
+      <Pressable
+        onPress={() => onOptions(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`Options for ${item.appName}`}
+        style={styles.more}>
+        <Text style={[styles.moreText, fg]}>···</Text>
+      </Pressable>
+    </View>
+  );
+});
+
 export default function AppDrawerScreen({
   navigate,
   // Runs an action after asking for the PIN, if one is set.
@@ -51,16 +83,18 @@ export default function AppDrawerScreen({
   // false while the list is slid away under the home screen: it stays
   // mounted so opening it is instant.
   visible = true,
+  // Changes each minute while the list is open, so timed blocks count down.
+  now = null,
   // How far the list is slid down (0 = open). App owns it so the home
   // screen's swipe up can drag the list in.
   drawerY,
   dragging,
 }) {
-  const [rawApps, setApps] = useState([]);
+  const [rawApps, setApps] = useState(knownApps);
   const [showHidden, setShowHidden] = useState(false);
-  const [blocked, setBlocked] = useState(new Set());
+  const [blocked, setBlocked] = useState(() => new Set(knownBlocked()));
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !knownApps().length);
   const [sheetApp, setSheetApp] = useState(null);
   const [openFolder, setOpenFolder] = useState(null);
   const [folderSheetId, setFolderSheetId] = useState(null);
@@ -68,7 +102,14 @@ export default function AppDrawerScreen({
   const loadTemp = useCallback(() => {
     if (typeof getTempBlocks !== 'function') return;
     getTempBlocks()
-      .then(t => setTemp(t || {}))
+      .then(t => {
+        const next = t || {};
+        const pkgs = Object.keys(next);
+        // The same blocks as before: nothing to redraw.
+        setTemp(old =>
+          pkgs.length === Object.keys(old).length && pkgs.every(p => old[p] === next[p]) ? old : next,
+        );
+      })
       .catch(reportTo('drawer.temp'));
   }, []);
   // Apps blocked only while the current mode is on.
@@ -88,10 +129,12 @@ export default function AppDrawerScreen({
   const tempUntil = pkg => (temp[pkg] > Date.now() ? temp[pkg] : 0);
 
   const loadApps = useCallback(() => {
-    Promise.all([getInstalledApps(), getBlockedApps()])
+    Promise.all([readApps(), loadBlocked()])
       .then(([appList, blockedList]) => {
         setApps(appList);
-        setBlocked(new Set(blockedList));
+        setBlocked(old =>
+          old.size === blockedList.length && blockedList.every(p => old.has(p)) ? old : new Set(blockedList),
+        );
       })
       .catch(reportTo('drawer.load'))
       .finally(() => setLoading(false));
@@ -151,7 +194,7 @@ export default function AppDrawerScreen({
     (next, where) => {
       const prev = blocked;
       setBlocked(next);
-      return setBlockedApps([...next]).then(
+      return writeBlocked([...next]).then(
         () => true,
         e => {
           setBlocked(prev);
@@ -322,39 +365,16 @@ export default function AppDrawerScreen({
       const isBlocked =
         blocked.has(item.packageName) || inMode.has(item.packageName) || !!until;
       return (
-        <View style={styles.row}>
-          <Pressable
-            onPress={() => open(item)}
-            onLongPress={() => {
-              haptic('longPress');
-              setSheetApp(item);
-            }}
-            accessibilityRole="button"
-            accessibilityHint={isBlocked ? 'Blocked app' : undefined}
-            style={[styles.rowMain, item.inFolder && styles.indent, isBlocked && styles.dim]}>
-            <Text style={[styles.appName, nameStyle, fg]} numberOfLines={1}>
-              {item.appName}
-            </Text>
-            {isBlocked ? (
-              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>
-                {until ? `${minutesLeft(until)} min` : 'Blocked'}
-              </Text>
-            ) : null}
-            {item.work ? (
-              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Work</Text>
-            ) : null}
-            {hiddenSet.has(item.packageName) ? (
-              <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>Hidden</Text>
-            ) : null}
-          </Pressable>
-          <Pressable
-            onPress={() => setSheetApp(item)}
-            accessibilityRole="button"
-            accessibilityLabel={`Options for ${item.appName}`}
-            style={styles.more}>
-            <Text style={[styles.moreText, fg]}>···</Text>
-          </Pressable>
-        </View>
+        <AppRow
+          item={item}
+          isBlocked={isBlocked}
+          minutes={until ? minutesLeft(until) : 0}
+          isHidden={hiddenSet.has(item.packageName)}
+          color={mode.panelFg}
+          nameStyle={nameStyle}
+          onOpen={open}
+          onOptions={setSheetApp}
+        />
       );
     },
     [blocked, inMode, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
@@ -400,6 +420,7 @@ export default function AppDrawerScreen({
         }}
         scrollEventThrottle={16}
         data={listData}
+        extraData={now}
         keyExtractor={item => (item.type === 'folder' ? `folder:${item.folder.id}` : appKey(item))}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
