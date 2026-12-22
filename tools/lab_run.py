@@ -1,7 +1,8 @@
 """Developer tool: finds where best quality and speed meet. Runs the same clips through several
 painter settings, measures time, left-over people and how far each result is from the slowest,
 best one (the film painter on every frame, normal attention), then uploads a short report and
-pictures and prints ONE link to paste to Claude.
+pictures and prints ONE link to paste to Claude. Only results of the built-in stock clips are
+uploaded (the link is public); with your own clips everything stays in /content/lab.
 python tools/lab_run.py [seconds_per_clip] [clip_url ...]"""
 import glob
 import json
@@ -19,6 +20,7 @@ sys.path.insert(0, HERE)
 import remove_people as rp  # noqa: E402
 
 SECS = float(sys.argv[1]) if len(sys.argv) > 1 else 10
+OWN_CLIPS = bool(sys.argv[2:])  # maybe private: never uploaded
 CLIPS = sys.argv[2:] or [  # free Mixkit stock clips (Mixkit licence), several people each
     "https://assets.mixkit.co/videos/4640/4640-1080.mp4",
     "https://assets.mixkit.co/videos/46874/46874-1080.mp4",
@@ -127,6 +129,8 @@ for ci, url in enumerate(CLIPS):
 
 
 def upload(path):
+    if OWN_CLIPS:
+        return f"(not uploaded: {path})"
     try:
         r = subprocess.run(["curl", "-s", "-F", "reqtype=fileupload", "-F", f"fileToUpload=@{path}",
                             "https://catbox.moe/user/api.php"], capture_output=True, text=True, timeout=300)
@@ -153,4 +157,5 @@ rep = "\n".join(lines)
 open(f"{LAB}/report.md", "w").write(rep)
 print("\n" + rep[:4000])
 link = upload(f"{LAB}/report.md")
-print("\n" + "=" * 70 + f"\n  PASTE THIS LINK TO CLAUDE:  {link}\n" + "=" * 70, flush=True)
+what = "YOUR OWN CLIPS - NOTHING UPLOADED, REPORT IS ABOVE" if OWN_CLIPS else f"PASTE THIS LINK TO CLAUDE:  {link}"
+print("\n" + "=" * 70 + f"\n  {what}\n" + "=" * 70, flush=True)

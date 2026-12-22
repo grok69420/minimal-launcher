@@ -15,6 +15,7 @@ Short clips and long videos (music videos, presentations, scene compilations):
 import contextlib
 import fcntl
 import glob
+import hashlib
 import json
 import math
 import os
@@ -323,11 +324,25 @@ def fetch_link(url, dest_dir):
     direct link) so a video can be used without uploading it. Returns the local file path."""
     url = url.strip()
     os.makedirs(dest_dir, exist_ok=True)
-    key = re.sub(r"[^A-Za-z0-9]+", "_", url)[-80:]
-    done = glob.glob(os.path.join(dest_dir, key + ".*"))
-    done = [f for f in done if not f.endswith((".part", ".ytdl"))]
-    if done:
-        return done[0]
+    # (the hash keeps links apart that end the same; the .ok file is written only after a complete
+    # download, so a piece left by an interrupted one is never taken for the finished video)
+    key = re.sub(r"[^A-Za-z0-9]+", "_", url)[-60:] + "_" + hashlib.sha256(url.encode()).hexdigest()[:12]
+    ok = os.path.join(dest_dir, key + ".ok")
+    if os.path.exists(ok):
+        with open(ok) as f:
+            done = os.path.join(dest_dir, os.path.basename(f.read().strip()))
+        if os.path.isfile(done):
+            return done
+    for f in glob.glob(os.path.join(dest_dir, key + ".*")):
+        if not f.endswith((".part", ".ytdl")):  # (those let the download go on where it stopped)
+            os.remove(f)
+
+    def finished(path):
+        with open(ok + ".tmp", "w") as f:
+            f.write(os.path.basename(path))
+        os.replace(ok + ".tmp", ok)
+        return path
+
     m = re.search(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:export=download&)?id=)([\w-]+)", url)
     errors = []
     if m:
@@ -336,7 +351,7 @@ def fetch_link(url, dest_dir):
             subprocess.run([sys.executable, "-m", "gdown", "-q", "--fuzzy", url, "-O", out + ".part"],
                            check=True, capture_output=True, text=True, timeout=3600)
             os.replace(out + ".part", out)
-            return out
+            return finished(out)
         except Exception as e:
             errors.append(f"gdown: {getattr(e, 'stderr', '') or e}")
     if "dropbox.com" in url:
@@ -349,9 +364,10 @@ def fetch_link(url, dest_dir):
         if r.returncode != 0:
             raise RuntimeError(r.stderr.strip()[-400:])
         done = [f for f in glob.glob(os.path.join(dest_dir, key + ".*"))
-                if not f.endswith((".part", ".ytdl"))]
+                if not f.endswith((".part", ".ytdl", ".ok"))
+                and not re.search(r"\.(f[\w-]+|temp)\.\w+$", f)]
         if done:
-            return done[0]
+            return finished(done[0])
     except Exception as e:
         errors.append(f"yt-dlp: {e}")
     raise RuntimeError("Could not download the video from this link. For Google Drive, set sharing "
@@ -1323,7 +1339,7 @@ MM_WEIGHTS = os.environ.get("KOP_MM_WEIGHTS", "/content/repos/minimax_weights")
 
 MM_FAST = os.environ.get("KOP_MM_FAST", "1") == "1"
 TAE = os.environ.get("KOP_TAE", "0") == "1"
-TAE_URL = "https://github.com/madebyollin/taehv/raw/main/"
+TAE_URL = "https://github.com/madebyollin/taehv/raw/9055eee0391548d1787938d040a161cbe396bf98/"
 TAE_WEIGHTS = os.environ.get("KOP_TAE_WEIGHTS", "/content/repos/taehv/taew2_1.pth")
 
 
@@ -1628,7 +1644,7 @@ class _DtypeOnly(torch.nn.Module):
 def svor_prompt_embeds(dtype=torch.bfloat16):
     """(positive, negative) prompt embeddings; computed once with the text encoder."""
     if os.path.exists(SVOR_PROMPT_CACHE):
-        d = torch.load(SVOR_PROMPT_CACHE, map_location="cpu")
+        d = torch.load(SVOR_PROMPT_CACHE, map_location="cpu", weights_only=True)
         return d["pos"].to(dtype), d["neg"].to(dtype)
     if SVOR_CODE not in sys.path:
         sys.path.insert(0, SVOR_CODE)
@@ -2592,6 +2608,30 @@ def composite(frames, final_dir, prot_dir, flags, chs, results, out_mp4, fps, lo
 
 
 # ---------------------------------------------------------------- jobs (saved, resumable)
+# Saved jobs live in Google Drive, where other people may be able to put files. A normal pickle
+# can run any program when it is opened, so only plain data and numpy arrays are accepted.
+_JOB_TYPES = {("numpy", "ndarray"), ("numpy", "dtype"), ("_codecs", "encode"),
+              ("collections", "OrderedDict"), ("builtins", "set"), ("builtins", "frozenset"),
+              ("builtins", "slice"), ("builtins", "range"), ("builtins", "complex"),
+              ("builtins", "bytearray")}
+for _m in ("numpy.core", "numpy._core"):  # the name depends on the numpy that saved the job
+    _JOB_TYPES |= {(_m + ".multiarray", "_reconstruct"), (_m + ".multiarray", "scalar"),
+                   (_m + ".numeric", "_frombuffer")}
+
+
+class _JobUnpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        if (module, name) not in _JOB_TYPES:
+            raise pickle.UnpicklingError(f"This saved job contains something that is not plain data "
+                                         f"({module}.{name}), so it was not opened.")
+        return super().find_class(module, name)
+
+
+def load_saved(f):
+    """Read a saved job file (only plain data and numpy arrays)."""
+    return _JobUnpickler(f).load()
+
+
 def _safe_name(src):
     base = re.sub(r"[^A-Za-z0-9_-]+", "_", os.path.splitext(os.path.basename(src))[0])[:40]
     return f"{base or 'video'}_{time.strftime('%Y%m%d_%H%M%S')}"
@@ -2628,7 +2668,7 @@ def _attach(st, cache_root):
     op = os.path.join(st["job_dir"], OUTLINES_FILE)
     if os.path.exists(op):
         with open(op, "rb") as f:
-            st["_segs"] = pickle.load(f)
+            st["_segs"] = load_saved(f)
     return st
 
 
@@ -2684,7 +2724,7 @@ def create_job(src, jobs_root, cache_root, start=0.0, end=0.0, preset="Best", co
 
 def load_job(job_dir, cache_root):
     with open(os.path.join(job_dir, JOB_FILE), "rb") as f:
-        st = pickle.load(f)
+        st = load_saved(f)
     st["job_dir"] = job_dir  # folder may have been moved/renamed
     return _attach(st, cache_root)
 
@@ -2694,8 +2734,9 @@ def list_jobs(jobs_root):
     for p in sorted(glob.glob(os.path.join(jobs_root, "*", JOB_FILE)), reverse=True):
         try:
             with open(p, "rb") as f:
-                st = pickle.load(f)
-        except Exception:
+                st = load_saved(f)
+        except Exception as e:
+            log(f"Skipped a saved job that could not be read: {os.path.dirname(p)} ({e})")
             continue
         d = os.path.dirname(p)
         done = sum(1 for k in range(len(st["parts"])) if _part_done_file(d, k))
@@ -3803,7 +3844,7 @@ def run_parallel(st, todo, n_w, vid_pred, img_pred, pp_dir, grow):
         if not os.path.exists(rp_):
             continue
         with open(rp_, "rb") as f:
-            r = pickle.load(f)
+            r = load_saved(f)
         for u, v in r["extra"].items():
             st.setdefault("extra", {})[u] = v
         if r["part_opts"] is not None:
