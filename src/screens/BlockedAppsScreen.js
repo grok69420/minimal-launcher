@@ -276,7 +276,7 @@ export default function BlockedAppsScreen({
         <Text style={styles.chevron}>›</Text>
       </PressScale>
 
-      <Text style={styles.listsTitle}>When to block</Text>
+      <Text style={styles.listsTitle} accessibilityRole="header">When to block</Text>
       <View style={styles.lists}>
         {LISTS.map(([key, name]) => {
           const on = key === list;
@@ -330,7 +330,7 @@ export default function BlockedAppsScreen({
           accessibilityLabel="Back">
           <Text style={styles.backText} allowFontScaling={false}>‹</Text>
         </PressScale>
-        <Text style={styles.title}>Blocklist</Text>
+        <Text style={styles.title} accessibilityRole="header">Blocklist</Text>
       </View>
 
       {loading ? (
@@ -348,7 +348,7 @@ export default function BlockedAppsScreen({
           keyExtractor={item => (item.type === 'header' ? item.id : item.packageName)}
           renderItem={({item}) => {
             if (item.type === 'header') {
-              return <Text style={styles.sectionHeader}>{item.label}</Text>;
+              return <Text style={styles.sectionHeader} accessibilityRole="header">{item.label}</Text>;
             }
             return (
               // The whole row switches it; TalkBack uses the switch.
@@ -402,8 +402,8 @@ const makeStyles = colors => StyleSheet.create({
     gap: 4,
     marginBottom: 16,
   },
-  // Same header as Settings: a 44dp back target and a large title.
-  backBtn: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  // Same header as Settings: a 48dp back target and a large title.
+  backBtn: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   backText: {color: colors.text, fontSize: 34, lineHeight: 36},
   title: {color: colors.text, fontSize: 28, fontWeight: '700', flexShrink: 1},
   permBanner: {

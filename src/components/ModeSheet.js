@@ -67,7 +67,7 @@ export default function ModeSheet({
       </View>
       {onStartTimer ? (
         <View style={styles.timer}>
-          <Text style={styles.timerTitle}>Focus timer</Text>
+          <Text style={styles.timerTitle} accessibilityRole="header">Focus timer</Text>
           <Text style={styles.schedule}>
             {running
               ? `Focus mode and blocking stay on until ${end}.`

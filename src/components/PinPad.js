@@ -74,12 +74,13 @@ export default function PinPad({
   return (
     <View style={[styles.wrap, wide && styles.wrapWide]}>
       <View style={[styles.head, wide && styles.headWide]}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title} accessibilityRole="header">{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
         <Animated.View
           accessible
           accessibilityLabel={`${digits.length} of ${PIN_LENGTH} digits entered`}
+          accessibilityLiveRegion="polite"
           style={[styles.dots, shakeStyle]}>
           {Array.from({length: PIN_LENGTH}).map((_, i) => (
             <View

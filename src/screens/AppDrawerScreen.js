@@ -482,8 +482,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   back: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
-    opacity: 0.8,
+    opacity: 0.88,
   },
   list: {paddingHorizontal: 12, paddingBottom: 32},
   row: {flexDirection: 'row', alignItems: 'center'},
@@ -516,8 +516,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 10,
   },
-  // Faint, but still readable on every colour (at least 4 to 1).
-  dim: {opacity: 0.75},
+  // Faint, but still readable on every colour (at least 4.5 to 1).
+  dim: {opacity: 0.86},
   empty: {fontSize: 16, paddingHorizontal: 16, paddingVertical: 24},
   indent: {paddingLeft: 40},
   folderName: {fontSize: 22, fontWeight: '800', flexShrink: 1},
@@ -534,8 +534,8 @@ const styles = StyleSheet.create({
   },
   hiddenToggle: {minHeight: 48, justifyContent: 'center'},
   more: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },

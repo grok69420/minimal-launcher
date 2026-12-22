@@ -9,6 +9,8 @@ export const LIGHT_SHEET = {
   dim: '#5C5C5C',
   line: '#E6E6E6',
   handle: '#C9C9C9',
+  // A switch that is off: at least 3 to 1 on the sheet.
+  off: '#8A8A8A',
   error: '#9B2118',
 };
 
@@ -21,6 +23,7 @@ export function sheetColors(mode) {
     dim: mix(panelFg, panel, 0.75),
     line: mix(panelFg, panel, 0.22),
     handle: mix(panelFg, panel, 0.4),
+    off: mix(panelFg, panel, 0.55),
     error: '#FFB4A9',
   };
 }

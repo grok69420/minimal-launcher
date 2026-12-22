@@ -164,7 +164,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
           accessibilityLabel="Back">
           <Text style={styles.backText} allowFontScaling={false}>‹</Text>
         </PressScale>
-        <Text style={styles.title}>Permissions</Text>
+        <Text style={styles.title} accessibilityRole="header">Permissions</Text>
       </View>
 
       <ScrollView
@@ -241,8 +241,8 @@ const makeStyles = colors => StyleSheet.create({
     gap: 4,
     marginBottom: 14,
   },
-  // Same header as Settings: a 44dp back target and a large title.
-  backBtn: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+  // Same header as Settings: a 48dp back target and a large title.
+  backBtn: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
   backText: {color: colors.text, fontSize: 34, lineHeight: 36},
   title: {color: colors.text, fontSize: 28, fontWeight: '700', flexShrink: 1},
   scroll: {paddingHorizontal: 16, paddingBottom: 40},
