@@ -236,8 +236,15 @@ class BlockScreenTest {
         saveSettings("""{"essentialOnly":true,"essentialApps":[]}""")
         val intent = Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val settingsPkg = context.packageManager.resolveActivity(intent, 0)!!.activityInfo.packageName
-        context.startActivity(intent)
-        checkDevice("Settings did not open", waitFor(10_000) { topPackage() == settingsPkg })
+        // setUp's Home press can still land after this opens Settings (Home was
+        // already on top, so setUp had nothing to wait for): then open it again.
+        checkDevice("Settings did not open", waitFor(20_000) {
+            if (topPackage() != settingsPkg) {
+                context.startActivity(intent)
+                SystemClock.sleep(3_000)
+            }
+            topPackage() == settingsPkg
+        })
         // Longer than emulators take to report an opened app (about 22 s).
         val covered = waitFor(25_000) { overlaySection() != null }
         checkDevice("Block screen covered Android's settings", !covered && topPackage() == settingsPkg)
