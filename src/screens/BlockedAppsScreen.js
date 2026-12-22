@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useCallback, useMemo} from 'react';
+import React, {memo, useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {
   View,
   Text,
@@ -13,15 +13,13 @@ import {
 import PressScale from '../components/PressScale';
 import AppPickerSheet from '../components/AppPickerSheet';
 import {
-  getInstalledApps,
-  getBlockedApps,
-  setBlockedApps,
   isBlockingEnabled,
   setBlockingEnabled,
   getPermissionStatus,
   hasPin,
   clearPin,
 } from '../utils/nativeApi';
+import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {reportTo} from '../utils/report';
 import {explainStrict} from '../utils/rules';
@@ -34,6 +32,25 @@ import {DEFAULT_SETTINGS} from '../utils/settings';
 const noop = () => {};
 // The first list is blocked all the time; each mode can add its own.
 const LISTS = [['always', 'Always'], ...MODE_ORDER.map(key => [key, MODES[key].name])];
+
+// The whole row switches it; TalkBack uses the switch.
+const BlockRow = memo(function BlockRow({pkg, name, isBlocked, onToggle, colors, styles}) {
+  const toggle = () => onToggle(pkg);
+  return (
+    <Pressable accessible={false} onPress={toggle} style={styles.row}>
+      <Text style={[styles.appName, isBlocked && styles.blockedText]} numberOfLines={1}>
+        {name}
+      </Text>
+      <Switch
+        accessibilityLabel={`Block ${name}`}
+        value={isBlocked}
+        onValueChange={toggle}
+        trackColor={{true: colors.switchOn, false: colors.border}}
+        thumbColor={isBlocked ? colors.accent : colors.thumbOff}
+      />
+    </Pressable>
+  );
+});
 
 export default function BlockedAppsScreen({
   navigate,
@@ -58,8 +75,8 @@ export default function BlockedAppsScreen({
 
   const loadAll = useCallback(() => {
     Promise.all([
-      getInstalledApps(),
-      getBlockedApps(),
+      loadApps(),
+      loadBlocked(),
       isBlockingEnabled(),
       getPermissionStatus(),
       hasPin(),
@@ -98,13 +115,21 @@ export default function BlockedAppsScreen({
       if (next.has(pkg)) next.delete(pkg);
       else next.add(pkg);
       setBlocked(next);
-      await setBlockedApps([...next]).catch(e => {
+      await saveBlocked([...next]).catch(e => {
         setBlocked(blocked);
         if (!explainStrict(e)) reportTo('blocklist.toggle')(e);
       });
     },
     [blocked, byMode, list, settings.modeBlocks, updateSettings],
   );
+
+  // Always the newest toggleApp, in a function that never changes, so the
+  // other rows don't redraw when one app is switched.
+  const latestToggle = useRef(toggleApp);
+  useEffect(() => {
+    latestToggle.current = toggleApp;
+  }, [toggleApp]);
+  const onToggle = useCallback(pkg => latestToggle.current(pkg), []);
 
   const toggleEnabled = useCallback(async val => {
     setEnabled(val);
@@ -149,7 +174,7 @@ export default function BlockedAppsScreen({
     }
     setBlocked(next);
     try {
-      await setBlockedApps([...next]);
+      await saveBlocked([...next]);
     } catch (e) {
       setBlocked(blocked);
       reportTo('blocklist.defaults')(e);
@@ -351,24 +376,14 @@ export default function BlockedAppsScreen({
               return <Text style={styles.sectionHeader} accessibilityRole="header">{item.label}</Text>;
             }
             return (
-              // The whole row switches it; TalkBack uses the switch.
-              <Pressable
-                accessible={false}
-                onPress={() => toggleApp(item.packageName)}
-                style={styles.row}>
-                <Text
-                  style={[styles.appName, item.isBlocked && styles.blockedText]}
-                  numberOfLines={1}>
-                  {item.appName}
-                </Text>
-                <Switch
-                  accessibilityLabel={`Block ${item.appName}`}
-                  value={item.isBlocked}
-                  onValueChange={() => toggleApp(item.packageName)}
-                  trackColor={{true: colors.switchOn, false: colors.border}}
-                  thumbColor={item.isBlocked ? colors.accent : colors.thumbOff}
-                />
-              </Pressable>
+              <BlockRow
+                pkg={item.packageName}
+                name={item.appName}
+                isBlocked={item.isBlocked}
+                onToggle={onToggle}
+                colors={colors}
+                styles={styles}
+              />
             );
           }}
           showsVerticalScrollIndicator={false}

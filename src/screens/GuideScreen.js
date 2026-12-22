@@ -5,7 +5,7 @@ import AppPickerSheet from '../components/AppPickerSheet';
 import {PERMISSIONS, PermissionCard} from './PermissionsScreen';
 import useBlockingStatus from '../utils/useBlockingStatus';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
-import {getBlockedApps, getInstalledApps, setBlockedApps} from '../utils/nativeApi';
+import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
 import {reportTo} from '../utils/report';
 import {panelColors, radius} from '../theme';
 
@@ -50,7 +50,7 @@ export default function GuideScreen({mode, onDone}) {
   const wide = width > height && width >= 480;
 
   useEffect(() => {
-    Promise.all([getInstalledApps(), getBlockedApps()])
+    Promise.all([loadApps(), loadBlocked()])
       .then(([list, already]) => {
         // Only adds blocks, so it can't be used to get around the PIN.
         const free = list
@@ -78,7 +78,7 @@ export default function GuideScreen({mode, onDone}) {
     if (step.apps && picked.length) {
       try {
         const all = [...new Set([...blocked, ...picked])];
-        await setBlockedApps(all);
+        await saveBlocked(all);
         setBlocked(all);
       } catch (e) {
         reportTo('guide.block')(e);

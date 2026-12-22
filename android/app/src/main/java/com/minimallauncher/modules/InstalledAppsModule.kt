@@ -11,11 +11,23 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.minimallauncher.service.EssentialApps
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class InstalledAppsModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
 
     override fun getName(): String = "InstalledAppsModule"
+
+    // Reading every app's name takes a while. All native modules share one
+    // thread, so doing it there would hold up saved settings at startup and
+    // opening an app.
+    private val worker = Executors.newSingleThreadExecutor()
+
+    override fun invalidate() {
+        worker.shutdown()
+        super.invalidate()
+    }
 
     /**
      * Apps from every profile on the phone: the user's own and a work
@@ -24,6 +36,14 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
      */
     @ReactMethod
     fun getInstalledApps(promise: Promise) {
+        try {
+            worker.execute { readInstalledApps(promise) }
+        } catch (e: RejectedExecutionException) {
+            promise.reject("ERR_APPS", e)
+        }
+    }
+
+    private fun readInstalledApps(promise: Promise) {
         try {
             val apps = launcherApps() ?: throw IllegalStateException("No LauncherApps")
             val users = reactApplicationContext.getSystemService(UserManager::class.java)

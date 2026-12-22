@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useCallback, useMemo, useRef} from 'react';
+import React, {memo, useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {
   View,
   StyleSheet,
@@ -45,6 +45,12 @@ import {
   setRotation,
 } from './src/utils/nativeApi';
 import {explainStrict} from './src/utils/rules';
+
+// Home and the app list are on screen together, one sliding over the other.
+// memo: each redraws only for its own changes, so opening the list doesn't
+// redraw home mid-slide, and the clock doesn't redraw the hidden list.
+const Home = memo(HomeScreen);
+const AppList = memo(AppDrawerScreen);
 
 export default function App() {
   return (
@@ -279,7 +285,7 @@ function Launcher() {
         <Animated.View
           style={[styles.fill, homeStyle]}
           importantForAccessibility={drawerOpen ? 'no-hide-descendants' : 'auto'}>
-          <HomeScreen
+          <Home
         navigate={navigate}
         mode={mode}
         scheduledKey={scheduledKey}
@@ -299,7 +305,7 @@ function Launcher() {
           style={[StyleSheet.absoluteFill, drawerStyle]}
           pointerEvents={drawerOpen ? 'auto' : 'none'}
           importantForAccessibility={drawerOpen ? 'auto' : 'no-hide-descendants'}>
-          <AppDrawerScreen
+          <AppList
             navigate={navigate}
             withPin={withPin}
             mode={mode}
@@ -307,6 +313,7 @@ function Launcher() {
             updateSettings={changeSettings}
             autoFocus={screen === 'search'}
             visible={drawerOpen}
+            now={drawerOpen ? now : null}
             drawerY={drawerY}
             dragging={dragging}
           />

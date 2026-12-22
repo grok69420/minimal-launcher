@@ -32,7 +32,12 @@ export default function useBlockingStatus(focusUntil = 0) {
 
         const enabled = permissions.focusRunning || focusUntil > Date.now() || await isBlockingEnabled();
         if (!current()) return;
-        setStatus({permissions, state: enabled ? 'checking' : 'paused'});
+        // Coming back to the launcher checks again: keep saying "active" until
+        // the answer is in, or the line on home blinks off and on.
+        setStatus(old => ({
+          permissions,
+          state: !enabled ? 'paused' : old.state === 'active' ? 'active' : 'checking',
+        }));
         try {
           await startBlockerService();
           if (current() && enabled) setStatus({permissions, state: 'active'});
