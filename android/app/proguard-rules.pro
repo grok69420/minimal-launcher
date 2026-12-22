@@ -8,3 +8,8 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# React Native and Sentry ship their own keep rules.
+# Names stay readable in crash reports; R8 still removes unused code.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
