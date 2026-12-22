@@ -61,6 +61,14 @@ export function normalizeSchedule(value) {
   ));
 }
 
+// Times shown to the user, in the clock style they chose: 18:05 or 6:05 PM.
+export function timeText(minute, h12 = false) {
+  if (!h12) return formatScheduleTime(minute);
+  const h = Math.floor(minute / 60);
+  return `${h % 12 || 12}:${pad(minute % 60)} ${h < 12 ? 'AM' : 'PM'}`;
+}
+export const timeOfDay = (date, h12) => timeText(date.getHours() * 60 + date.getMinutes(), h12);
+
 export function formatScheduleTime(minute) {
   return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
 }
@@ -87,22 +95,41 @@ export function scheduledMode(date, schedule = DEFAULT_SCHEDULE) {
   return 'free';
 }
 
+// When the schedule next moves to another mode, or null if it never does.
 // Scan actual instants so a spring clock jump or a repeated fall hour is
 // evaluated the same way as the mode displayed when the clock reaches it.
-export function scheduledEnd(date, key, schedule = DEFAULT_SCHEDULE) {
-  if (key === 'free' || scheduledMode(date, schedule) !== key) return null;
+export function scheduledChange(date, schedule = DEFAULT_SCHEDULE) {
+  const key = scheduledMode(date, schedule);
   const next = new Date(Math.floor(date.getTime() / 60_000) * 60_000);
   const end = next.getTime() + 8 * dayMinutes * 60_000;
   while (next.getTime() < end) {
     next.setTime(next.getTime() + 60_000);
-    if (scheduledMode(next, schedule) !== key) {
-      return `${next.getHours()}:${pad(next.getMinutes())}`;
-    }
+    if (scheduledMode(next, schedule) !== key) return next;
   }
   return null;
 }
 
-export const clockParts = date => ({
-  hh: pad(date.getHours()),
+export function scheduledEnd(date, key, schedule = DEFAULT_SCHEDULE, h12 = false) {
+  if (key === 'free' || scheduledMode(date, schedule) !== key) return null;
+  const end = scheduledChange(date, schedule);
+  return end ? timeOfDay(end, h12) : null;
+}
+
+// A mode picked by hand lasts until the schedule next changes (until: 0 if it
+// never does). LauncherConfig.currentMode in the blocker follows the same rule.
+export const pickedNow = (picked, now) =>
+  picked && MODES[picked.mode] && (picked.until === 0 || now < picked.until) ? picked.mode : null;
+
+export function pickMode(key, date, schedule = DEFAULT_SCHEDULE) {
+  if (key === scheduledMode(date, schedule)) return null;
+  const end = scheduledChange(date, schedule);
+  return {mode: key, until: end ? end.getTime() : 0};
+}
+
+export const currentMode = (settings, date) =>
+  pickedNow(settings.pickedMode, date.getTime()) || scheduledMode(date, settings.modeSchedule);
+
+export const clockParts = (date, h12 = false) => ({
+  hh: h12 ? String(date.getHours() % 12 || 12) : pad(date.getHours()),
   mm: pad(date.getMinutes()),
 });

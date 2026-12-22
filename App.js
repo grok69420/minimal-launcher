@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useCallback, useRef} from 'react';
+import React, {useState, useEffect, useCallback, useMemo, useRef} from 'react';
 import {
   View,
   StyleSheet,
@@ -22,19 +22,22 @@ import AppDrawerScreen from './src/screens/AppDrawerScreen';
 import BlockedAppsScreen from './src/screens/BlockedAppsScreen';
 import PermissionsScreen from './src/screens/PermissionsScreen';
 import PinScreen from './src/screens/PinScreen';
+import GuideScreen from './src/screens/GuideScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import FadeInView from './src/components/FadeInView';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import SystemBarsFrame from './src/components/SystemBarsFrame';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {reportTo} from './src/utils/report';
-import {colors} from './src/theme';
 import {PANEL_SPRING} from './src/utils/motion';
-import {MODES, scheduledMode} from './src/utils/modes';
-import {backTarget, HOME_PRESSED_EVENT} from './src/utils/navigation';
+import {MODES, currentMode, pickMode as pickedFor, scheduledMode, timeOfDay} from './src/utils/modes';
+import {needsPin} from './src/utils/blocks';
+import {SheetColors, sheetColors} from './src/utils/sheetTheme';
+import {HOME_ONLY, HOME_PRESSED_EVENT, goBack, openScreen} from './src/utils/navigation';
 import {DEFAULT_SETTINGS, loadSettings, saveSettings, themedMode} from './src/utils/settings';
 import {
   hasPin,
+  getBlockedApps,
   getFocusState,
   startFocusTimer,
   stopFocusTimer,
@@ -53,11 +56,13 @@ export default function App() {
 }
 
 function Launcher() {
-  const [screen, setScreen] = useState('home');
+  const [stack, setStack] = useState(HOME_ONLY);
+  const screen = stack[stack.length - 1];
+  const back = useCallback(() => setStack(goBack), []);
   const [blockingCheck, setBlockingCheck] = useState(null);
-  const [pendingAfterPin, setPendingAfterPin] = useState('blocked');
+  // What to do once the PIN is entered.
+  const afterPin = useRef(null);
   const [now, setNow] = useState(new Date());
-  const [modeOverride, setModeOverride] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
   const settingsRef = useRef(null);
@@ -90,7 +95,14 @@ function Launcher() {
   }, []);
 
   useEffect(() => {
-    updateSettings(null);
+    updateSettings(null)
+      .then(async ok => {
+        // A new install starts with the guide.
+        if (!ok || settingsRef.current.guideDone) return;
+        const list = await getBlockedApps();
+        if (!list.length) setStack(s => openScreen(s, 'guide'));
+      })
+      .catch(reportTo('guide.start'));
   }, [updateSettings]);
 
   // Focus timer: while it runs the mode is Focus.
@@ -122,37 +134,32 @@ function Launcher() {
   );
 
   // Tick the clock and re-evaluate the focus-mode schedule.
+  // Ticks right as each minute starts, and when a focus timer ends.
   useEffect(() => {
-    const tick = () => setNow(new Date());
-    const t = setInterval(tick, 15000);
+    let t;
+    const tick = () => {
+      clearTimeout(t);
+      const at = Date.now();
+      setNow(new Date(at));
+      const toMinute = 60000 - (at % 60000);
+      const toTimerEnd = focusUntil > at ? focusUntil - at : Infinity;
+      t = setTimeout(tick, Math.min(toMinute, toTimerEnd) + 20);
+    };
+    tick();
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') tick();
     });
     return () => {
-      clearInterval(t);
+      clearTimeout(t);
       sub.remove();
     };
-  }, []);
+  }, [focusUntil]);
 
   const scheduledKey = scheduledMode(now, settings.modeSchedule);
-  // A hand-picked mode lasts until the schedule moves to the next mode.
-  const [overrideFor, setOverrideFor] = useState(null);
-  useEffect(() => {
-    if (overrideFor && overrideFor !== scheduledKey) {
-      setModeOverride(null);
-      setOverrideFor(null);
-    }
-  }, [scheduledKey, overrideFor]);
   const timerOn = focusUntil > now.getTime();
-  const mode = themedMode(MODES[timerOn ? 'focus' : modeOverride || scheduledKey], settings.theme);
-  const pickMode = useCallback(
-    key => {
-      setModeOverride(key === scheduledKey ? null : key);
-      setOverrideFor(key === scheduledKey ? null : scheduledKey);
-    },
-    [scheduledKey],
-  );
-
+  const modeKey = timerOn ? 'focus' : currentMode(settings, now);
+  const mode = useMemo(() => themedMode(MODES[modeKey], settings.theme), [modeKey, settings.theme]);
+  const sheets = useMemo(() => sheetColors(mode), [mode]);
   // Screen rotation choice (MainActivity also applies it at start).
   useEffect(() => {
     Promise.resolve()
@@ -160,39 +167,84 @@ function Launcher() {
       .catch(reportTo('settings.rotation'));
   }, [settings.rotation]);
 
-  // Android Back: see backTarget. Always handled, so a launcher never exits.
+  // Android Back. Always handled, so a launcher never exits.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      const target = backTarget(screen);
-      if (target) setScreen(target);
+      back();
       return true;
     });
     return () => sub.remove();
-  }, [screen]);
+  }, [back]);
 
   // Android Home while the launcher is open: back to the home screen, and
   // homePresses lets the home screen close any open sheet.
   const [homePresses, setHomePresses] = useState(0);
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener(HOME_PRESSED_EVENT, () => {
-      setScreen('home');
+      // Granting access can end with a press on Home: carry on with the guide.
+      setStack(s => (s[s.length - 1] === 'guide' ? s : HOME_ONLY));
       setHomePresses(n => n + 1);
     });
     return () => sub.remove();
   }, []);
 
+  // Runs action, after asking for the PIN if one is set.
+  const withPin = useCallback(async action => {
+    const locked = await hasPin().catch(() => false);
+    if (!locked) return action();
+    afterPin.current = action;
+    setStack(s => openScreen(s, 'pinVerify'));
+  }, []);
+  const pinPassed = useCallback(async () => {
+    const action = afterPin.current;
+    afterPin.current = null;
+    // Finish the change first, so the screen behind shows it.
+    if (action) await action();
+    setStack(s => (s[s.length - 1] === 'pinVerify' ? goBack(s) : s));
+  }, []);
+
+  // Saves settings, asking for the PIN first if they would loosen blocking.
+  const changeSettings = useCallback(
+    patch => {
+      const old = settingsRef.current;
+      if (old && needsPin(old, patch)) return withPin(() => updateSettings(patch));
+      return updateSettings(patch);
+    },
+    [updateSettings, withPin],
+  );
+
+  const pickMode = useCallback(
+    key => {
+      const at = new Date();
+      const pickedMode = pickedFor(key, at, settings.modeSchedule);
+      const save = () => changeSettings({pickedMode});
+      const strict = m => settings.strictModes.includes(m);
+      if (!pickedMode || !strict(key) || strict(currentMode(settings, at))) return save();
+      const until = pickedMode.until
+        ? `until ${timeOfDay(new Date(pickedMode.until), settings.clock12)}`
+        : 'until you change the schedule';
+      return Alert.alert(
+        `Start ${MODES[key].name} with strict mode?`,
+        `You won’t be able to unblock apps or leave this mode ${until}.`,
+        [{text: 'Cancel', style: 'cancel'}, {text: 'Start', onPress: save}],
+      );
+    },
+    [settings, changeSettings],
+  );
+
   // Navigation with a PIN gate in front of the blocklist.
-  const navigate = useCallback(async target => {
-    if (target === 'blocked') {
-      const locked = await hasPin().catch(() => false);
-      if (locked) {
-        setPendingAfterPin('blocked');
-        setScreen('pinVerify');
+  const navigate = useCallback(
+    target => {
+      if (target !== 'blocked') {
+        setStack(s => openScreen(s, target));
         return;
       }
-    }
-    setScreen(target);
-  }, []);
+      withPin(() =>
+        setStack(s => openScreen(s.filter(x => x !== 'pinVerify'), 'blocked')),
+      );
+    },
+    [withPin],
+  );
 
   // Home and the app list share one layer: the list stays mounted and
   // slides over home (drawerY: 0 open, screen height closed), so opening
@@ -215,7 +267,9 @@ function Launcher() {
   if (onHomeLayer)
     content = (
       <View style={styles.fill}>
-        <Animated.View style={[styles.fill, homeStyle]}>
+        <Animated.View
+          style={[styles.fill, homeStyle]}
+          importantForAccessibility={drawerOpen ? 'no-hide-descendants' : 'auto'}>
           <HomeScreen
         navigate={navigate}
         mode={mode}
@@ -237,9 +291,10 @@ function Launcher() {
           importantForAccessibility={drawerOpen ? 'auto' : 'no-hide-descendants'}>
           <AppDrawerScreen
             navigate={navigate}
+            withPin={withPin}
             mode={mode}
             settings={settings}
-            updateSettings={updateSettings}
+            updateSettings={changeSettings}
             autoFocus={screen === 'search'}
             visible={drawerOpen}
             drawerY={drawerY}
@@ -253,12 +308,25 @@ function Launcher() {
         navigate={navigate}
         mode={mode}
         settings={settings}
-        updateSettings={updateSettings}
+        updateSettings={changeSettings}
       />
     );
-  else if (screen === 'blocked') content = (
+  else if (screen === 'guide')
+    content = (
+      <GuideScreen
+        mode={mode}
+        onDone={() => {
+          updateSettings({guideDone: true});
+          back();
+        }}
+      />
+    );
+  else if (screen === 'blocked')
+    content = (
       <BlockedAppsScreen
         navigate={navigate}
+        onBack={back}
+        mode={mode}
         settings={settings}
         updateSettings={updateSettings}
       />
@@ -267,9 +335,11 @@ function Launcher() {
     content = (
       <PermissionsScreen
         navigate={navigate}
+        onBack={back}
+        mode={mode}
+        settings={settings}
         testStep={blockingCheck}
         setTestStep={setBlockingCheck}
-        settings={settings}
         focusUntil={timerOn ? focusUntil : 0}
       />
     );
@@ -277,34 +347,33 @@ function Launcher() {
     content = (
       <PinScreen
         mode="verify"
-        onSuccess={() => setScreen(pendingAfterPin)}
-        onCancel={() => setScreen('home')}
+        colourMode={mode}
+        onSuccess={pinPassed}
+        onCancel={back}
       />
     );
   else if (screen === 'pinSet')
     content = (
       <PinScreen
         mode="set"
-        onSuccess={() => setScreen('blocked')}
-        onCancel={() => setScreen('blocked')}
+        colourMode={mode}
+        onSuccess={back}
+        onCancel={back}
       />
     );
 
-  const barColor =
-    screen === 'home'
-      ? mode.bg
-      : ['drawer', 'search', 'settings'].includes(screen)
-      ? mode.panel
-      : colors.bg;
+  const barColor = screen === 'home' ? mode.bg : mode.panel;
   return (
     <SystemBarsFrame color={barColor}>
       <StatusBar
         barStyle={screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'}
       />
-      <ErrorBoundary onRestart={() => setScreen('home')}>
-        <FadeInView key={onHomeLayer ? 'home' : screen} style={styles.fill}>
-          {content}
-        </FadeInView>
+      <ErrorBoundary onRestart={() => setStack(HOME_ONLY)}>
+        <SheetColors.Provider value={sheets}>
+          <FadeInView key={onHomeLayer ? 'home' : screen} style={styles.fill}>
+            {content}
+          </FadeInView>
+        </SheetColors.Provider>
       </ErrorBoundary>
     </SystemBarsFrame>
   );

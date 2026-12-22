@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef, useCallback} from 'react';
+import React, {useState, useEffect, useRef, useCallback, useMemo} from 'react';
 import {
   View,
   Text,
@@ -19,7 +19,8 @@ import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import {reportTo} from '../utils/report';
 import {askAccessibility} from '../utils/disclosures';
 import {openApp} from '../utils/apps';
-import {clockParts, scheduledEnd} from '../utils/modes';
+import {clockParts, pickedNow, scheduledEnd, timeOfDay} from '../utils/modes';
+import {blockedIn} from '../utils/blocks';
 import {pickFavourites} from '../utils/favourites';
 import {isLeftOut} from '../utils/essentials';
 import {homeLayout} from '../utils/homeLayout';
@@ -64,7 +65,8 @@ export default function HomeScreen({
   drawerY,
 }) {
   const [apps, setApps] = useState([]);
-  const [blocked, setBlocked] = useState(new Set());
+  const [always, setBlocked] = useState([]);
+  const blocked = useMemo(() => blockedIn(always, settings, mode.key), [always, settings, mode.key]);
   const {state: blockingState} = useBlockingStatus(focusUntil);
   const needsSetup = ['missing', 'failed', 'unknown'].includes(blockingState);
   const [modesOpen, setModesOpen] = useState(false);
@@ -82,7 +84,7 @@ export default function HomeScreen({
     Promise.all([getInstalledApps(), getBlockedApps()])
       .then(([list, blockedList]) => {
         setApps(list.sort((a, b) => a.appName.localeCompare(b.appName)));
-        setBlocked(new Set(blockedList));
+        setBlocked(blockedList);
       })
       .catch(reportTo('home.apps'));
   }, []);
@@ -148,9 +150,10 @@ export default function HomeScreen({
   // Double tap on an empty part of the home screen locks the phone. The row
   // containers below pass taps through (box-none) so their gaps count as empty.
   const lastTap = useRef(0);
-  const onBackgroundTap = () => {
+  const onBackgroundTap = e => {
     if (!settings.doubleTapLock) return;
-    const t = Date.now();
+    // When the finger landed, not when a busy phone got round to telling us.
+    const t = e?.nativeEvent?.timestamp || Date.now();
     if (t - lastTap.current > 350) {
       lastTap.current = t;
       return;
@@ -160,21 +163,35 @@ export default function HomeScreen({
     lockScreen().catch(() => askAccessibility('home.a11y'));
   };
 
-  const {hh, mm} = clockParts(now);
+  const {hh, mm} = clockParts(now, settings.clock12);
   const dateStr = now.toLocaleDateString(undefined, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
-  const timerEnd = focusUntil ? clockParts(new Date(focusUntil)) : null;
-  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : scheduledEnd(now, mode.key, settings.modeSchedule);
+  const clock12 = settings.clock12;
+  const timeNow = timeOfDay(now, clock12);
+  const endsAt = focusUntil || (pickedNow(settings.pickedMode, now.getTime()) && settings.pickedMode.until);
+  const ends = endsAt
+    ? timeOfDay(new Date(endsAt), clock12)
+    : scheduledEnd(now, mode.key, settings.modeSchedule, clock12);
   const showWarning = needsSetup || blockingCheckPending;
   const box = frame || {width, height};
+  const named = useMemo(
+    () => withNames(apps.filter(a => !a.work && !isLeftOut(a, settings)), settings.names),
+    [apps, settings],
+  );
+  const chosen = settings.homeApps
+    ? settings.homeApps
+        .map(p => named.find(a => a.packageName === p))
+        .filter(a => a && !blocked.has(a.packageName))
+    : null;
   const layout = homeLayout(
     box.height,
     showWarning,
     box.width,
     (fontScale || 1) * (settings.textScale || 1),
+    chosen ? chosen.length : undefined,
   );
   const clockStyle = {
     fontSize: layout.clockSize,
@@ -182,16 +199,9 @@ export default function HomeScreen({
     // Big digits carry a side bearing: pull them back to the text edge.
     marginLeft: -Math.round(layout.clockSize * 0.03),
   };
-  const named = withNames(
-    apps.filter(a => !a.work && !isLeftOut(a, settings)),
-    settings.names,
-  );
   const hidden = new Set(settings.hidden);
-  const favs = settings.homeApps
-    ? settings.homeApps
-        .map(p => named.find(a => a.packageName === p))
-        .filter(a => a && !blocked.has(a.packageName))
-        .slice(0, layout.favCount)
+  const favs = chosen
+    ? chosen.slice(0, layout.favCount)
     : pickFavourites(
         named.filter(a => !hidden.has(a.packageName)),
         blocked,
@@ -249,7 +259,7 @@ export default function HomeScreen({
     <PressScale
       onPress={() => openRole(settings.clockApp, 'clock')}
       accessibilityRole="button"
-      accessibilityLabel={`${hh}:${mm}, ${dateStr}`}
+      accessibilityLabel={`${timeNow}, ${dateStr}`}
       accessibilityHint="Opens the clock app"
       style={styles.clockBox}>
       {layout.wide ? (
@@ -269,8 +279,12 @@ export default function HomeScreen({
           </Text>
         </>
       )}
-      <Text style={[styles.date, dateFont, fg]} numberOfLines={1}>
-        {dateStr}
+      <Text
+        style={[styles.date, dateFont, fg]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}>
+        {clock12 ? `${timeNow.slice(-2)} · ${dateStr}` : dateStr}
       </Text>
     </PressScale>
   );
@@ -282,10 +296,18 @@ export default function HomeScreen({
       accessibilityLabel={`${warnTitle}. ${warnAction}`}
       style={[styles.warn, {backgroundColor: mode.fg}]}>
       <View style={styles.warnBody}>
-        <Text style={[styles.warnTitle, {color: mode.bg}]} numberOfLines={1}>
+        <Text
+          style={[styles.warnTitle, {color: mode.bg}]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}>
           {warnTitle}
         </Text>
-        <Text style={[styles.warnText, {color: mode.bg}]} numberOfLines={1}>
+        <Text
+          style={[styles.warnText, {color: mode.bg}]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}>
           {warnAction}
         </Text>
       </View>
@@ -380,6 +402,7 @@ export default function HomeScreen({
         }}
         onClose={() => setModesOpen(false)}
         focusUntil={focusUntil}
+        h12={clock12}
         preferredMinutes={settings.focusMinutes}
         today={settings.modeSchedule?.[now.getDay()]}
         onStartTimer={

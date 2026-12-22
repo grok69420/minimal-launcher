@@ -19,6 +19,7 @@ import {
   blockFor,
   clearTempBlock,
   getTempBlocks,
+  getUsageToday,
   haptic,
 } from '../utils/nativeApi';
 import {setRule, explainStrict, minutesLeft} from '../utils/rules';
@@ -41,6 +42,8 @@ const noop = () => {};
 
 export default function AppDrawerScreen({
   navigate,
+  // Runs an action after asking for the PIN, if one is set.
+  withPin = action => action(),
   mode,
   settings = DEFAULT_SETTINGS,
   updateSettings = noop,
@@ -67,6 +70,20 @@ export default function AppDrawerScreen({
       .then(t => setTemp(t || {}))
       .catch(reportTo('drawer.temp'));
   }, []);
+  // Apps blocked only while the current mode is on.
+  const inMode = useMemo(
+    () => new Set(settings.modeBlocks?.[mode.key] || []),
+    [settings.modeBlocks, mode.key],
+  );
+  // How long each app was used today, for the app sheet.
+  const [usage, setUsage] = useState({});
+  useEffect(() => {
+    if (!sheetApp) return;
+    Promise.resolve()
+      .then(() => getUsageToday())
+      .then(u => setUsage(u || {}))
+      .catch(reportTo('drawer.usage'));
+  }, [sheetApp]);
   const tempUntil = pkg => (temp[pkg] > Date.now() ? temp[pkg] : 0);
 
   const loadApps = useCallback(() => {
@@ -78,6 +95,9 @@ export default function AppDrawerScreen({
       .catch(reportTo('drawer.load'))
       .finally(() => setLoading(false));
   }, []);
+
+  // Ready before the first swipe, so the list isn't blank as it slides in.
+  useEffect(loadApps, [loadApps]);
 
   // Fresh apps and blocks each time the list opens; a clean list each
   // time it closes.
@@ -166,11 +186,13 @@ export default function AppDrawerScreen({
   const toggleFolderBlock = useCallback(
     folder => {
       const on = !folder.blocked;
-      saveBlocked(blocklistForFolder(blocked, folder, on), 'drawer.folderBlock').then(ok => {
-        if (ok) updateSettings({folders: updateFolder(folders, folder.id, {blocked: on})});
-      });
+      const save = () =>
+        saveBlocked(blocklistForFolder(blocked, folder, on), 'drawer.folderBlock').then(
+          ok => ok && updateSettings({folders: updateFolder(folders, folder.id, {blocked: on})}),
+        );
+      return on ? save() : withPin(save);
     },
-    [blocked, folders, saveBlocked, updateSettings],
+    [blocked, folders, saveBlocked, updateSettings, withPin],
   );
 
   const rename = useCallback(
@@ -198,28 +220,27 @@ export default function AppDrawerScreen({
 
   const open = useCallback(
     app => {
-      if (blocked.has(app.packageName) || temp[app.packageName] > Date.now()) {
+      const pkg = app.packageName;
+      if (blocked.has(pkg) || inMode.has(pkg) || temp[pkg] > Date.now()) {
         setSheetApp(app);
         return;
       }
       setSheetApp(null);
       openApp(app).catch(reportTo('drawer.launch'));
     },
-    [blocked, temp],
+    [blocked, inMode, temp],
   );
 
   const toggleBlock = useCallback(
-    async app => {
+    app => {
       const next = new Set(blocked);
-      if (next.has(app.packageName)) next.delete(app.packageName);
-      else next.add(app.packageName);
-      setBlocked(next);
-      await setBlockedApps([...next]).catch(e => {
-        setBlocked(blocked);
-        if (!explainStrict(e)) reportTo('drawer.block')(e);
-      });
+      if (!next.delete(app.packageName)) next.add(app.packageName);
+      const save = () => saveBlocked(next, 'drawer.block');
+      // Unblocking here needs the PIN too, or the lock on the blocklist
+      // could be walked around.
+      return blocked.has(app.packageName) ? withPin(save) : save();
     },
-    [blocked],
+    [blocked, saveBlocked, withPin],
   );
 
   const changeRule = useCallback(
@@ -238,15 +259,17 @@ export default function AppDrawerScreen({
 
   const unblockTemp = useCallback(
     app =>
-      clearTempBlock(app.packageName)
-        .then(() => {
-          setSheetApp(null);
-          loadTemp();
-        })
-        .catch(e => {
-          if (!explainStrict(e)) reportTo('drawer.clearTemp')(e);
-        }),
-    [loadTemp],
+      withPin(() =>
+        clearTempBlock(app.packageName)
+          .then(() => {
+            setSheetApp(null);
+            loadTemp();
+          })
+          .catch(e => {
+            if (!explainStrict(e)) reportTo('drawer.clearTemp')(e);
+          }),
+      ),
+    [loadTemp, withPin],
   );
 
   // Swipe down closes the list when it's scrolled to the top, or from
@@ -294,7 +317,8 @@ export default function AppDrawerScreen({
         );
       }
       const until = temp[item.packageName] > Date.now() ? temp[item.packageName] : 0;
-      const isBlocked = blocked.has(item.packageName) || !!until;
+      const isBlocked =
+        blocked.has(item.packageName) || inMode.has(item.packageName) || !!until;
       return (
         <View style={styles.row}>
           <Pressable
@@ -331,7 +355,7 @@ export default function AppDrawerScreen({
         </View>
       );
     },
-    [blocked, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
+    [blocked, inMode, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
   );
 
   return (
@@ -344,7 +368,7 @@ export default function AppDrawerScreen({
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           style={styles.back}>
-          <Text style={[styles.backText, fg]}>⌄</Text>
+          <Text style={[styles.backText, fg]} allowFontScaling={false}>‹</Text>
         </Pressable>
         <TextInput
           ref={searchRef}
@@ -358,7 +382,7 @@ export default function AppDrawerScreen({
           autoCapitalize="none"
           returnKeyType="go"
           onSubmitEditing={() => {
-            if (filtered.length === 1) open(filtered[0]);
+            if (q && filtered.length) open(filtered[0]);
           }}
         />
       </View>
@@ -379,6 +403,13 @@ export default function AppDrawerScreen({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          loading ? null : (
+            <Text style={[styles.empty, fg]}>
+              {q ? `No apps match “${search.trim()}”` : 'No apps to show'}
+            </Text>
+          )
+        }
         ListFooterComponent={
           hiddenCount > 0 && !q ? (
             <Pressable
@@ -404,6 +435,8 @@ export default function AppDrawerScreen({
         rule={sheetApp ? (settings.appRules || {})[sheetApp.packageName] : null}
         onRuleChange={(key, value) => sheetApp && changeRule(sheetApp, key, value)}
         tempUntil={sheetApp ? tempUntil(sheetApp.packageName) : 0}
+        modeName={sheetApp && inMode.has(sheetApp.packageName) ? mode.name : null}
+        usedToday={sheetApp ? usage[sheetApp.packageName] || 0 : 0}
         onBlockFor={minutes => sheetApp && blockAWhile(sheetApp, minutes)}
         onClearTemp={() => sheetApp && unblockTemp(sheetApp)}
         folders={folders}
@@ -452,7 +485,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backText: {fontSize: 28, lineHeight: 30},
+  backText: {fontSize: 34, lineHeight: 36, transform: [{rotate: '-90deg'}]},
   search: {
     flex: 1,
     minHeight: 48,
@@ -481,7 +514,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 10,
   },
-  dim: {opacity: 0.55},
+  // Faint, but still readable on every colour (at least 4 to 1).
+  dim: {opacity: 0.75},
+  empty: {fontSize: 16, paddingHorizontal: 16, paddingVertical: 24},
   indent: {paddingLeft: 40},
   folderName: {fontSize: 22, fontWeight: '800', flexShrink: 1},
   appName: {fontSize: 22, fontWeight: '500', flexShrink: 1},

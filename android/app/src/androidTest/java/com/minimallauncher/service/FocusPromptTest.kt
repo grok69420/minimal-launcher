@@ -43,13 +43,14 @@ class FocusPromptTest {
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit()
             .putStringSet("blockedApps", emptySet())
             .putBoolean("blockingEnabled", true)
-            .putString("setting.launcher", """{"appRules":{"$appPkg":$rule}}""")
+            .putString("setting.launcher", """{"theme":"orange","appRules":{"$appPkg":$rule}}""")
             .commit()
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
     }
 
     @Before
     fun wake() {
+        skipGuide(context)
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("input keyevent KEYCODE_HOME")
@@ -112,6 +113,8 @@ class FocusPromptTest {
         SystemClock.sleep(1_000)
         launchApp()
         assertTrue("Pause screen did not appear over the app", waitFor(20_000) { topPackage() == appPkg && promptVisible() })
+        // Let the new prompt window take focus, as a person would.
+        SystemClock.sleep(1_000)
         shell("input keyevent KEYCODE_BACK")
         assertTrue("Back on the pause screen did not leave the app", waitFor(8_000) { leftTestApp() })
         launchApp()

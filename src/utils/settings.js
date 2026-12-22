@@ -1,5 +1,5 @@
 import {getSetting, setSetting} from './nativeApi';
-import {DEFAULT_SCHEDULE, normalizeSchedule} from './modes';
+import {DEFAULT_SCHEDULE, MODE_ORDER, normalizeSchedule} from './modes';
 
 // Launcher preferences, saved as one JSON string on the device.
 export const DEFAULT_SETTINGS = {
@@ -28,6 +28,10 @@ export const DEFAULT_SETTINGS = {
   grayApps: [],
   folders: [], // see utils/folders.js
   rotation: 'phone', // 'phone' | 'always' | 'portrait'
+  pickedMode: null, // {mode, until}: a mode picked by hand; see utils/modes.js
+  modeBlocks: {}, // mode -> packages also blocked while that mode is on
+  clock12: false,
+  guideDone: false, // the first-run guide was finished or skipped
 };
 
 export const NOTIF_FILTERS = [
@@ -78,13 +82,32 @@ export function parseSettings(raw) {
   try {
     value = raw ? JSON.parse(raw) : {};
   } catch (e) {
-    value = {};
+    value = null;
   }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) value = {};
+  const saved = !!value && typeof value === 'object' && !Array.isArray(value) && !!raw;
+  if (!saved) value = {};
+  // A value of the wrong type would crash the home screen on every start.
+  const kind = v => (Array.isArray(v) ? 'array' : typeof v);
+  const usable = Object.entries(value).filter(([k, v]) => {
+    const base = DEFAULT_SETTINGS[k];
+    if (k === 'pickedMode') return !!v && typeof v.mode === 'string' && Number.isFinite(v.until);
+    if (k === 'homeApps') return v === null || Array.isArray(v);
+    if (k.endsWith('App')) return v === null || typeof v === 'string';
+    return v !== null && (base === undefined || kind(v) === kind(base));
+  });
+  value = Object.fromEntries(usable);
   return {
     ...DEFAULT_SETTINGS,
     ...value,
     modeSchedule: normalizeSchedule(value.modeSchedule),
+    modeBlocks: Object.fromEntries(
+      MODE_ORDER.filter(m => Array.isArray(value.modeBlocks?.[m])).map(m => [
+        m,
+        value.modeBlocks[m].filter(p => typeof p === 'string'),
+      ]),
+    ),
+    // Settings saved before the guide existed belong to someone already set up.
+    guideDone: value.guideDone ?? saved,
     focusMinutes: value.focusMinutes === 50 ? 50 : 25,
   };
 }

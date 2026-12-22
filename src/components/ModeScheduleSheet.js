@@ -1,6 +1,8 @@
 import React, {useState} from 'react';
-import {View, Text, TextInput, StyleSheet} from 'react-native';
+import {View, Text, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
+import {pickTime} from '../utils/nativeApi';
+import {reportTo} from '../utils/report';
 import BottomSheet, {SheetRow} from './BottomSheet';
 import {
   DEFAULT_SCHEDULE,
@@ -9,7 +11,9 @@ import {
   WEEKDAYS,
   formatScheduleTime,
   parseScheduleTime,
+  timeText,
 } from '../utils/modes';
+import {useSheetStyles} from '../utils/sheetTheme';
 
 function editableDay(schedule, day) {
   return Object.fromEntries(SCHEDULE_MODES.map(key => {
@@ -22,11 +26,14 @@ function editableDay(schedule, day) {
   }));
 }
 
-export default function ModeScheduleSheet({schedule, onSave, onClose}) {
+export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = false}) {
+  const styles = useSheetStyles(makeStyles);
   const [day, setDay] = useState(() => new Date().getDay());
   const [draft, setDraft] = useState(() => schedule.map((_, index) => editableDay(schedule, index)));
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const shownTime = text => (text ? timeText(parseScheduleTime(text), h12) : '');
 
   const update = (key, patch) => {
     setError(null);
@@ -46,7 +53,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
         const end = parseScheduleTime(slot.end);
         if (slot.enabled && (start === null || end === null || start === end)) {
           setDay(index);
-          setError(`Enter different start and end times for ${MODES[key].name} in 24-hour format.`);
+          setError(`Choose different start and end times for ${MODES[key].name}.`);
           return;
         }
         dayResult[key] = slot.enabled ? [start, end] : null;
@@ -64,7 +71,6 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
   return (
     <BottomSheet
       visible
-      scroll
       onClose={onClose}
       title="Mode schedule"
       subtitle="Set start and end times for each day. An earlier end time means the next day. If modes overlap, Sleep takes priority, then Evening, then Focus.">
@@ -77,7 +83,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
             accessibilityLabel={name}
             accessibilityState={{selected: index === day}}
             onPress={() => { setDay(index); setError(null); }}>
-            <Text style={styles.dayText}>{name.slice(0, 3)}</Text>
+            <Text style={[styles.dayText, index === day && styles.selectedDayText]}>{name.slice(0, 3)}</Text>
           </PressScale>
         ))}
       </View>
@@ -95,17 +101,22 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
             {slot.enabled ? (
               <View style={styles.times}>
                 {['start', 'end'].map(field => (
-                  <TextInput
+                  <PressScale
                     key={field}
-                    style={styles.input}
-                    accessibilityLabel={`${name} ${field} time`}
-                    placeholder={field === 'start' ? 'Start HHMM' : 'End HHMM'}
-                    placeholderTextColor="#5C5C5C"
-                    keyboardType="number-pad"
-                    maxLength={5}
-                    value={slot[field]}
-                    onChangeText={value => update(key, {[field]: value.replace(/[^\d:]/g, '')})}
-                  />
+                    style={styles.time}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name} ${field} time: ${shownTime(slot[field]) || 'not set'}`}
+                    onPress={() =>
+                      pickTime(parseScheduleTime(slot[field]) ?? 0, h12)
+                        .then(
+                          minute =>
+                            minute >= 0 && update(key, {[field]: formatScheduleTime(minute)}),
+                        )
+                        .catch(reportTo('schedule.time'))
+                    }>
+                    <Text style={styles.timeLabel}>{field === 'start' ? 'Starts' : 'Ends'}</Text>
+                    <Text style={styles.timeText}>{shownTime(slot[field]) || 'Set time'}</Text>
+                  </PressScale>
                 ))}
               </View>
             ) : null}
@@ -119,19 +130,42 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
           index === day ? editableDay(DEFAULT_SCHEDULE, day) : value,
         ));
       }} />
-      <SheetRow label={saving ? "Saving schedule…" : "Save schedule"} onPress={save} />
+      <PressScale onPress={save} disabled={saving} accessibilityRole="button" style={styles.save}>
+        <Text style={styles.saveText}>{saving ? 'Saving schedule…' : 'Save schedule'}</Text>
+      </PressScale>
     </BottomSheet>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = c => StyleSheet.create({
   days: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 12},
   day: {minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12},
-  selectedDay: {backgroundColor: '#F2EFE6'},
-  dayText: {color: '#141414', fontWeight: '700'},
+  selectedDay: {backgroundColor: c.ink},
+  selectedDayText: {color: c.paper},
+  dayText: {color: c.ink, fontWeight: '700'},
   slot: {marginBottom: 6},
-  text: {color: '#141414'},
+  text: {color: c.ink},
   times: {flexDirection: 'row', gap: 10, paddingVertical: 8},
-  input: {flex: 1, minHeight: 48, color: '#141414', borderWidth: 1, borderColor: '#777', borderRadius: 10, paddingHorizontal: 12},
-  error: {color: '#9B2118', marginVertical: 8},
+  time: {
+    flex: 1,
+    minHeight: 56,
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: c.ink,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  timeLabel: {color: c.dim, fontSize: 12, fontWeight: '700'},
+  timeText: {color: c.ink, fontSize: 18, fontWeight: '700'},
+  save: {
+    marginTop: 16,
+    minHeight: 52,
+    borderRadius: 999,
+    backgroundColor: c.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveText: {color: c.paper, fontSize: 16, fontWeight: '700'},
+  error: {color: c.error, marginVertical: 8},
 });

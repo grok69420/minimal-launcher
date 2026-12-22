@@ -58,9 +58,55 @@ object FocusRules {
     /** True if going from old to new would unblock or relax anything. */
     fun relaxes(old: Set<String>, new: Set<String>): Boolean = !new.containsAll(old)
 
+    /** True if any app's rule gets weaker: a shorter pause, a later (or no) time reminder, a shorter block. */
+    fun relaxesRules(old: Map<String, AppRule>, new: Map<String, AppRule>): Boolean = old.any { (pkg, was) ->
+        val now = new[pkg] ?: AppRule()
+        now.delaySec < was.delaySec ||
+            now.exitBlockMin < was.exitBlockMin ||
+            (was.timerMin > 0 && (now.timerMin == 0 || now.timerMin > was.timerMin))
+    }
+
     /** True if new settings would let an app through that essential apps only blocks now. */
     fun relaxesEssentials(old: LauncherConfig, new: LauncherConfig): Boolean =
         old.essentialOnly && (!new.essentialOnly || relaxes(new.essentialApps, old.essentialApps))
+
+    /** True if any mode's own blocklist loses an app. */
+    fun relaxesModeBlocks(old: Map<String, Set<String>>, new: Map<String, Set<String>>): Boolean =
+        old.any { (mode, was) -> relaxes(was, new[mode] ?: emptySet()) }
+
+    /** One activity opening or closing; [kind] is a RESUMED, PAUSED or OFF below. */
+    data class UsageStep(val time: Long, val kind: Int, val pkg: String = "", val screen: String = "")
+
+    const val RESUMED = 1
+    const val PAUSED = 2
+    /** Screen off or phone shut down: nothing is being used. */
+    const val OFF = 3
+
+    /**
+     * Time each app was in front between [from] and [until]. Only one app
+     * counts at a time, so overlapping or missing events never count twice.
+     */
+    fun timeInFront(steps: List<UsageStep>, from: Long, until: Long): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        var open: UsageStep? = null
+        fun close(at: Long) {
+            open?.let { out[it.pkg] = (out[it.pkg] ?: 0L) + maxOf(0L, at - it.time) }
+            open = null
+        }
+        steps.forEachIndexed { i, step ->
+            when (step.kind) {
+                RESUMED -> { close(step.time); open = step }
+                PAUSED -> {
+                    // Already open at the start of the period.
+                    if (i == 0) open = step.copy(time = from)
+                    if (open?.pkg == step.pkg && open?.screen == step.screen) close(step.time)
+                }
+                else -> close(step.time)
+            }
+        }
+        close(until)
+        return out
+    }
 
     // Timed blocks are kept as "package|until" strings in a string set.
     fun decodeTemp(entries: Set<String>?): Map<String, Long> =

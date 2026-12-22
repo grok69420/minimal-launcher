@@ -1,14 +1,16 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
 import {getShortcuts, startShortcut} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
+import {duration} from '../utils/usage';
 import {RULES, RULE_ORDER, BLOCK_FOR, ruleLabel, nextStep, minutesLeft} from '../utils/rules';
+import {useSheetColors, useSheetStyles} from '../utils/sheetTheme';
 
 // Per-app actions: open, shortcuts, rename, hide, block.
 export default function AppSheet({
-  app,
+  app: current,
   blocked,
   hidden = false,
   customName,
@@ -19,6 +21,9 @@ export default function AppSheet({
   rule,
   onRuleChange,
   tempUntil = 0,
+  // Name of the current mode, if only that mode blocks the app.
+  modeName = null,
+  usedToday = 0,
   onBlockFor,
   onClearTemp,
   folders,
@@ -27,19 +32,27 @@ export default function AppSheet({
   onNewFolder,
   onClose,
 }) {
+  const styles = useSheetStyles(makeStyles);
+  const colors = useSheetColors();
+  // Stays mounted while the sheet slides away.
+  const last = useRef(null);
+  if (current) last.current = current;
+  const app = last.current;
   const [pickFolder, setPickFolder] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [newFolder, setNewFolder] = useState('');
   const [pickTime, setPickTime] = useState(false);
   const [shortcuts, setShortcuts] = useState([]);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState('');
-  const pkg = app ? app.packageName : null;
+  const pkg = current ? current.packageName : null;
 
   useEffect(() => {
     setRenaming(false);
     setPickTime(false);
     setPickFolder(false);
     setNewFolder('');
+    setNaming(false);
     setShortcuts([]);
     if (!pkg || blocked || typeof getShortcuts !== 'function') return;
     let live = true;
@@ -52,6 +65,7 @@ export default function AppSheet({
   }, [pkg, blocked]);
 
   if (!app) return null;
+  const used = usedToday >= 60000 ? ` Used for ${duration(usedToday)} today.` : '';
 
   const startRename = () => {
     setName(app.appName);
@@ -62,20 +76,73 @@ export default function AppSheet({
     setRenaming(false);
   };
 
+  // Typing gets a tall sheet of its own, so the keyboard can't cover the field.
+  if (renaming || naming) {
+    return (
+      <BottomSheet
+        tall
+        visible={!!current}
+        onClose={onClose}
+        title={renaming ? 'Rename' : 'New folder'}
+        subtitle={app.appName}>
+        {renaming ? (
+          <View style={styles.renameRow}>
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              autoFocus
+              accessibilityLabel="New name"
+              returnKeyType="done"
+              onSubmitEditing={() => saveName(name)}
+            />
+            <PressScale
+              onPress={() => saveName(name)}
+              accessibilityRole="button"
+              style={styles.save}>
+              <Text style={styles.saveText}>Save</Text>
+            </PressScale>
+          </View>
+        ) : (
+          <View style={styles.renameRow}>
+            <TextInput
+              style={styles.input}
+              value={newFolder}
+              onChangeText={setNewFolder}
+              autoFocus
+              placeholder="New folder name"
+              placeholderTextColor={colors.dim}
+              accessibilityLabel="New folder name"
+              returnKeyType="done"
+              onSubmitEditing={() => newFolder.trim() && onNewFolder(newFolder)}
+            />
+            <PressScale
+              onPress={() => newFolder.trim() && onNewFolder(newFolder)}
+              accessibilityRole="button"
+              style={styles.save}>
+              <Text style={styles.saveText}>Add</Text>
+            </PressScale>
+          </View>
+        )}
+      </BottomSheet>
+    );
+  }
+
   return (
     <BottomSheet
-      scroll
-      visible={!!app}
+      visible={!!current}
       onClose={onClose}
       title={app.appName}
       subtitle={
         blocked
-          ? 'Blocked. Opening it shows the block screen.'
+          ? `Blocked. Opening it shows the block screen.${used}`
           : tempUntil
-          ? `Blocked for ${minutesLeft(tempUntil)} more min`
-          : 'Not blocked'
+          ? `Blocked for ${minutesLeft(tempUntil)} more min.${used}`
+          : modeName
+          ? `Blocked while ${modeName} is on. Change that in the blocklist.${used}`
+          : `Not blocked.${used}`
       }>
-      {!blocked && !tempUntil ? <SheetRow label="Open" onPress={onOpen} /> : null}
+      {!blocked && !tempUntil && !modeName ? <SheetRow label="Open" onPress={onOpen} /> : null}
       {shortcuts.map(s => (
         <SheetRow
           key={s.id}
@@ -126,29 +193,7 @@ export default function AppSheet({
             );
           })
         : null}
-      {onRename ? (
-        renaming ? (
-          <View style={styles.renameRow}>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              autoFocus
-              accessibilityLabel="New name"
-              returnKeyType="done"
-              onSubmitEditing={() => saveName(name)}
-            />
-            <PressScale
-              onPress={() => saveName(name)}
-              accessibilityRole="button"
-              style={styles.save}>
-              <Text style={styles.saveText}>Save</Text>
-            </PressScale>
-          </View>
-        ) : (
-          <SheetRow label="Rename" onPress={startRename} />
-        )
-      ) : null}
+      {onRename ? <SheetRow label="Rename" onPress={startRename} /> : null}
       {onRename && customName ? (
         <SheetRow label="Use the original name" onPress={() => saveName('')} />
       ) : null}
@@ -178,24 +223,7 @@ export default function AppSheet({
                 onPress={() => onMoveToFolder(f.id)}
               />
             ))}
-          <View style={styles.renameRow}>
-            <TextInput
-              style={styles.input}
-              value={newFolder}
-              onChangeText={setNewFolder}
-              placeholder="New folder name"
-              placeholderTextColor="#5C5C5C"
-              accessibilityLabel="New folder name"
-              returnKeyType="done"
-              onSubmitEditing={() => newFolder.trim() && onNewFolder(newFolder)}
-            />
-            <PressScale
-              onPress={() => newFolder.trim() && onNewFolder(newFolder)}
-              accessibilityRole="button"
-              style={styles.save}>
-              <Text style={styles.saveText}>Add</Text>
-            </PressScale>
-          </View>
+          <SheetRow label="    New folder" onPress={() => setNaming(true)} />
         </>
       ) : null}
       {onToggleHide ? (
@@ -210,8 +238,8 @@ export default function AppSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  value: {color: '#141414', fontSize: 15, fontWeight: '700'},
+const makeStyles = c => StyleSheet.create({
+  value: {color: c.ink, fontSize: 15, fontWeight: '700'},
   renameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -222,18 +250,18 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     borderWidth: 2,
-    borderColor: '#141414',
+    borderColor: c.ink,
     borderRadius: 14,
     paddingHorizontal: 14,
     fontSize: 16,
-    color: '#141414',
+    color: c.ink,
   },
   save: {
     minHeight: 48,
     paddingHorizontal: 18,
     borderRadius: 14,
-    backgroundColor: '#141414',
+    backgroundColor: c.ink,
     justifyContent: 'center',
   },
-  saveText: {color: '#FFFFFF', fontSize: 15, fontWeight: '700'},
+  saveText: {color: c.paper, fontSize: 15, fontWeight: '700'},
 });

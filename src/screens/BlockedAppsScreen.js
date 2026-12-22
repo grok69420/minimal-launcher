@@ -2,6 +2,8 @@ import React, {useState, useEffect, useCallback, useMemo} from 'react';
 import {
   View,
   Text,
+  TextInput,
+  Pressable,
   FlatList,
   Switch,
   StyleSheet,
@@ -23,17 +25,28 @@ import {
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {reportTo} from '../utils/report';
 import {explainStrict} from '../utils/rules';
+import {panelColors, radius} from '../theme';
+import {MODES, MODE_ORDER} from '../utils/modes';
+import {setModeBlock} from '../utils/blocks';
 import {isLeftOut, pickable, suggestEssentials} from '../utils/essentials';
 import {DEFAULT_SETTINGS} from '../utils/settings';
-import {colors, radius} from '../theme';
 
 const noop = () => {};
+// The first list is blocked all the time; each mode can add its own.
+const LISTS = [['always', 'Always'], ...MODE_ORDER.map(key => [key, MODES[key].name])];
 
 export default function BlockedAppsScreen({
   navigate,
+  onBack = () => navigate('home'),
+  mode = MODES.focus,
   settings = DEFAULT_SETTINGS,
   updateSettings = noop,
 }) {
+  const colors = useMemo(() => panelColors(mode), [mode]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [search, setSearch] = useState('');
+  const [list, setList] = useState('always');
+  const byMode = list !== 'always';
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
   const [enabled, setEnabled] = useState(true);
@@ -60,7 +73,10 @@ export default function BlockedAppsScreen({
         setPinSet(pin);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(e => {
+        reportTo('blocklist.load')(e);
+        setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -73,6 +89,11 @@ export default function BlockedAppsScreen({
 
   const toggleApp = useCallback(
     async pkg => {
+      if (byMode) {
+        const on = !(settings.modeBlocks[list] || []).includes(pkg);
+        await updateSettings({modeBlocks: setModeBlock(settings.modeBlocks, list, pkg, on)});
+        return;
+      }
       const next = new Set(blocked);
       if (next.has(pkg)) next.delete(pkg);
       else next.add(pkg);
@@ -82,7 +103,7 @@ export default function BlockedAppsScreen({
         if (!explainStrict(e)) reportTo('blocklist.toggle')(e);
       });
     },
-    [blocked],
+    [blocked, byMode, list, settings.modeBlocks, updateSettings],
   );
 
   const toggleEnabled = useCallback(async val => {
@@ -127,7 +148,14 @@ export default function BlockedAppsScreen({
       return;
     }
     setBlocked(next);
-    await setBlockedApps([...next]);
+    try {
+      await setBlockedApps([...next]);
+    } catch (e) {
+      setBlocked(blocked);
+      reportTo('blocklist.defaults')(e);
+      Alert.alert('Couldn’t block the apps', 'Try again.');
+      return;
+    }
     Alert.alert(
       `Blocked ${added} app${added > 1 ? 's' : ''}`,
       'Common distracting apps are now blocked.',
@@ -152,20 +180,23 @@ export default function BlockedAppsScreen({
     }
   }, [pinSet, navigate]);
 
-  const blockedApps = apps.filter(a => blocked.has(a.packageName));
-  const unblockedApps = apps.filter(
-    a => !blocked.has(a.packageName) && !isLeftOut(a, settings),
-  );
+  const q = search.trim().toLowerCase();
+  // A mode's list leaves out the apps that are blocked all the time anyway.
+  const offered = byMode ? apps.filter(a => !blocked.has(a.packageName)) : apps;
+  const shown = q ? offered.filter(a => a.appName.toLowerCase().includes(q)) : offered;
+  const picked = byMode ? new Set(settings.modeBlocks[list] || []) : blocked;
+  const blockedApps = shown.filter(a => picked.has(a.packageName));
+  const unblockedApps = shown.filter(a => !picked.has(a.packageName) && !isLeftOut(a, settings));
   const leftOut = apps.filter(a => !blocked.has(a.packageName) && isLeftOut(a, settings)).length;
 
   const listData = [
     ...(blockedApps.length > 0
       ? [
-          {type: 'header', id: 'h1', label: `Blocked  (${blockedApps.length})`},
+          {type: 'header', id: 'h1', label: `${byMode ? `Blocked in ${MODES[list].name}` : 'Blocked'}  (${blockedApps.length})`},
           ...blockedApps.map(a => ({type: 'app', ...a, isBlocked: true})),
         ]
       : []),
-    {type: 'header', id: 'h2', label: essentialOnly ? 'Essential apps' : 'All apps'},
+    ...(unblockedApps.length > 0 ? [{type: 'header', id: 'h2', label: essentialOnly ? 'Essential apps' : 'Not blocked'}] : []),
     ...unblockedApps.map(a => ({type: 'app', ...a, isBlocked: false})),
   ];
 
@@ -176,12 +207,15 @@ export default function BlockedAppsScreen({
           style={styles.permBanner}
           accessibilityRole="button"
           onPress={() => navigate('permissions')}>
-          <Text style={styles.permTitle}>⚠️ Blocking is inactive</Text>
+          <Text style={styles.permTitle}>Blocking is inactive</Text>
           <Text style={styles.permBody}>Tap to grant the permissions blocking needs to work.</Text>
         </PressScale>
       )}
 
-      <View style={styles.card}>
+      <Pressable
+        accessible={false}
+        onPress={() => toggleEnabled(!enabled)}
+        style={styles.card}>
         <View style={styles.cardTextWrap}>
           <Text style={styles.cardLabel}>Blocking enabled</Text>
           <Text style={styles.cardSub}>
@@ -192,12 +226,15 @@ export default function BlockedAppsScreen({
           accessibilityLabel="Blocking enabled"
           value={enabled}
           onValueChange={toggleEnabled}
-          trackColor={{true: colors.accent, false: colors.border}}
-          thumbColor="#fff"
+          trackColor={{true: colors.switchOn, false: colors.border}}
+          thumbColor={enabled ? colors.accent : colors.thumbOff}
         />
-      </View>
+      </Pressable>
 
-      <View style={styles.card}>
+      <Pressable
+        accessible={false}
+        onPress={() => toggleEssentials(!essentialOnly)}
+        style={styles.card}>
         <View style={styles.cardTextWrap}>
           <Text style={styles.cardLabel}>Essential apps only</Text>
           <Text style={styles.cardSub}>
@@ -210,10 +247,10 @@ export default function BlockedAppsScreen({
           accessibilityLabel="Essential apps only"
           value={essentialOnly}
           onValueChange={toggleEssentials}
-          trackColor={{true: colors.accent, false: colors.border}}
-          thumbColor="#fff"
+          trackColor={{true: colors.switchOn, false: colors.border}}
+          thumbColor={essentialOnly ? colors.accent : colors.thumbOff}
         />
-      </View>
+      </Pressable>
       {essentialOnly ? (
         <PressScale
           style={styles.card}
@@ -230,21 +267,55 @@ export default function BlockedAppsScreen({
         onPress={handlePinAction}>
         <View style={styles.cardTextWrap}>
           <Text style={styles.cardLabel}>
-            {pinSet ? '🔒  PIN lock is on' : '🔓  Set up PIN lock'}
+            {pinSet ? 'PIN lock is on' : 'Set up PIN lock'}
           </Text>
           <Text style={styles.cardSub}>
-            {pinSet ? 'Tap to remove protection' : 'Protect this screen from impulsive changes'}
+            {pinSet ? 'Tap to remove protection' : 'Ask for a PIN before apps can be unblocked'}
           </Text>
         </View>
         <Text style={styles.chevron}>›</Text>
       </PressScale>
 
-      <PressScale
-        style={styles.defaultsBtn}
-        accessibilityRole="button"
-        onPress={blockDefaults}>
-        <Text style={styles.defaultsBtnText}>🛡️ Block common distracting apps</Text>
-      </PressScale>
+      <Text style={styles.listsTitle}>When to block</Text>
+      <View style={styles.lists}>
+        {LISTS.map(([key, name]) => {
+          const on = key === list;
+          return (
+            <PressScale
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`Blocklist: ${name}`}
+              accessibilityState={{selected: on}}
+              onPress={() => setList(key)}
+              style={[styles.listChip, on && styles.listChipOn]}>
+              <Text style={[styles.listText, on && styles.listTextOn]}>{name}</Text>
+            </PressScale>
+          );
+        })}
+      </View>
+      {byMode ? (
+        <Text style={styles.listsNote}>
+          Blocked only while {MODES[list].name} is on, on top of the Always list.
+        </Text>
+      ) : (
+        <PressScale
+          style={styles.defaultsBtn}
+          accessibilityRole="button"
+          onPress={blockDefaults}>
+          <Text style={styles.defaultsBtnText}>Block common distracting apps</Text>
+        </PressScale>
+      )}
+
+      <TextInput
+        style={styles.search}
+        placeholder="Search apps"
+        placeholderTextColor={colors.textDim}
+        accessibilityLabel="Search apps"
+        value={search}
+        onChangeText={setSearch}
+        autoCorrect={false}
+        autoCapitalize="none"
+      />
     </View>
   );
 
@@ -252,12 +323,12 @@ export default function BlockedAppsScreen({
     <View style={styles.container}>
       <View style={styles.header}>
         <PressScale
-          onPress={() => navigate('home')}
+          onPress={onBack}
           style={styles.backBtn}
           hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
           accessibilityRole="button"
-          accessibilityLabel="Back to home">
-          <Text style={styles.backText}>‹</Text>
+          accessibilityLabel="Back">
+          <Text style={styles.backText} allowFontScaling={false}>‹</Text>
         </PressScale>
         <Text style={styles.title}>Blocklist</Text>
       </View>
@@ -268,13 +339,23 @@ export default function BlockedAppsScreen({
         <FlatList
           data={listData}
           ListHeaderComponent={ListHeader}
-          keyExtractor={(item, i) => (item.type === 'header' ? item.id : item.packageName)}
+          ListEmptyComponent={
+            <Text style={styles.loading}>
+              {q ? `No apps match “${search.trim()}”` : 'No apps to show'}
+            </Text>
+          }
+          keyboardShouldPersistTaps="handled"
+          keyExtractor={item => (item.type === 'header' ? item.id : item.packageName)}
           renderItem={({item}) => {
             if (item.type === 'header') {
               return <Text style={styles.sectionHeader}>{item.label}</Text>;
             }
             return (
-              <View style={styles.row}>
+              // The whole row switches it; TalkBack uses the switch.
+              <Pressable
+                accessible={false}
+                onPress={() => toggleApp(item.packageName)}
+                style={styles.row}>
                 <Text
                   style={[styles.appName, item.isBlocked && styles.blockedText]}
                   numberOfLines={1}>
@@ -284,10 +365,10 @@ export default function BlockedAppsScreen({
                   accessibilityLabel={`Block ${item.appName}`}
                   value={item.isBlocked}
                   onValueChange={() => toggleApp(item.packageName)}
-                  trackColor={{true: colors.accent, false: colors.border}}
-                  thumbColor="#fff"
+                  trackColor={{true: colors.switchOn, false: colors.border}}
+                  thumbColor={item.isBlocked ? colors.accent : colors.thumbOff}
                 />
-              </View>
+              </Pressable>
             );
           }}
           showsVerticalScrollIndicator={false}
@@ -312,8 +393,8 @@ export default function BlockedAppsScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 48},
+const makeStyles = colors => StyleSheet.create({
+  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 16},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -326,16 +407,14 @@ const styles = StyleSheet.create({
   backText: {color: colors.text, fontSize: 34, lineHeight: 36},
   title: {color: colors.text, fontSize: 28, fontWeight: '700', flexShrink: 1},
   permBanner: {
-    backgroundColor: '#1F1A0A',
-    borderColor: colors.warn,
-    borderWidth: 1,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     marginHorizontal: 16,
     marginBottom: 14,
     padding: 14,
   },
-  permTitle: {color: colors.warn, fontWeight: '700', marginBottom: 4, fontSize: 14},
-  permBody: {color: colors.textDim, fontSize: 13, lineHeight: 18},
+  permTitle: {color: colors.onAccent, fontWeight: '700', marginBottom: 4, fontSize: 14},
+  permBody: {color: colors.onAccent, fontSize: 13, lineHeight: 18},
   card: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -350,24 +429,62 @@ const styles = StyleSheet.create({
   },
   cardTextWrap: {flex: 1, marginRight: 12},
   cardLabel: {color: colors.text, fontSize: 16, fontWeight: '600'},
-  cardSub: {color: colors.textDim, fontSize: 12, marginTop: 3},
-  chevron: {color: colors.textFaint, fontSize: 24, fontWeight: '300'},
+  cardSub: {color: colors.textDim, fontSize: 13, marginTop: 3},
+  chevron: {color: colors.textDim, fontSize: 24, fontWeight: '300'},
+  listsTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  lists: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: 16, marginBottom: 12},
+  listChip: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: 16,
+  },
+  listChipOn: {backgroundColor: colors.accent, borderColor: colors.accent},
+  listText: {color: colors.text, fontSize: 14, fontWeight: '700'},
+  listTextOn: {color: colors.onAccent},
+  listsNote: {
+    color: colors.textDim,
+    fontSize: 14,
+    lineHeight: 19,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
   defaultsBtn: {
-    backgroundColor: colors.cardActive,
+    minHeight: 48,
+    justifyContent: 'center',
     borderColor: colors.accent,
-    borderWidth: 1,
+    borderWidth: 2,
     borderRadius: radius.md,
     marginHorizontal: 16,
-    padding: 14,
-    marginBottom: 18,
+    padding: 12,
+    marginBottom: 12,
     alignItems: 'center',
   },
   defaultsBtnText: {color: colors.accent, fontSize: 14, fontWeight: '700'},
+  search: {
+    minHeight: 48,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    marginHorizontal: 16,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    color: colors.text,
+  },
   loading: {color: colors.textDim, textAlign: 'center', marginTop: 48},
   listContent: {paddingBottom: 40},
   sectionHeader: {
-    color: colors.textFaint,
-    fontSize: 11,
+    color: colors.textDim,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
@@ -380,8 +497,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 9,
+    minHeight: 52,
   },
-  appName: {color: colors.text, fontSize: 15, flex: 1, marginRight: 12},
-  blockedText: {color: colors.danger},
+  appName: {color: colors.text, fontSize: 17, flex: 1, marginRight: 12},
+  blockedText: {fontWeight: '700'},
 });

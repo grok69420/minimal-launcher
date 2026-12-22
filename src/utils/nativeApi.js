@@ -47,6 +47,11 @@ export const hasPin = () => AppBlockerModule.hasPin();
 export const setPin = pin => AppBlockerModule.setPin(pin);
 export const verifyPin = pin => AppBlockerModule.verifyPin(pin);
 export const clearPin = () => AppBlockerModule.clearPin();
+// Forgotten PIN: it can be removed a day after asking. getPinReset resolves
+// the wait left in ms (0 = can be removed now), or -1 if nobody asked.
+export const getPinReset = () => AppBlockerModule.getPinReset();
+export const startPinReset = () => AppBlockerModule.startPinReset();
+export const finishPinReset = () => AppBlockerModule.finishPinReset();
 
 // ---- Launcher settings (one JSON string per key) --------------------------
 export const getSetting = key => AppBlockerModule.getSetting(key);
@@ -89,6 +94,14 @@ export const getFilteredNotifications = () =>
 export const clearFilteredNotifications = () => AppBlockerModule.clearFilteredNotifications();
 export const canSetGrayscale = () => AppBlockerModule.canSetGrayscale();
 export const setGrayscale = on => AppBlockerModule.setGrayscale(on);
+
+// The phone's time picker. Takes and resolves minutes after midnight; -1 if
+// the user cancels.
+export const pickTime = (minute, h12 = false) => AppBlockerModule.pickTime(minute, h12);
+
+// ---- Time spent in apps today ---------------------------------------------
+// Resolves {package: ms} since midnight; empty without usage access.
+export const getUsageToday = () => AppBlockerModule.getUsageToday();
 
 // ---- Work profile -----------------------------------------------------------
 export const launchProfileApp = (packageName, className, user) =>

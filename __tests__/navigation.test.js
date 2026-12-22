@@ -4,9 +4,13 @@ import renderer, {act} from 'react-test-renderer';
 import App from '../App';
 import AppDrawerScreen from '../src/screens/AppDrawerScreen';
 import HomeScreen from '../src/screens/HomeScreen';
-import BottomSheet from '../src/components/BottomSheet';
+import BlockedAppsScreen from '../src/screens/BlockedAppsScreen';
+import PinScreen from '../src/screens/PinScreen';
+import SettingsScreen from '../src/screens/SettingsScreen';
+import BottomSheet, {SheetRow} from '../src/components/BottomSheet';
+import {getBlockedApps, hasPin, setBlockedApps} from '../src/utils/nativeApi';
 import {MODES} from '../src/utils/modes';
-import {backTarget, HOME_PRESSED_EVENT} from '../src/utils/navigation';
+import {goBack, HOME_ONLY, HOME_PRESSED_EVENT, openScreen} from '../src/utils/navigation';
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({children}) => children,
@@ -14,7 +18,10 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 jest.mock('../src/utils/nativeApi', () => ({
-  getSetting: jest.fn(() => Promise.resolve(null)),
+  getSetting: jest.fn(() => Promise.resolve('{}')),
+  getPinReset: jest.fn(() => Promise.resolve(-1)),
+  startPinReset: jest.fn(() => Promise.resolve(86400000)),
+  getUsageToday: jest.fn(() => Promise.resolve({})),
   getFocusState: jest.fn(() => Promise.resolve({focusUntil: 0, strict: false})),
   setSetting: jest.fn(() => Promise.resolve(true)),
   getInstalledApps: jest.fn(() => Promise.resolve([{packageName: 'a.notes', appName: 'Notes'}])),
@@ -25,6 +32,10 @@ jest.mock('../src/utils/nativeApi', () => ({
   startBlockerService: jest.fn(() => Promise.resolve()),
   launchApp: jest.fn(() => Promise.resolve()),
   hasPin: jest.fn(() => Promise.resolve(false)),
+  isAccessibilityEnabled: jest.fn(() => Promise.resolve(false)),
+  isNotificationAccessEnabled: jest.fn(() => Promise.resolve(false)),
+  getFilteredNotifications: jest.fn(() => Promise.resolve([])),
+  canSetGrayscale: jest.fn(() => Promise.resolve(false)),
 }));
 
 const flush = () => act(() => new Promise(r => setImmediate(r)));
@@ -70,13 +81,51 @@ const pressButton = (tree, label) =>
 // The app list stays mounted under home; it is open when visible.
 const onDrawer = tree => tree.root.findByType(AppDrawerScreen).props.visible;
 
-test('Back target for every screen: home never exits, PIN setup returns to the blocklist', () => {
-  expect(backTarget('home')).toBeNull();
-  expect(backTarget('drawer')).toBe('home');
-  expect(backTarget('blocked')).toBe('home');
-  expect(backTarget('permissions')).toBe('home');
-  expect(backTarget('pinVerify')).toBe('home');
-  expect(backTarget('pinSet')).toBe('blocked');
+test('Back returns to the screen before, never exits home, and never loops', () => {
+  const open = (...targets) => targets.reduce(openScreen, HOME_ONLY);
+  expect(goBack(HOME_ONLY)).toEqual(['home']);
+  expect(goBack(open('settings', 'permissions'))).toEqual(['home', 'settings']);
+  expect(goBack(open('blocked', 'pinSet'))).toEqual(['home', 'blocked']);
+  // Going round between two screens doesn't pile them up.
+  expect(open('blocked', 'permissions', 'blocked')).toEqual(['home', 'blocked']);
+  expect(open('settings', 'home')).toEqual(['home']);
+});
+
+test('Back from the blocklist opened in Settings returns to Settings', async () => {
+  const tree = mount(<App />);
+  await flush();
+  await pressButton(tree, 'Settings');
+  await flush();
+  await act(async () => tree.root.findByProps({accessibilityLabel: 'Blocklist'}).props.onPress());
+  await flush();
+  expect(tree.root.findAllByType(BlockedAppsScreen)).toHaveLength(1);
+  pressBack();
+  await flush();
+  expect(tree.root.findAllByType(SettingsScreen)).toHaveLength(1);
+});
+
+test('unblocking from the app list asks for the PIN first', async () => {
+  hasPin.mockResolvedValue(true);
+  getBlockedApps.mockResolvedValue(['a.notes']);
+  const tree = mount(<App />);
+  await flush();
+  await pressButton(tree, 'All apps');
+  await flush();
+  await act(async () =>
+    tree.root.findByProps({accessibilityLabel: 'Options for Notes'}).props.onPress(),
+  );
+  await flush();
+  const row = tree.root.findAllByType(SheetRow).find(r => r.props.label === 'Block this app');
+  await act(async () => row.props.onPress());
+  await flush();
+  expect(setBlockedApps).not.toHaveBeenCalled();
+  // The right PIN makes the change and goes back to the list.
+  await act(async () => tree.root.findByType(PinScreen).props.onSuccess());
+  await flush();
+  expect(setBlockedApps).toHaveBeenCalledWith([]);
+  expect(onDrawer(tree)).toBe(true);
+  hasPin.mockResolvedValue(false);
+  getBlockedApps.mockResolvedValue([]);
 });
 
 test('the drawer search does not open the keyboard by itself, so Back is not swallowed', async () => {

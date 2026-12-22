@@ -8,6 +8,7 @@ import {haptic, verifyPin} from '../src/utils/nativeApi';
 jest.mock('../src/utils/nativeApi', () => ({
   haptic: jest.fn(),
   verifyPin: jest.fn(),
+  getPinReset: jest.fn(() => Promise.resolve(-1)),
   setPin: jest.fn(() => Promise.resolve(true)),
 }));
 

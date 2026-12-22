@@ -13,6 +13,14 @@ on:
         type: choice
         options: [release, full]
         default: full
+      tests:
+        description: Only these test classes (com.minimallauncher.ui.ScreenTourTest). Adds a random-tap run. Empty runs all.
+        type: string
+        default: ''
+      phones:
+        description: 'Only these phones, as JSON: [{"api":35,"profile":"pixel_8"}]. Empty uses all five.'
+        type: string
+        default: ''
 
 env:
   BT: ${{ inputs.build || 'full' }}
@@ -20,12 +28,46 @@ env:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: emulator-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      # Each phone's tests are split over emulators that run at the same time.
+      # "rest" takes every test the others don't name, so new tests always run.
+      # Text size, small size and landscape are about layout, not the Android
+      # version, so only the oldest and newest phone walk those tours.
+      - name: Split the tests over emulators
+        id: plan
+        env:
+          TESTS: ${{ inputs.tests }}
+          PHONES: ${{ inputs.phones || '[{"api":29,"profile":"Nexus 5"},{"api":31,"profile":"pixel_4"},{"api":33,"profile":"pixel_6"},{"api":34,"profile":"pixel_7_pro"},{"api":35,"profile":"pixel_8"}]' }}
+        run: |
+          matrix=$(jq -cn --argjson phones "$PHONES" --arg tests "$TESTS" '
+            "com.minimallauncher.ui.ScreenTourTest" as $tour
+            | "com.minimallauncher.service.BlockScreenTest,com.minimallauncher.service.FocusPromptTest,com.minimallauncher.service.HelperFeaturesTest" as $blocking
+            | [$phones[] | . as $p
+              | if $tests != "" then {part: "chosen", args: "-e class \($tests)"}
+                else
+                  {part: "blocking", args: "-e class \($blocking)"},
+                  {part: "rest", args: "-e notClass \($blocking),\($tour)#doubleSizeText,\($tour)#smallPhone,\($tour)#landscape"},
+                  (if $p.api == 29 or $p.api == 35 then
+                    {part: "large-text", args: "-e class \($tour)#doubleSizeText"},
+                    {part: "small", args: "-e class \($tour)#smallPhone"},
+                    {part: "landscape", args: "-e class \($tour)#landscape"}
+                  else empty end)
+                end
+              | $p + .]')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -41,9 +83,27 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      # Reanimated and friends compile a lot of C++ that only changes with
+      # their version: keep the compiled objects between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-x86_64-${{ hashFiles('package-lock.json') }}
+          restore-keys: ccache-x86_64-
+      - run: sudo apt-get install -y --no-install-recommends ccache
+      # Results of the other build steps, saved again when native code changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-x86_64-${{ hashFiles('android/**', 'package-lock.json') }}
+          restore-keys: gradle-x86_64-
       - name: Release APK and its test APK (x86_64 only, for emulators)
         working-directory: android
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT
+        env:
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+        run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT -x lintVital$BTCAP
+      - run: ccache --show-stats
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apks
@@ -53,30 +113,27 @@ jobs:
           retention-days: 3
 
   phone:
-    needs: build
+    # Starts next to the build, so the emulator is ready when the APKs are.
+    needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {api: 29, profile: Nexus 5}
-          - {api: 31, profile: pixel_4}
-          - {api: 33, profile: pixel_6}
-          - {api: 34, profile: pixel_7_pro}
-          - {api: 35, profile: pixel_8}
-    name: API ${{ matrix.api }} ${{ matrix.profile }}
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: API ${{ matrix.api }} ${{ matrix.part }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: emulator-apks
-          path: apks
+      - uses: actions/checkout@v4
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run device tests
+        env:
+          TESTS: ${{ inputs.tests }}
+          ARGS: ${{ matrix.args }}
+          GH_TOKEN: ${{ github.token }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -85,23 +142,16 @@ jobs:
           profile: ${{ matrix.profile }}
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
-            adb install -r -g "$(find apks -name app-$BT.apk)"
-            adb install -r "$(find apks -name app-$BT-androidTest.apk)"
-            adb logcat -c || true
-            nohup adb logcat -s AppBlockerService:I BlockScreenTest:I > blocker.txt 2>&1 &
-            adb shell am instrument -w -r com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
-            adb logcat -d -b crash > crash.txt || true
-            pkill -f "[a]db logcat -s" || true
-            adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
-            ! grep -q "FAILURES!!!" result.txt && grep -q "OK (" result.txt
+          script: bash .github/scripts/run_device_tests.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: results-api${{ matrix.api }}
+          name: results-api${{ matrix.api }}-${{ matrix.part }}
           path: |
             result.txt
             crash.txt
+            anr.txt
             blocker.txt
+            monkey.txt
             qa
           retention-days: 7

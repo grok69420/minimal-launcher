@@ -2,6 +2,9 @@ package com.minimallauncher.modules
 
 import android.app.AppOpsManager
 import android.app.SearchManager
+import android.app.TimePickerDialog
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -42,9 +45,10 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val PIN_HASH_KEY = "pinHash"
         const val PIN_FAILURES_KEY = "pinFailures"
         const val PIN_LOCK_KEY = "pinLock"
+        const val PIN_RESET_KEY = "pinReset"
         const val SETTING_PREFIX = "setting."
         const val ERR_STRICT = "ERR_STRICT"
-        const val STRICT_MESSAGE = "Strict mode is on. Blocking can't be loosened until this mode ends."
+        const val STRICT_MESSAGE = "Blocking can't be loosened until strict mode or the focus timer ends."
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -340,6 +344,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             .putString(PIN_HASH_KEY, PinSecurity.hash(pin))
             .remove(PIN_FAILURES_KEY)
             .remove(PIN_LOCK_KEY)
+            .remove(PIN_RESET_KEY)
             .apply()
         promise.resolve(true)
     }
@@ -364,7 +369,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         }
         val stored = prefs.getString(PIN_HASH_KEY, null)
         if (PinSecurity.verify(pin, stored)) {
-            val edit = prefs.edit().remove(PIN_FAILURES_KEY).remove(PIN_LOCK_KEY)
+            val edit = prefs.edit().remove(PIN_FAILURES_KEY).remove(PIN_LOCK_KEY).remove(PIN_RESET_KEY)
             // Upgrade PINs saved by older builds to the salted hash.
             if (PinSecurity.isLegacy(stored)) edit.putString(PIN_HASH_KEY, PinSecurity.hash(pin))
             edit.apply()
@@ -393,14 +398,96 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             null
         }
 
-    @ReactMethod
-    fun clearPin(promise: Promise) {
+    private fun forgetPin() {
         prefs().edit()
             .remove(PIN_HASH_KEY)
             .remove(PIN_FAILURES_KEY)
             .remove(PIN_LOCK_KEY)
+            .remove(PIN_RESET_KEY)
             .apply()
+    }
+
+    @ReactMethod
+    fun clearPin(promise: Promise) {
+        forgetPin()
         promise.resolve(true)
+    }
+
+    // A forgotten PIN: removable a day after asking, long enough that it is
+    // no quick way around a block. Null if nobody asked.
+    private fun resetWait(): Long? {
+        val asked = PinSecurity.decodeLock(prefs().getString(PIN_RESET_KEY, null)) ?: return null
+        return PinSecurity.remainingLockMs(
+            asked, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount(),
+        )
+    }
+
+    @ReactMethod
+    fun getPinReset(promise: Promise) {
+        promise.resolve((resetWait() ?: -1L).toDouble())
+    }
+
+    /** Starts the wait, unless one is running. Resolves the ms left. */
+    @ReactMethod
+    fun startPinReset(promise: Promise) {
+        if (resetWait() == null) {
+            val asked = PinSecurity.Lock(
+                PinSecurity.RESET_WAIT_MS, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount(),
+            )
+            prefs().edit().putString(PIN_RESET_KEY, PinSecurity.encodeLock(asked)).apply()
+        }
+        promise.resolve((resetWait() ?: 0L).toDouble())
+    }
+
+    @ReactMethod
+    fun finishPinReset(promise: Promise) {
+        if (resetWait() != 0L) {
+            promise.reject("ERR_PIN_WAIT", "The wait isn't over yet.")
+            return
+        }
+        forgetPin()
+        promise.resolve(true)
+    }
+
+    // ---- Time in apps today -------------------------------------------------
+
+    /** Resolves {package: ms in front since midnight}; empty without usage access. */
+    @ReactMethod
+    fun getUsageToday(promise: Promise) {
+        try {
+            val map = Arguments.createMap()
+            if (usageStatsGranted()) {
+                val now = System.currentTimeMillis()
+                val midnight = java.util.Calendar.getInstance().apply {
+                    timeInMillis = now
+                    set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val manager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+                val events = manager.queryEvents(midnight, now)
+                val event = UsageEvents.Event()
+                val steps = mutableListOf<FocusRules.UsageStep>()
+                while (events.hasNextEvent()) {
+                    events.getNextEvent(event)
+                    val kind = when (event.eventType) {
+                        UsageEvents.Event.ACTIVITY_RESUMED -> FocusRules.RESUMED
+                        UsageEvents.Event.ACTIVITY_PAUSED -> FocusRules.PAUSED
+                        UsageEvents.Event.SCREEN_NON_INTERACTIVE,
+                        UsageEvents.Event.DEVICE_SHUTDOWN -> FocusRules.OFF
+                        else -> continue
+                    }
+                    steps.add(
+                        FocusRules.UsageStep(event.timeStamp, kind, event.packageName.orEmpty(), event.className.orEmpty()),
+                    )
+                }
+                FocusRules.timeInFront(steps, midnight, now).forEach { (pkg, ms) -> map.putDouble(pkg, ms.toDouble()) }
+            }
+            promise.resolve(map)
+        } catch (e: Exception) {
+            promise.reject("ERR_USAGE", e)
+        }
     }
 
     // ---- Launcher settings ------------------------------------------------
@@ -419,10 +506,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         if (key == "launcher" && LauncherConfig.isStrictNow(prefs)) {
             val old = LauncherConfig.read(prefs)
             val next = LauncherConfig.parse(value)
-            if (FocusRules.relaxes(old.strictModes, next.strictModes) ||
-                old.modeSchedule != next.modeSchedule ||
-                FocusRules.relaxesEssentials(old, next)
-            ) {
+            if (old.loosenedBy(next, System.currentTimeMillis())) {
                 promise.reject(ERR_STRICT, STRICT_MESSAGE)
                 return
             }
@@ -587,6 +671,36 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun clearFilteredNotifications(promise: Promise) {
         prefs().edit().remove(NotificationFilterService.FILTERED_KEY).apply()
         promise.resolve(null)
+    }
+
+    // ---- Time picker --------------------------------------------------------
+
+    /** Android's clock dialog. Resolves minutes after midnight, or -1 if cancelled. */
+    @ReactMethod
+    fun pickTime(minute: Int, clock12: Boolean, promise: Promise) {
+        val activity = reactApplicationContext.currentActivity
+        if (activity == null) {
+            promise.resolve(-1)
+            return
+        }
+        UiThreadUtil.runOnUiThread {
+            try {
+                // OK sets the time and then dismisses; Cancel only dismisses.
+                var picked = -1
+                TimePickerDialog(
+                    activity,
+                    { _, h, m -> picked = h * 60 + m },
+                    minute / 60,
+                    minute % 60,
+                    !clock12,
+                ).apply {
+                    setOnDismissListener { promise.resolve(picked) }
+                    show()
+                }
+            } catch (e: Exception) {
+                promise.reject("ERR_TIME", e)
+            }
+        }
     }
 
     // ---- Touch feedback ---------------------------------------------------
