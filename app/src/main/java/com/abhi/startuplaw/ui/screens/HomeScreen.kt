@@ -103,12 +103,20 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
             }
         }
         item(key = "chips") {
-            Row(Modifier.appear(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickChip("Glossary", Ice.Cyan, Modifier.weight(1f), tag = "chip_glossary") { go("glossary") }
-                QuickChip("Loopholes", Ice.Coral, Modifier.weight(1f)) { go("loopholes") }
-                QuickChip("Updates", Ice.Amber, Modifier.weight(1f), badge = newUpdates) { go("updates") }
-                QuickChip("Tutor", Ice.Aurora, Modifier.weight(1f)) { go("tutor") }
+            val first: @Composable (Modifier) -> Unit = { m ->
+                QuickChip("Glossary", Ice.Cyan, m, tag = "chip_glossary") { go("glossary") }
+                QuickChip("Loopholes", Ice.Coral, m) { go("loopholes") }
             }
+            val second: @Composable (Modifier) -> Unit = { m ->
+                QuickChip("Updates", Ice.Amber, m, badge = newUpdates) { go("updates") }
+                QuickChip("Tutor", Ice.Aurora, m) { go("tutor") }
+            }
+            // Four across normally; two by two when the phone's text is large.
+            val gap = Arrangement.spacedBy(8.dp)
+            if (com.abhi.startuplaw.ui.components.bigText()) Column(Modifier.appear(), verticalArrangement = gap) {
+                Row(horizontalArrangement = gap) { first(Modifier.weight(1f)) }
+                Row(horizontalArrangement = gap) { second(Modifier.weight(1f)) }
+            } else Row(Modifier.appear(), horizontalArrangement = gap) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
         }
         item(key = "volhead") { Hud("Volumes", color = Ice.Dim, modifier = Modifier.padding(top = 8.dp)) }
         items(lib.modulesSorted, key = { "m-" + it.id }) { m ->

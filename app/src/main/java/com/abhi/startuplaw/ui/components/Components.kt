@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -101,6 +102,17 @@ fun FrostCard(
             .padding(padding),
         content = content,
     )
+}
+
+/** True when the phone's text size is well above normal: side-by-side text then stacks so words are not cut. */
+@Composable
+fun bigText(): Boolean = LocalDensity.current.fontScale > 1.15f
+
+/** A label with something at its right edge; the two stack when the phone's text is large. */
+@Composable
+fun SplitRow(lead: @Composable (Modifier) -> Unit, trail: @Composable () -> Unit) {
+    if (bigText()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { lead(Modifier); trail() }
+    else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead(Modifier.weight(1f)); trail() }
 }
 
 /** Monospace HUD label, the igloo-style overlay text. */

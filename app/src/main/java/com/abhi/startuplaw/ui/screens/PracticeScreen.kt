@@ -64,6 +64,7 @@ import com.abhi.startuplaw.ui.components.Bar
 import com.abhi.startuplaw.ui.components.Bullet
 import com.abhi.startuplaw.ui.components.CardShape
 import com.abhi.startuplaw.ui.components.EmptyNote
+import com.abhi.startuplaw.ui.components.SplitRow
 import com.abhi.startuplaw.ui.components.FilterPill
 import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Hud
@@ -105,8 +106,7 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ModuleFilter(lib, s.module, { vm.startQuiz(lib, it) }, lib.quiz.map { it.module }.toSet())
         val mastered = lib.quiz.count { prog.quiz[it.id] == 1 }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Hud("Mastered $mastered / ${lib.quiz.size}", color = Ice.Dim, modifier = Modifier.weight(1f))
+        SplitRow({ Hud("Mastered $mastered / ${lib.quiz.size}", color = Ice.Dim, modifier = it) }) {
             if (s.order.isNotEmpty() && !s.done) Hud("Q ${s.index + 1} / ${s.order.size} · ${s.right} right", color = Ice.Cyan)
         }
         if (s.done) {

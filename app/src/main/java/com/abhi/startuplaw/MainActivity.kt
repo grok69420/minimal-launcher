@@ -255,6 +255,8 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
                 .padding(4.dp),
         ) {
             val slot = maxWidth / Tab.entries.size
+            // Labels grow with the phone's text size, but only as far as the longest one ("Practice") fits its slot.
+            val labelSize = with(androidx.compose.ui.platform.LocalDensity.current) { minOf(12.sp.toDp(), slot / 5f).toSp() }
             // Remember the last tab so the highlight glides from there when you come back from a detail screen.
             val lastTab = remember { intArrayOf(0) }
             val idx = current?.ordinal ?: -1
@@ -286,7 +288,7 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
                             Icon(t.glyph, tint, 22.dp)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text(t.label, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = tint, maxLines = 1, softWrap = false)
+                        Text(t.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = labelSize, lineHeight = labelSize * 1.35f, letterSpacing = 0.sp), color = tint, maxLines = 1, softWrap = false)
                     }
                 }
             }

@@ -93,11 +93,17 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
                         Text("$pct%", style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
                     }
                     Spacer(Modifier.width(16.dp))
-                    Row(Modifier.weight(1f)) {
-                        Stat("${lib.lessons.count { it.id in prog.lessons }}/${lib.lessons.size}", "Lessons")
-                        Stat("${lib.stories.count { it.id in prog.stories }}/${lib.stories.size}", "Stories")
-                        Stat("${lib.quiz.count { prog.quiz[it.id] == 1 }}/${lib.quiz.size}", "Quiz right")
-                    }
+                    val stats = listOf(
+                        "${lib.lessons.count { it.id in prog.lessons }}/${lib.lessons.size}" to "Lessons",
+                        "${lib.stories.count { it.id in prog.stories }}/${lib.stories.size}" to "Stories",
+                        "${lib.quiz.count { prog.quiz[it.id] == 1 }}/${lib.quiz.size}" to "Quiz right",
+                    )
+                    if (com.abhi.startuplaw.ui.components.bigText()) Column(Modifier.weight(1f)) {
+                        stats.forEach { (value, label) ->
+                            Text(value, style = MaterialTheme.typography.titleLarge, color = Ice.Frost)
+                            Hud(label, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
+                        }
+                    } else Row(Modifier.weight(1f)) { stats.forEach { (value, label) -> Stat(value, label) } }
                 }
             }
         }

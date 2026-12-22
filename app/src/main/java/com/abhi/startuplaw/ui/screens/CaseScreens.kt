@@ -32,6 +32,7 @@ import com.abhi.startuplaw.data.StatusKind
 import com.abhi.startuplaw.data.kind
 import com.abhi.startuplaw.ui.components.Block
 import com.abhi.startuplaw.ui.components.EmptyNote
+import com.abhi.startuplaw.ui.components.SplitRow
 import com.abhi.startuplaw.ui.components.FilterPill
 import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Hud
@@ -72,8 +73,7 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
         if (list.isEmpty()) item(key = "empty") { EmptyNote(if (kind != null) "No ${kind.label.lowercase()} cases here." else "No cases in this volume yet.") }
         items(list, key = { it.id }) { c ->
             FrostCard(Modifier.animateItem().fillMaxWidth().testTag("case_${c.id}"), onClick = { go("case/${c.id}") }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Hud("${c.year} · ${c.court}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                SplitRow({ Hud("${c.year} · ${c.court}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = it) }) {
                     Pill(c.kind.label, statusColor(c.kind.label))
                 }
                 if (Freshness.isStalePending(c)) {

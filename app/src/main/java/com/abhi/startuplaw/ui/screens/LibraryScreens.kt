@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.abhi.startuplaw.ui.components.Bullet
 import com.abhi.startuplaw.ui.components.EmptyNote
+import com.abhi.startuplaw.ui.components.SplitRow
 import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Glyph
 import com.abhi.startuplaw.data.Freshness
@@ -91,12 +92,12 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
             item(key = "caseshead") { Hud("Cases in this volume · ${cases.size}", color = Ice.Dim, modifier = Modifier.padding(top = 12.dp)) }
             itemsIndexed(cases, key = { _, c -> "c-" + c.id }) { _, c ->
                 FrostCard(Modifier.fillMaxWidth(), onClick = { go("case/${c.id}") }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                    SplitRow({ m ->
+                        Column(m) {
                             Text(c.name, style = MaterialTheme.typography.titleMedium, color = Ice.Frost, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Hud("${c.court} · ${c.year}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                         }
-                        Spacer(Modifier.width(8.dp))
+                    }) {
                         Pill(c.status, statusColor(c.status))
                     }
                 }
