@@ -126,7 +126,8 @@ jobs:
     # Starts next to the build, so the emulator is ready when the APKs are.
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Normally under 10. Random taps come on top in a run started by hand.
+    timeout-minutes: ${{ inputs.tests && 35 || 20 }}
     strategy:
       fail-fast: false
       matrix:

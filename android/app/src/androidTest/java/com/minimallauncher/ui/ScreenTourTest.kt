@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -42,6 +43,7 @@ class ScreenTourTest {
     private val notes = linkedSetOf<String>()
     private var tour = ""
     private var shot = 0
+    private var slowTaps = false
 
     private fun shell(cmd: String): String {
         val pfd: ParcelFileDescriptor = ui.executeShellCommand(cmd)
@@ -103,6 +105,12 @@ class ScreenTourTest {
 
     /** A finger tap, without starting the slow `input` command. */
     private fun press(x: Int, y: Int) {
+        // On Android 15 this can start to take seconds for every tap and stay
+        // that way for the whole run; the command doesn't.
+        if (slowTaps) {
+            shell("input tap $x $y")
+            return
+        }
         val down = SystemClock.uptimeMillis()
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
             val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
@@ -111,6 +119,9 @@ class ScreenTourTest {
             event.recycle()
             if (action == MotionEvent.ACTION_DOWN) SystemClock.sleep(50)
         }
+        val took = SystemClock.uptimeMillis() - down
+        slowTaps = took > 4_000
+        if (slowTaps) Log.w("ScreenTourTest", "a tap took $took ms, using the input command from here")
     }
 
     private fun swipe(from: Double, to: Double, ms: Int = 400) {

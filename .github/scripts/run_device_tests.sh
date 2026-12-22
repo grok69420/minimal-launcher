@@ -24,7 +24,7 @@ unzip -q apks.zip -d apks
 adb install -r -g "$(find apks -name "app-$BT.apk")"
 adb install -r "$(find apks -name "app-$BT-androidTest.apk")"
 adb logcat -c || true
-adb logcat -s AppBlockerService:I BlockScreenTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
+adb logcat -s AppBlockerService:I BlockScreenTest:I ScreenTourTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
 logs=$!
 # shellcheck disable=SC2086  # ARGS holds several words
 adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
