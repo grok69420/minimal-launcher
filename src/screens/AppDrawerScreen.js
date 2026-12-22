@@ -25,6 +25,7 @@ import {
 import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
 import {openApp, appKey} from '../utils/apps';
+import {isLeftOut} from '../utils/essentials';
 import AppSheet from '../components/AppSheet';
 import FolderSheet from '../components/FolderSheet';
 import {
@@ -120,7 +121,10 @@ export default function AppDrawerScreen({
   }, [visible, autoFocus, loadApps, loadTemp]);
 
   const hiddenSet = useMemo(() => new Set(settings.hidden), [settings.hidden]);
-  const named = useMemo(() => withNames(rawApps, settings.names), [rawApps, settings.names]);
+  const named = useMemo(
+    () => withNames(rawApps.filter(a => !isLeftOut(a, settings)), settings.names),
+    [rawApps, settings],
+  );
   const hiddenCount = named.filter(a => hiddenSet.has(a.packageName)).length;
   const apps = showHidden ? named : named.filter(a => !hiddenSet.has(a.packageName));
   const q = search.trim().toLowerCase();
@@ -384,6 +388,7 @@ export default function AppDrawerScreen({
       </View>
       <Text style={[styles.count, fg]}>
         {loading ? 'Loading apps' : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
+        {!loading && settings.essentialOnly ? ' · Essentials only' : ''}
       </Text>
       <FlatList
         ref={listRef}

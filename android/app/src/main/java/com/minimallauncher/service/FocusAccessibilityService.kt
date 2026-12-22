@@ -75,7 +75,12 @@ class FocusAccessibilityService : AccessibilityService() {
             val blocked = (prefs.getStringSet("blockedApps", emptySet()) ?: emptySet()) +
                 (config.modeBlocks[LauncherConfig.modeNow(prefs, now)] ?: emptySet()) +
                 LauncherConfig.tempBlocks(prefs, now).keys
-            val site = SiteRules.matches(SiteRules.hostOf(bar.text), SiteRules.sitesFor(blocked)) ?: return
+            val host = SiteRules.hostOf(bar.text)
+            val site = SiteRules.matches(host, SiteRules.sitesFor(blocked))
+                ?: SiteRules.APP_SITES.entries.firstNotNullOfOrNull { (app, sites) ->
+                    SiteRules.matches(host, sites.toSet())?.takeIf { EssentialApps.blocks(this, config, app) }
+                }
+                ?: return
             lastAction = now
             performGlobalAction(GLOBAL_ACTION_HOME)
             toast("$site is blocked")

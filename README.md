@@ -14,6 +14,7 @@ An Android home screen that keeps the phone calm: a big clock, a few apps by nam
 **Blocking**
 - Blocklist with an optional PIN, and a full-screen block screen that says when a block ends. A forgotten PIN can be removed after 24 hours.
 - First-run setup guide, time spent per app today, and an optional 12-hour clock.
+- Essential apps only: pick the apps you need, and every other app is hidden and blocked, including ones you install later. Phone, clock and Android settings always stay.
 - Block an app for 5 minutes to 2 hours, or for a while after you leave it.
 - Pause before opening: a short "take a breath" screen.
 - Time reminder: a thin bar fills at the top, then a "time's up" screen appears.

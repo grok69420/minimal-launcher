@@ -376,6 +376,12 @@ export default function SettingsScreen({
           value={labelOf(STRICT_CHOICES, strictChoice(settings.strictModes))}
           onPress={() => setOpen('strict')}
         />
+        <SettingRow
+          fg={mode.panelFg}
+          label="Essential apps only"
+          value={settings.essentialOnly ? 'On' : 'Off'}
+          onPress={() => navigate('blocked')}
+        />
         <SettingRow fg={mode.panelFg} label="Blocklist" onPress={() => navigate('blocked')} />
         <SettingRow
           fg={mode.panelFg}

@@ -66,6 +66,10 @@ object FocusRules {
             (was.timerMin > 0 && (now.timerMin == 0 || now.timerMin > was.timerMin))
     }
 
+    /** True if new settings would let an app through that essential apps only blocks now. */
+    fun relaxesEssentials(old: LauncherConfig, new: LauncherConfig): Boolean =
+        old.essentialOnly && (!new.essentialOnly || relaxes(new.essentialApps, old.essentialApps))
+
     /** True if any mode's own blocklist loses an app. */
     fun relaxesModeBlocks(old: Map<String, Set<String>>, new: Map<String, Set<String>>): Boolean =
         old.any { (mode, was) -> relaxes(was, new[mode] ?: emptySet()) }

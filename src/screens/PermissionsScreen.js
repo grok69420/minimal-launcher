@@ -13,6 +13,7 @@ import {reportTo} from '../utils/report';
 import {panelColors, radius} from '../theme';
 import {MODES} from '../utils/modes';
 import {blockedIn} from '../utils/blocks';
+import {isLeftOut} from '../utils/essentials';
 import {DEFAULT_SETTINGS} from '../utils/settings';
 import {
   getInstalledApps,
@@ -125,7 +126,10 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
       ]);
       const now = blockedIn(blocked, settings, mode.key);
       const candidates = apps.filter(app =>
-        !app.work && (now.has(app.packageName) || timed[app.packageName] > Date.now()),
+        !app.work &&
+        (now.has(app.packageName) ||
+          timed[app.packageName] > Date.now() ||
+          isLeftOut(app, settings)),
       );
       setTestApps(candidates.length ? candidates : null);
       setTestStep(candidates.length ? null : 'empty');

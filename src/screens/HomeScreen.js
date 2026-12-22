@@ -22,6 +22,7 @@ import {openApp} from '../utils/apps';
 import {clockParts, pickedNow, scheduledEnd, timeOfDay} from '../utils/modes';
 import {blockedIn} from '../utils/blocks';
 import {pickFavourites} from '../utils/favourites';
+import {isLeftOut} from '../utils/essentials';
 import {homeLayout} from '../utils/homeLayout';
 import {useSharedValue, withSpring} from 'react-native-reanimated';
 import {scheduleOnRN} from 'react-native-worklets';
@@ -176,8 +177,8 @@ export default function HomeScreen({
   const showWarning = needsSetup || blockingCheckPending;
   const box = frame || {width, height};
   const named = useMemo(
-    () => withNames(apps.filter(a => !a.work), settings.names),
-    [apps, settings.names],
+    () => withNames(apps.filter(a => !a.work && !isLeftOut(a, settings)), settings.names),
+    [apps, settings],
   );
   const chosen = settings.homeApps
     ? settings.homeApps
@@ -213,7 +214,9 @@ export default function HomeScreen({
   // instead, so the top row never runs off the screen.
   const topStatus =
     blockingState === 'active'
-      ? blocked.size
+      ? settings.essentialOnly
+        ? 'Essentials only'
+        : blocked.size
         ? `${blocked.size} blocked`
         : 'Blocking on'
       : blockingState === 'paused'

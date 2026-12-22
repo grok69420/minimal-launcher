@@ -29,6 +29,9 @@ class LauncherConfig(
     val pickedMode: String? = null,
     val pickedUntil: Long = 0L,
     val clock12: Boolean = false,
+    /** Block every app that isn't in essentialApps; see EssentialApps. */
+    val essentialOnly: Boolean = false,
+    val essentialApps: Set<String> = emptySet(),
 ) {
     fun scheduledMode(now: Long): String =
         FocusRules.scheduledMode(Calendar.getInstance().apply { timeInMillis = now }, modeSchedule)
@@ -58,6 +61,7 @@ class LauncherConfig(
         return FocusRules.relaxes(strictModes, next.strictModes) ||
             modeSchedule != next.modeSchedule ||
             FocusRules.relaxesRules(rules, next.rules) ||
+            FocusRules.relaxesEssentials(this, next) ||
             FocusRules.relaxesModeBlocks(modeBlocks, next.modeBlocks) ||
             (blockShorts && !next.blockShorts) ||
             (blockSites && !next.blockSites) ||
@@ -122,6 +126,8 @@ class LauncherConfig(
                     pickedUntil = json.optJSONObject("pickedMode")?.optLong("until", 0L) ?: 0L,
                     clock12 = json.optBoolean("clock12", false),
                     modeSchedule = parseSchedule(json.optJSONArray("modeSchedule")),
+                    essentialOnly = json.optBoolean("essentialOnly", false),
+                    essentialApps = strings(json, "essentialApps"),
                 )
             } catch (e: Exception) {
                 LauncherConfig(emptySet(), emptyMap())

@@ -10,6 +10,8 @@ export const DEFAULT_SETTINGS = {
   homeApps: null, // list of packages, or null to pick automatically
   names: {}, // package -> name the user chose
   hidden: [], // packages left out of the app list
+  essentialOnly: false, // hide and block every app not in essentialApps
+  essentialApps: [], // see utils/essentials.js
   theme: 'modes',
   font: 'system',
   textScale: 1,

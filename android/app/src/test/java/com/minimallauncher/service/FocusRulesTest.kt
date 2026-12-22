@@ -42,6 +42,16 @@ class FocusRulesTest {
     }
 
     @Test
+    fun essentialsRelaxWhenTurnedOffOrWidened() {
+        fun config(on: Boolean, vararg apps: String) =
+            LauncherConfig(emptySet(), emptyMap(), essentialOnly = on, essentialApps = apps.toSet())
+        assertTrue(FocusRules.relaxesEssentials(config(true, "a"), config(false, "a")))
+        assertTrue(FocusRules.relaxesEssentials(config(true, "a"), config(true, "a", "b")))
+        assertFalse(FocusRules.relaxesEssentials(config(true, "a", "b"), config(true, "a")))
+        assertFalse(FocusRules.relaxesEssentials(config(false), config(true, "a")))
+    }
+
+    @Test
     fun timedBlocksRoundTripAndExpire() {
         val map = mapOf("com.x.y" to 500L, "a" to 50L)
         assertEquals(map, FocusRules.decodeTemp(FocusRules.encodeTemp(map)))

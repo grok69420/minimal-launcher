@@ -11,6 +11,7 @@ import {
   AppState,
 } from 'react-native';
 import PressScale from '../components/PressScale';
+import AppPickerSheet from '../components/AppPickerSheet';
 import {
   getInstalledApps,
   getBlockedApps,
@@ -27,6 +28,7 @@ import {explainStrict} from '../utils/rules';
 import {panelColors, radius} from '../theme';
 import {MODES, MODE_ORDER} from '../utils/modes';
 import {setModeBlock} from '../utils/blocks';
+import {isLeftOut, pickable, suggestEssentials} from '../utils/essentials';
 import {DEFAULT_SETTINGS} from '../utils/settings';
 
 const noop = () => {};
@@ -51,6 +53,8 @@ export default function BlockedAppsScreen({
   const [coreReady, setCoreReady] = useState(true);
   const [pinSet, setPinSet] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [allApps, setAllApps] = useState([]); // work apps too
+  const [picking, setPicking] = useState(false);
 
   const loadAll = useCallback(() => {
     Promise.all([
@@ -61,6 +65,7 @@ export default function BlockedAppsScreen({
       hasPin(),
     ])
       .then(([appList, blockedList, blockOn, perm, pin]) => {
+        setAllApps(appList);
         setApps(appList.filter(a => !a.work).sort((a, b) => a.appName.localeCompare(b.appName)));
         setBlocked(new Set(blockedList));
         setEnabled(blockOn);
@@ -108,6 +113,22 @@ export default function BlockedAppsScreen({
       if (!explainStrict(e)) reportTo('blocklist.enabled')(e);
     });
   }, []);
+
+  // Turning it on starts with the choice of apps; the rest follows from it.
+  const saveEssentials = useCallback(
+    async essentialApps => {
+      setPicking(false);
+      const ok = await updateSettings({essentialOnly: true, essentialApps});
+      if (ok && !enabled) await toggleEnabled(true);
+    },
+    [updateSettings, enabled, toggleEnabled],
+  );
+  const essentialOnly = settings.essentialOnly;
+  const choices = useMemo(
+    () => pickable(allApps, blocked, settings.names),
+    [allApps, blocked, settings.names],
+  );
+  const toggleEssentials = on => (on ? setPicking(true) : updateSettings({essentialOnly: false}));
 
   const blockDefaults = useCallback(async () => {
     const installedPkgs = new Set(apps.map(a => a.packageName));
@@ -165,7 +186,8 @@ export default function BlockedAppsScreen({
   const shown = q ? offered.filter(a => a.appName.toLowerCase().includes(q)) : offered;
   const picked = byMode ? new Set(settings.modeBlocks[list] || []) : blocked;
   const blockedApps = shown.filter(a => picked.has(a.packageName));
-  const unblockedApps = shown.filter(a => !picked.has(a.packageName));
+  const unblockedApps = shown.filter(a => !picked.has(a.packageName) && !isLeftOut(a, settings));
+  const leftOut = apps.filter(a => !blocked.has(a.packageName) && isLeftOut(a, settings)).length;
 
   const listData = [
     ...(blockedApps.length > 0
@@ -174,7 +196,7 @@ export default function BlockedAppsScreen({
           ...blockedApps.map(a => ({type: 'app', ...a, isBlocked: true})),
         ]
       : []),
-    ...(unblockedApps.length > 0 ? [{type: 'header', id: 'h2', label: 'Not blocked'}] : []),
+    ...(unblockedApps.length > 0 ? [{type: 'header', id: 'h2', label: essentialOnly ? 'Essential apps' : 'Not blocked'}] : []),
     ...unblockedApps.map(a => ({type: 'app', ...a, isBlocked: false})),
   ];
 
@@ -208,6 +230,36 @@ export default function BlockedAppsScreen({
           thumbColor={enabled ? colors.accent : colors.thumbOff}
         />
       </Pressable>
+
+      <Pressable
+        accessible={false}
+        onPress={() => toggleEssentials(!essentialOnly)}
+        style={styles.card}>
+        <View style={styles.cardTextWrap}>
+          <Text style={styles.cardLabel}>Essential apps only</Text>
+          <Text style={styles.cardSub}>
+            {essentialOnly
+              ? `${leftOut} other ${leftOut === 1 ? 'app is' : 'apps are'} hidden and blocked`
+              : 'Pick the apps you need. The rest are hidden and blocked, new ones too.'}
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel="Essential apps only"
+          value={essentialOnly}
+          onValueChange={toggleEssentials}
+          trackColor={{true: colors.switchOn, false: colors.border}}
+          thumbColor={essentialOnly ? colors.accent : colors.thumbOff}
+        />
+      </Pressable>
+      {essentialOnly ? (
+        <PressScale
+          style={styles.card}
+          accessibilityRole="button"
+          onPress={() => setPicking(true)}>
+          <Text style={[styles.cardLabel, styles.cardTextWrap]}>Change essential apps</Text>
+          <Text style={styles.chevron}>›</Text>
+        </PressScale>
+      ) : null}
 
       <PressScale
         style={styles.card}
@@ -323,6 +375,20 @@ export default function BlockedAppsScreen({
           contentContainerStyle={styles.listContent}
         />
       )}
+      <AppPickerSheet
+        visible={picking}
+        title="Essential apps"
+        subtitle="Tick the apps you need. Phone, clock and Android settings always stay. Apps on your blocklist stay blocked."
+        apps={choices}
+        multi
+        selected={
+          essentialOnly || settings.essentialApps.length
+            ? settings.essentialApps
+            : suggestEssentials(choices, settings.homeApps)
+        }
+        onPick={saveEssentials}
+        onClose={() => setPicking(false)}
+      />
     </View>
   );
 }
