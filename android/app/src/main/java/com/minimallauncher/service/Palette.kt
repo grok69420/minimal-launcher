@@ -3,7 +3,7 @@ package com.minimallauncher.service
 /** Screen colours, the same as MODES in src/utils/modes.js and THEMES in src/utils/settings.js. */
 data class Palette(val bg: String, val fg: String) {
     companion object {
-        private const val INK = "#141414"
+        const val INK = "#141414"
         private val modes = mapOf(
             "focus" to Palette("#FF5A1F", INK),
             "evening" to Palette("#2B4BFF", "#FFFFFF"),

@@ -142,9 +142,10 @@ class BlockScreenTest {
     }
 
     private fun launchBlockedApp() {
-        val intent = context.packageManager.getLaunchIntentForPackage(blockedPkg)!!
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        // From the shell, like a tap on its icon. Android ignores an app that
+        // opens another one from the background just after Home was pressed.
+        val component = context.packageManager.getLaunchIntentForPackage(blockedPkg)!!.component!!
+        shell("am start -n ${component.flattenToShortString()} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
     }
 
     private fun assertBlockedAppCovered(afterAction: String) {

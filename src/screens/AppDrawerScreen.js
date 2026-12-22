@@ -347,7 +347,7 @@ export default function AppDrawerScreen({
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           style={styles.back}>
-          <Text style={[styles.backText, fg]}>⌄</Text>
+          <Text style={[styles.backText, fg]}>‹</Text>
         </Pressable>
         <TextInput
           ref={searchRef}
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backText: {fontSize: 28, lineHeight: 30},
+  backText: {fontSize: 34, lineHeight: 36, transform: [{rotate: '-90deg'}]},
   search: {
     flex: 1,
     minHeight: 48,

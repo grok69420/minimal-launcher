@@ -172,7 +172,10 @@ export default function BlockedAppsScreen({
         </PressScale>
       )}
 
-      <View style={styles.card}>
+      <Pressable
+        accessible={false}
+        onPress={() => toggleEnabled(!enabled)}
+        style={styles.card}>
         <View style={styles.cardTextWrap}>
           <Text style={styles.cardLabel}>Blocking enabled</Text>
           <Text style={styles.cardSub}>
@@ -183,10 +186,10 @@ export default function BlockedAppsScreen({
           accessibilityLabel="Blocking enabled"
           value={enabled}
           onValueChange={toggleEnabled}
-          trackColor={{true: colors.accent, false: colors.border}}
-          thumbColor={enabled ? colors.onAccent : colors.text}
+          trackColor={{true: colors.switchOn, false: colors.border}}
+          thumbColor={enabled ? colors.accent : colors.thumbOff}
         />
-      </View>
+      </Pressable>
 
       <PressScale
         style={styles.card}
@@ -269,8 +272,8 @@ export default function BlockedAppsScreen({
                   accessibilityLabel={`Block ${item.appName}`}
                   value={item.isBlocked}
                   onValueChange={() => toggleApp(item.packageName)}
-                  trackColor={{true: colors.accent, false: colors.border}}
-                  thumbColor={item.isBlocked ? colors.onAccent : colors.text}
+                  trackColor={{true: colors.switchOn, false: colors.border}}
+                  thumbColor={item.isBlocked ? colors.accent : colors.thumbOff}
                 />
               </Pressable>
             );

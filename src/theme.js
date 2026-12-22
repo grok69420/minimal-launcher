@@ -20,6 +20,8 @@ export function panelColors({panel, panelFg}) {
     textDim: mix(panelFg, panel, 0.82),
     // Filled buttons and notices: the same two colours swapped.
     accent: panelFg,
+    switchOn: mix(panelFg, panel, 0.5),
+    thumbOff: mix(panelFg, panel, 0.6),
     onAccent: panel,
   };
 }

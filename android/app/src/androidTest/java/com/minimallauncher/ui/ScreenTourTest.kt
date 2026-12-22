@@ -7,7 +7,9 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.minimallauncher.service.saveDeviceScreenshot
@@ -62,9 +64,11 @@ class ScreenTourTest {
 
     /** On screen, and tall enough there to be tapped. */
     private fun find(label: String): Node? {
-        val win = window()
         val dp = context.resources.displayMetrics.density
-        return nodes().filter { it.label.trim().startsWith(label, ignoreCase = true) }.firstOrNull {
+        // Leave out the bottom edge: taps there go to the navigation bar.
+        val win = window().apply { bottom -= (32 * dp).toInt() }
+        return nodes().filter { it.label.trim().startsWith(label, ignoreCase = true) }
+            .sortedByDescending { it.clickable || it.editable }.firstOrNull {
             val seen = Rect(it.box)
             seen.intersect(win) && seen.height() > 12 * dp
         }
@@ -103,7 +107,7 @@ class ScreenTourTest {
     private fun tap(label: String, scroll: Boolean = false): Boolean {
         waitFor(if (scroll) 1_500 else 5_000) { find(label) != null }
         var tries = 0
-        while (scroll && find(label) == null && tries++ < 14) swipe(0.75, 0.4)
+        while (scroll && find(label) == null && tries++ < 24) swipe(0.75, 0.4)
         val node = find(label)
         if (node == null) {
             problems.add("\"$label\" can't be reached")
@@ -118,6 +122,23 @@ class ScreenTourTest {
 
     private fun expect(label: String) {
         if (!waitFor { find(label) != null }) problems.add("\"$label\" isn't on screen")
+    }
+
+    /** The control can be seen while the keyboard is up. */
+    private fun aboveKeyboard(label: String) {
+        expect(label)
+        SystemClock.sleep(1_000)
+        // Sideways, the keyboard brings its own full-screen text field.
+        val keyboard = runCatching {
+            ui.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                ?.let { w -> Rect().also { w.getBoundsInScreen(it) } }
+        }.getOrNull() ?: return
+        val win = window()
+        if (win.width() > win.height()) return
+        val box = find(label)?.box ?: return
+        // The keyboard's window can cover the whole screen, so compare with
+        // the half of the screen a keyboard never reaches.
+        if (box.bottom > maxOf(keyboard.top, win.top + win.height() / 2)) problems.add("\"$label\" is behind the keyboard")
     }
 
     private fun back() {
@@ -138,6 +159,9 @@ class ScreenTourTest {
 
     @Before
     fun setUp() {
+        ui.serviceInfo = ui.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
         shell("appops set $pkg GET_USAGE_STATS allow")
         shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
         if (Build.VERSION.SDK_INT >= 33) shell("pm grant $pkg android.permission.POST_NOTIFICATIONS")
@@ -172,7 +196,7 @@ class ScreenTourTest {
         home(); tap("All apps"); expect("Search apps"); shoot("apps")
         if (tap("Options for")) {
             shoot("app_sheet")
-            if (tap("Rename", scroll = true)) { expect("New name"); expect("Save"); shoot("app_rename") }
+            if (tap("Rename", scroll = true)) { aboveKeyboard("New name"); aboveKeyboard("Save"); shoot("app_rename"); back() }
             back()
         }
         home(); tap("All apps")
@@ -191,7 +215,7 @@ class ScreenTourTest {
         if (tap("Colours", scroll = true)) tap("Change with the mode", scroll = true)
         if (tap("Mode schedule", scroll = true)) {
             shoot("schedule")
-            if (tap("Sleep end time", scroll = true)) { expect("Sleep end time"); shoot("schedule_keyboard"); back() }
+            if (tap("Sleep end time", scroll = true)) { expect("OK"); shoot("schedule_time"); tap("OK") }
             tap("Save schedule", scroll = true)
         }
         tap("Strict mode", scroll = true); shoot("strict"); back()

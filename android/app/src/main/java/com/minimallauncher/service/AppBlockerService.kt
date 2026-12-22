@@ -462,7 +462,22 @@ class AppBlockerService : Service() {
             overlayType(),
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.OPAQUE
-        )
+        ).apply {
+            // Cover the whole screen, so none of the app shows behind the
+            // status bar, the navigation bar or the camera cutout.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = 0
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        if (colours.fg == Palette.INK) {
+            // Dark status and navigation icons on a light colour.
+            @Suppress("DEPRECATION")
+            container.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
         try {
             windowManager.addView(container, params)
             overlayView = container

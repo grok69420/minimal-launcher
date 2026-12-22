@@ -22,14 +22,15 @@ import {useSwipeDownToClose} from '../utils/gestures';
 // dialogs. The backdrop fades while the sheet slides, both on the UI thread,
 // and the sheet can be swiped down to close. The content scrolls when it is
 // taller than the screen; with scroll={false}, the sheet holds a SheetList
-// that scrolls instead.
-export default function BottomSheet({visible, onClose, title, subtitle, children, scroll = true}) {
+// that scrolls instead. tall fills the height, so a text field right under
+// the title stays above the keyboard, which covers the lower half.
+export default function BottomSheet({visible, onClose, title, subtitle, children, scroll = true, tall = false}) {
   const {height} = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // Callers clear their data as they close the sheet. Keep showing what was
   // there until it has slid away, or it would empty and shrink on the way.
   const last = useRef({});
-  if (visible) last.current = {title, subtitle, children};
+  if (visible) last.current = {title, subtitle, children, tall};
   const shownContent = last.current;
   const [mounted, setMounted] = useState(visible);
   // shown: 0 hidden, 1 open. drag: how far a swipe has pulled it down.
@@ -106,6 +107,7 @@ export default function BottomSheet({visible, onClose, title, subtitle, children
                 maxHeight: height - insets.top - 16,
                 paddingBottom: Math.max(short ? 12 : 32, insets.bottom + 12),
               },
+              shownContent.tall && {height: height - insets.top - 16},
               sheetStyle,
             ]}
             onLayout={e => {

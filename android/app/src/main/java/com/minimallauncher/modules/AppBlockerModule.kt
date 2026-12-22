@@ -2,6 +2,7 @@ package com.minimallauncher.modules
 
 import android.app.AppOpsManager
 import android.app.SearchManager
+import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,7 @@ import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -589,6 +591,36 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun clearFilteredNotifications(promise: Promise) {
         prefs().edit().remove(NotificationFilterService.FILTERED_KEY).apply()
         promise.resolve(null)
+    }
+
+    // ---- Time picker --------------------------------------------------------
+
+    /** Android's clock dialog. Resolves minutes after midnight, or -1 if cancelled. */
+    @ReactMethod
+    fun pickTime(minute: Int, promise: Promise) {
+        val activity = reactApplicationContext.currentActivity
+        if (activity == null) {
+            promise.resolve(-1)
+            return
+        }
+        UiThreadUtil.runOnUiThread {
+            try {
+                // OK sets the time and then dismisses; Cancel only dismisses.
+                var picked = -1
+                TimePickerDialog(
+                    activity,
+                    { _, h, m -> picked = h * 60 + m },
+                    minute / 60,
+                    minute % 60,
+                    DateFormat.is24HourFormat(activity),
+                ).apply {
+                    setOnDismissListener { promise.resolve(picked) }
+                    show()
+                }
+            } catch (e: Exception) {
+                promise.reject("ERR_TIME", e)
+            }
+        }
     }
 
     // ---- Touch feedback ---------------------------------------------------

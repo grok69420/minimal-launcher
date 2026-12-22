@@ -187,7 +187,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
                     style={styles.grantedPill}
                     accessible
                     accessibilityLabel={`${p.title} granted`}>
-                    <Text style={styles.grantedText}>✓</Text>
+                    <Text style={styles.grantedText} allowFontScaling={false}>✓</Text>
                   </View>
                 ) : (
                   <PressScale

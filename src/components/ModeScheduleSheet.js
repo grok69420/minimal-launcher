@@ -1,6 +1,8 @@
 import React, {useState} from 'react';
-import {View, Text, TextInput, StyleSheet} from 'react-native';
+import {View, Text, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
+import {pickTime} from '../utils/nativeApi';
+import {reportTo} from '../utils/report';
 import BottomSheet, {SheetRow} from './BottomSheet';
 import {
   DEFAULT_SCHEDULE,
@@ -46,7 +48,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
         const end = parseScheduleTime(slot.end);
         if (slot.enabled && (start === null || end === null || start === end)) {
           setDay(index);
-          setError(`Enter different start and end times for ${MODES[key].name} in 24-hour format.`);
+          setError(`Choose different start and end times for ${MODES[key].name}.`);
           return;
         }
         dayResult[key] = slot.enabled ? [start, end] : null;
@@ -94,17 +96,22 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
             {slot.enabled ? (
               <View style={styles.times}>
                 {['start', 'end'].map(field => (
-                  <TextInput
+                  <PressScale
                     key={field}
-                    style={styles.input}
-                    accessibilityLabel={`${name} ${field} time`}
-                    placeholder={field === 'start' ? 'Start HHMM' : 'End HHMM'}
-                    placeholderTextColor="#5C5C5C"
-                    keyboardType="number-pad"
-                    maxLength={5}
-                    value={slot[field]}
-                    onChangeText={value => update(key, {[field]: value.replace(/[^\d:]/g, '')})}
-                  />
+                    style={styles.time}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name} ${field} time: ${slot[field] || 'not set'}`}
+                    onPress={() =>
+                      pickTime(parseScheduleTime(slot[field]) ?? 0)
+                        .then(
+                          minute =>
+                            minute >= 0 && update(key, {[field]: formatScheduleTime(minute)}),
+                        )
+                        .catch(reportTo('schedule.time'))
+                    }>
+                    <Text style={styles.timeLabel}>{field === 'start' ? 'Starts' : 'Ends'}</Text>
+                    <Text style={styles.timeText}>{slot[field] || 'Set time'}</Text>
+                  </PressScale>
                 ))}
               </View>
             ) : null}
@@ -134,7 +141,18 @@ const styles = StyleSheet.create({
   slot: {marginBottom: 6},
   text: {color: '#141414'},
   times: {flexDirection: 'row', gap: 10, paddingVertical: 8},
-  input: {flex: 1, minHeight: 48, color: '#141414', borderWidth: 1, borderColor: '#777', borderRadius: 10, paddingHorizontal: 12},
+  time: {
+    flex: 1,
+    minHeight: 56,
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#141414',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  timeLabel: {color: '#5C5C5C', fontSize: 12, fontWeight: '700'},
+  timeText: {color: '#141414', fontSize: 18, fontWeight: '700'},
   save: {
     marginTop: 16,
     minHeight: 52,

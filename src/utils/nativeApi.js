@@ -90,6 +90,10 @@ export const clearFilteredNotifications = () => AppBlockerModule.clearFilteredNo
 export const canSetGrayscale = () => AppBlockerModule.canSetGrayscale();
 export const setGrayscale = on => AppBlockerModule.setGrayscale(on);
 
+// The phone's time picker. Takes and resolves minutes after midnight; -1 if
+// the user cancels.
+export const pickTime = minute => AppBlockerModule.pickTime(minute);
+
 // ---- Work profile -----------------------------------------------------------
 export const launchProfileApp = (packageName, className, user) =>
   InstalledAppsModule.launchProfileApp(packageName, className, user);

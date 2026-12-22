@@ -17,7 +17,7 @@ import ModeScheduleSheet from '../src/components/ModeScheduleSheet';
 import ModeSheet from '../src/components/ModeSheet';
 import {SheetRow} from '../src/components/BottomSheet';
 import {MODES} from '../src/utils/modes';
-import {launchApp, openDefault} from '../src/utils/nativeApi';
+import {launchApp, openDefault, pickTime} from '../src/utils/nativeApi';
 
 jest.mock('../src/utils/nativeApi', () => ({
   getInstalledApps: jest.fn(() =>
@@ -32,6 +32,7 @@ jest.mock('../src/utils/nativeApi', () => ({
   getPermissionStatus: jest.fn(() => Promise.resolve({usageStats: true, overlay: true})),
   startBlockerService: jest.fn(() => Promise.resolve()),
   launchApp: jest.fn(() => Promise.resolve()),
+  pickTime: jest.fn(),
   openDefault: jest.fn(() => Promise.resolve()),
   isAccessibilityEnabled: jest.fn(() => Promise.resolve(false)),
   isNotificationAccessEnabled: jest.fn(() => Promise.resolve(false)),
@@ -176,7 +177,11 @@ test('the schedule editor saves the selected day and preserves the other days', 
     node.props.accessibilityLabel === label && typeof node.props[handler] === 'function',
   )[0];
   act(() => control('Monday', 'onPress').props.onPress());
-  act(() => control('Focus start time', 'onChangeText').props.onChangeText('0830'));
+  pickTime.mockResolvedValueOnce(510);
+  await act(async () => control('Focus start time: 09:00', 'onPress').props.onPress());
+  // Cancelling the picker keeps the time.
+  pickTime.mockResolvedValueOnce(-1);
+  await act(async () => control('Focus end time: 18:00', 'onPress').props.onPress());
   const save = tree.root
     .findAllByType(PressScale)
     .find(b => b.findAllByType(Text).some(t => t.props.children === 'Save schedule'));

@@ -20,16 +20,11 @@ export default function FolderSheet({folder: current, onRename, onToggleBlock, o
   };
   return (
     <BottomSheet
+      tall={renaming}
       visible={!!current}
       onClose={onClose}
       title={folder.name}
       subtitle={`${folder.apps.length} ${folder.apps.length === 1 ? 'app' : 'apps'}`}>
-      <SheetRow
-        label="Block every app in this folder"
-        onPress={onToggleBlock}
-        accessibilityState={{checked: !!folder.blocked}}
-        right={<Toggle on={!!folder.blocked} />}
-      />
       {renaming ? (
         <View style={styles.renameRow}>
           <TextInput
@@ -46,15 +41,23 @@ export default function FolderSheet({folder: current, onRename, onToggleBlock, o
           </PressScale>
         </View>
       ) : (
-        <SheetRow
-          label="Rename"
-          onPress={() => {
-            setName(folder.name);
-            setRenaming(true);
-          }}
-        />
+        <>
+          <SheetRow
+            label="Block every app in this folder"
+            onPress={onToggleBlock}
+            accessibilityState={{checked: !!folder.blocked}}
+            right={<Toggle on={!!folder.blocked} />}
+          />
+          <SheetRow
+            label="Rename"
+            onPress={() => {
+              setName(folder.name);
+              setRenaming(true);
+            }}
+          />
+          <SheetRow label="Delete folder (apps stay installed)" onPress={onDelete} />
+        </>
       )}
-      <SheetRow label="Delete folder (apps stay installed)" onPress={onDelete} />
     </BottomSheet>
   );
 }

@@ -74,28 +74,24 @@ export default function PinPad({
   return (
     <View style={[styles.wrap, wide && styles.wrapWide]}>
       <View style={[styles.head, wide && styles.headWide]}>
-      <Text style={styles.title}>{title}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        <Text style={styles.title}>{title}</Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
-      <Animated.View
-        accessible
-        accessibilityLabel={`${digits.length} of ${PIN_LENGTH} digits entered`}
-        style={[styles.dots, shakeStyle]}>
-        {Array.from({length: PIN_LENGTH}).map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.dot,
-              i < digits.length && styles.dotFilled,
-              error && styles.dotError,
-            ]}
-          />
-        ))}
-      </Animated.View>
+        <Animated.View
+          accessible
+          accessibilityLabel={`${digits.length} of ${PIN_LENGTH} digits entered`}
+          style={[styles.dots, shakeStyle]}>
+          {Array.from({length: PIN_LENGTH}).map((_, i) => (
+            <View
+              key={i}
+              style={[styles.dot, i < digits.length && styles.dotFilled, error && styles.dotError]}
+            />
+          ))}
+        </Animated.View>
 
-      <Text style={styles.error} accessibilityLiveRegion="polite">
-        {error || ' '}
-      </Text>
+        <Text style={styles.error} accessibilityLiveRegion="polite">
+          {error || ' '}
+        </Text>
       </View>
 
       <View style={styles.pad}>
@@ -107,10 +103,16 @@ export default function PinPad({
               accessibilityRole="button"
               accessibilityLabel={key === '⌫' ? 'Delete' : key}
               onPress={() => press(key)}>
-              <Text style={styles.keyText} maxFontSizeMultiplier={1.4}>{key}</Text>
+              <Text style={styles.keyText} maxFontSizeMultiplier={1.4}>
+                {key}
+              </Text>
             </PressScale>
           ) : (
-            <View key={i} style={[styles.key, {height: keyHeight}]} importantForAccessibility="no" />
+            <View
+              key={i}
+              style={[styles.key, {height: keyHeight}]}
+              importantForAccessibility="no"
+            />
           ),
         )}
       </View>
@@ -118,37 +120,45 @@ export default function PinPad({
   );
 }
 
-const makeStyles = colors => StyleSheet.create({
-  wrap: {alignItems: 'center', width: '100%'},
-  wrapWide: {flexDirection: 'row', justifyContent: 'center', gap: 32},
-  head: {alignItems: 'center', paddingHorizontal: 24},
-  headWide: {flexShrink: 1, maxWidth: 320},
-  title: {color: colors.text, fontSize: 28, fontWeight: '700', textAlign: 'center'},
-  subtitle: {color: colors.textDim, fontSize: 14, marginTop: 8, textAlign: 'center'},
-  dots: {flexDirection: 'row', marginTop: 32},
-  dot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: colors.textDim,
-    marginHorizontal: 10,
-  },
-  dotFilled: {backgroundColor: colors.accent, borderColor: colors.accent},
-  dotError: {borderStyle: 'dashed'},
-  error: {color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 14, minHeight: 20, textAlign: 'center'},
-  pad: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    width: 280,
-    justifyContent: 'space-between',
-    marginTop: 12,
-  },
-  key: {
-    width: 80,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keyText: {color: colors.text, fontSize: 28, fontWeight: '500'},
-});
+const makeStyles = colors =>
+  StyleSheet.create({
+    wrap: {alignItems: 'center', width: '100%'},
+    wrapWide: {flexDirection: 'row', justifyContent: 'center', gap: 32},
+    head: {alignItems: 'center', paddingHorizontal: 24},
+    headWide: {flexShrink: 1, maxWidth: 320},
+    title: {color: colors.text, fontSize: 28, fontWeight: '700', textAlign: 'center'},
+    subtitle: {color: colors.textDim, fontSize: 14, marginTop: 8, textAlign: 'center'},
+    dots: {flexDirection: 'row', marginTop: 32},
+    dot: {
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      borderWidth: 1.5,
+      borderColor: colors.textDim,
+      marginHorizontal: 10,
+    },
+    dotFilled: {backgroundColor: colors.accent, borderColor: colors.accent},
+    dotError: {borderStyle: 'dashed'},
+    error: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+      marginTop: 14,
+      minHeight: 20,
+      textAlign: 'center',
+    },
+    pad: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      width: 280,
+      justifyContent: 'space-between',
+      marginTop: 12,
+    },
+    key: {
+      width: 80,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    keyText: {color: colors.text, fontSize: 28, fontWeight: '500'},
+  });

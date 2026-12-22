@@ -40,17 +40,24 @@ export default function AppPickerSheet({
   };
 
   return (
-    <BottomSheet scroll={false} visible={visible} onClose={onClose} title={title} subtitle={subtitle}>
-      <TextInput
-        style={styles.search}
-        placeholder="Search apps"
-        placeholderTextColor="#5C5C5C"
-        accessibilityLabel="Search apps"
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        autoCapitalize="none"
-      />
+    <BottomSheet
+      scroll={false}
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}>
+      {apps.length > 8 ? (
+        <TextInput
+          style={styles.search}
+          placeholder="Search apps"
+          placeholderTextColor="#5C5C5C"
+          accessibilityLabel="Search apps"
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          autoCapitalize="none"
+        />
+      ) : null}
       {noneLabel && !multi ? (
         <SheetRow
           label={noneLabel}
@@ -62,7 +69,9 @@ export default function AppPickerSheet({
         data={shown}
         keyExtractor={a => a.packageName}
         ListEmptyComponent={
-          <Text style={styles.empty}>{q ? `No apps match “${query.trim()}”` : 'No apps to show'}</Text>
+          <Text style={styles.empty}>
+            {q ? `No apps match “${query.trim()}”` : 'No apps to show'}
+          </Text>
         }
         renderItem={({item}) => {
           const on = multi
@@ -76,7 +85,9 @@ export default function AppPickerSheet({
               right={
                 on ? (
                   // Where the order matters, show it.
-                  <Text style={styles.check}>{max ? picked.indexOf(item.packageName) + 1 : '✓'}</Text>
+                  <Text style={styles.check}>
+                    {max ? picked.indexOf(item.packageName) + 1 : '✓'}
+                  </Text>
                 ) : null
               }
             />

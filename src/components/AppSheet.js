@@ -32,6 +32,7 @@ export default function AppSheet({
   if (current) last.current = current;
   const app = last.current;
   const [pickFolder, setPickFolder] = useState(false);
+  const [naming, setNaming] = useState(false);
   const [newFolder, setNewFolder] = useState('');
   const [pickTime, setPickTime] = useState(false);
   const [shortcuts, setShortcuts] = useState([]);
@@ -44,6 +45,7 @@ export default function AppSheet({
     setPickTime(false);
     setPickFolder(false);
     setNewFolder('');
+    setNaming(false);
     setShortcuts([]);
     if (!pkg || blocked || typeof getShortcuts !== 'function') return;
     let live = true;
@@ -65,6 +67,58 @@ export default function AppSheet({
     onRename && onRename(value.trim());
     setRenaming(false);
   };
+
+  // Typing gets a tall sheet of its own, so the keyboard can't cover the field.
+  if (renaming || naming) {
+    return (
+      <BottomSheet
+        tall
+        visible={!!current}
+        onClose={onClose}
+        title={renaming ? 'Rename' : 'New folder'}
+        subtitle={app.appName}>
+        {renaming ? (
+          <View style={styles.renameRow}>
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              autoFocus
+              accessibilityLabel="New name"
+              returnKeyType="done"
+              onSubmitEditing={() => saveName(name)}
+            />
+            <PressScale
+              onPress={() => saveName(name)}
+              accessibilityRole="button"
+              style={styles.save}>
+              <Text style={styles.saveText}>Save</Text>
+            </PressScale>
+          </View>
+        ) : (
+          <View style={styles.renameRow}>
+            <TextInput
+              style={styles.input}
+              value={newFolder}
+              onChangeText={setNewFolder}
+              autoFocus
+              placeholder="New folder name"
+              placeholderTextColor="#5C5C5C"
+              accessibilityLabel="New folder name"
+              returnKeyType="done"
+              onSubmitEditing={() => newFolder.trim() && onNewFolder(newFolder)}
+            />
+            <PressScale
+              onPress={() => newFolder.trim() && onNewFolder(newFolder)}
+              accessibilityRole="button"
+              style={styles.save}>
+              <Text style={styles.saveText}>Add</Text>
+            </PressScale>
+          </View>
+        )}
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet
@@ -129,29 +183,7 @@ export default function AppSheet({
             );
           })
         : null}
-      {onRename ? (
-        renaming ? (
-          <View style={styles.renameRow}>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              autoFocus
-              accessibilityLabel="New name"
-              returnKeyType="done"
-              onSubmitEditing={() => saveName(name)}
-            />
-            <PressScale
-              onPress={() => saveName(name)}
-              accessibilityRole="button"
-              style={styles.save}>
-              <Text style={styles.saveText}>Save</Text>
-            </PressScale>
-          </View>
-        ) : (
-          <SheetRow label="Rename" onPress={startRename} />
-        )
-      ) : null}
+      {onRename ? <SheetRow label="Rename" onPress={startRename} /> : null}
       {onRename && customName ? (
         <SheetRow label="Use the original name" onPress={() => saveName('')} />
       ) : null}
@@ -181,24 +213,7 @@ export default function AppSheet({
                 onPress={() => onMoveToFolder(f.id)}
               />
             ))}
-          <View style={styles.renameRow}>
-            <TextInput
-              style={styles.input}
-              value={newFolder}
-              onChangeText={setNewFolder}
-              placeholder="New folder name"
-              placeholderTextColor="#5C5C5C"
-              accessibilityLabel="New folder name"
-              returnKeyType="done"
-              onSubmitEditing={() => newFolder.trim() && onNewFolder(newFolder)}
-            />
-            <PressScale
-              onPress={() => newFolder.trim() && onNewFolder(newFolder)}
-              accessibilityRole="button"
-              style={styles.save}>
-              <Text style={styles.saveText}>Add</Text>
-            </PressScale>
-          </View>
+          <SheetRow label="    New folder" onPress={() => setNaming(true)} />
         </>
       ) : null}
       {onToggleHide ? (

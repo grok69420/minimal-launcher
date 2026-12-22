@@ -241,7 +241,9 @@ function Launcher() {
   if (onHomeLayer)
     content = (
       <View style={styles.fill}>
-        <Animated.View style={[styles.fill, homeStyle]}>
+        <Animated.View
+          style={[styles.fill, homeStyle]}
+          importantForAccessibility={drawerOpen ? 'no-hide-descendants' : 'auto'}>
           <HomeScreen
         navigate={navigate}
         mode={mode}
