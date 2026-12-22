@@ -105,10 +105,10 @@ class ScreenTourTest {
     }
 
     /** Taps a control, scrolling to it if needed. */
-    private fun tap(label: String, scroll: Boolean = false): Boolean {
+    private fun tap(label: String, scroll: Boolean = false, from: Double = 0.75): Boolean {
         waitFor(if (scroll) 1_500 else 5_000) { find(label) != null }
         var tries = 0
-        while (scroll && find(label) == null && tries++ < 24) swipe(0.75, 0.4)
+        while (scroll && find(label) == null && tries++ < 24) swipe(from, from - 0.35)
         val node = find(label)
         if (node == null) {
             problems.add("\"$label\" can't be reached")
@@ -202,7 +202,8 @@ class ScreenTourTest {
         if (tap("Setup guide", scroll = true)) {
             expect("Start"); shoot("guide_1"); tap("Start")
             expect("Continue"); expect("Skip setup"); shoot("guide_2"); tap("Continue")
-            if (tap("Choose apps", scroll = true)) { shoot("guide_pick"); tap("Done") }
+            // The buttons below stay put, so scroll from above them.
+            if (tap("Choose apps", scroll = true, from = 0.55)) { shoot("guide_pick"); tap("Done") }
             shoot("guide_3"); back()
             expect("Let it block"); tap("Continue"); tap("Continue")
             expect("Finish"); shoot("guide_4"); tap("Finish")
@@ -243,7 +244,7 @@ class ScreenTourTest {
             shoot("blocklist_sleep"); tap("Blocklist: Always", scroll = true)
             repeat(3) { swipe(0.3, 0.8) }
         }
-        if (tap("Set up PIN lock")) {
+        if (tap("Set up PIN lock", scroll = true)) {
             expect("1"); expect("0"); expect("Cancel"); shoot("pin")
             "12".forEach { tap(it.toString()) }
             shoot("pin_typed"); tap("Cancel")

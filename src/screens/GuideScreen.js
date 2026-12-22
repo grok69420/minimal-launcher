@@ -99,7 +99,7 @@ export default function GuideScreen({mode, onDone}) {
         </Text>
         <Text
           style={[styles.title, wide && styles.titleWide]}
-          maxFontSizeMultiplier={1.4}
+          maxFontSizeMultiplier={1.25}
           accessibilityRole="header">
           {step.title}
         </Text>
@@ -129,7 +129,7 @@ export default function GuideScreen({mode, onDone}) {
         ) : null}
         {error ? <Text style={styles.text}>{error}</Text> : null}
       </ScrollView>
-      <View style={wide && styles.actionsWide}>
+      <View style={[styles.actions, wide && styles.actionsWide]}>
         <PressScale
           onPress={next}
           accessibilityRole="button"
@@ -184,6 +184,7 @@ const makeStyles = colors =>
       borderRadius: radius.pill,
       backgroundColor: colors.accent,
     },
+    actions: {paddingTop: 8},
     actionsWide: {flexDirection: 'row-reverse', alignItems: 'center', gap: 16},
     nextWide: {flex: 1},
     nextText: {color: colors.onAccent, fontSize: 17, fontWeight: '700'},
