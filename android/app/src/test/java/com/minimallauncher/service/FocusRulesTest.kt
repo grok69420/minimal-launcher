@@ -86,4 +86,51 @@ class FocusRulesTest {
         assertEquals("#000000", Palette.of("black", "focus").bg)
         assertEquals("#FF5A1F", Palette.of("unknown", "unknown").bg)
     }
+
+    private fun step(time: Long, kind: Int, pkg: String = "") = FocusRules.UsageStep(time, kind, pkg, "Main")
+
+    @Test
+    fun timeInFrontCountsOneAppAtATime() {
+        val steps = listOf(
+            step(10, FocusRules.PAUSED, "early"), // open since before the period
+            step(10, FocusRules.RESUMED, "a"),
+            step(30, FocusRules.RESUMED, "b"), // a's pause arrives late
+            step(35, FocusRules.PAUSED, "a"),
+            step(50, FocusRules.OFF),
+            step(80, FocusRules.RESUMED, "a"),
+        )
+        assertEquals(mapOf("early" to 10L, "a" to 40L, "b" to 20L), FocusRules.timeInFront(steps, 0, 100))
+        assertEquals(emptyMap<String, Long>(), FocusRules.timeInFront(emptyList(), 0, 100))
+    }
+
+    // Sunday 1 Nov 2026, 12:00 in the machine's own time zone: free time.
+    private val noon = Calendar.getInstance().apply { clear(); set(2026, 10, 1, 12, 0) }.timeInMillis
+    private val hour = 3_600_000L
+
+    private fun config(
+        strict: Set<String> = emptySet(),
+        picked: String? = null,
+        until: Long = 0L,
+        blocks: Map<String, Set<String>> = emptyMap(),
+    ) = LauncherConfig(strict, emptyMap(), modeBlocks = blocks, pickedMode = picked, pickedUntil = until)
+
+    @Test
+    fun pickedModeLastsUntilItsEnd() {
+        assertEquals("free", config().currentMode(noon))
+        assertEquals(noon + 6 * hour, config().modeEnds(noon))
+        val picked = config(picked = "focus", until = noon + hour)
+        assertEquals("focus", picked.currentMode(noon))
+        assertEquals(noon + hour, picked.modeEnds(noon))
+        assertEquals("free", picked.currentMode(noon + hour))
+        assertEquals("focus", config(picked = "focus").currentMode(noon + 100 * hour))
+        assertEquals(0L, config(picked = "focus").modeEnds(noon))
+    }
+
+    @Test
+    fun strictModeHoldsThePickedModeAndModeBlocklists() {
+        val strict = config(setOf("focus"), "focus", noon + hour, mapOf("focus" to setOf("a")))
+        assertTrue(strict.loosenedBy(config(setOf("focus"), blocks = strict.modeBlocks), noon))
+        assertTrue(strict.loosenedBy(config(setOf("focus"), "focus", noon + hour), noon))
+        assertFalse(strict.loosenedBy(config(setOf("focus"), "focus", noon + hour, mapOf("focus" to setOf("a", "b"))), noon))
+    }
 }

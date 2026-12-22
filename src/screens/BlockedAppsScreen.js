@@ -25,16 +25,26 @@ import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {reportTo} from '../utils/report';
 import {explainStrict} from '../utils/rules';
 import {panelColors, radius} from '../theme';
-import {MODES} from '../utils/modes';
+import {MODES, MODE_ORDER} from '../utils/modes';
+import {setModeBlock} from '../utils/blocks';
+import {DEFAULT_SETTINGS} from '../utils/settings';
+
+const noop = () => {};
+// The first list is blocked all the time; each mode can add its own.
+const LISTS = [['always', 'Always'], ...MODE_ORDER.map(key => [key, MODES[key].name])];
 
 export default function BlockedAppsScreen({
   navigate,
   onBack = () => navigate('home'),
   mode = MODES.focus,
+  settings = DEFAULT_SETTINGS,
+  updateSettings = noop,
 }) {
   const colors = useMemo(() => panelColors(mode), [mode]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const [search, setSearch] = useState('');
+  const [list, setList] = useState('always');
+  const byMode = list !== 'always';
   const [apps, setApps] = useState([]);
   const [blocked, setBlocked] = useState(new Set());
   const [enabled, setEnabled] = useState(true);
@@ -74,6 +84,11 @@ export default function BlockedAppsScreen({
 
   const toggleApp = useCallback(
     async pkg => {
+      if (byMode) {
+        const on = !(settings.modeBlocks[list] || []).includes(pkg);
+        await updateSettings({modeBlocks: setModeBlock(settings.modeBlocks, list, pkg, on)});
+        return;
+      }
       const next = new Set(blocked);
       if (next.has(pkg)) next.delete(pkg);
       else next.add(pkg);
@@ -83,7 +98,7 @@ export default function BlockedAppsScreen({
         if (!explainStrict(e)) reportTo('blocklist.toggle')(e);
       });
     },
-    [blocked],
+    [blocked, byMode, list, settings.modeBlocks, updateSettings],
   );
 
   const toggleEnabled = useCallback(async val => {
@@ -145,14 +160,17 @@ export default function BlockedAppsScreen({
   }, [pinSet, navigate]);
 
   const q = search.trim().toLowerCase();
-  const shown = q ? apps.filter(a => a.appName.toLowerCase().includes(q)) : apps;
-  const blockedApps = shown.filter(a => blocked.has(a.packageName));
-  const unblockedApps = shown.filter(a => !blocked.has(a.packageName));
+  // A mode's list leaves out the apps that are blocked all the time anyway.
+  const offered = byMode ? apps.filter(a => !blocked.has(a.packageName)) : apps;
+  const shown = q ? offered.filter(a => a.appName.toLowerCase().includes(q)) : offered;
+  const picked = byMode ? new Set(settings.modeBlocks[list] || []) : blocked;
+  const blockedApps = shown.filter(a => picked.has(a.packageName));
+  const unblockedApps = shown.filter(a => !picked.has(a.packageName));
 
   const listData = [
     ...(blockedApps.length > 0
       ? [
-          {type: 'header', id: 'h1', label: `Blocked  (${blockedApps.length})`},
+          {type: 'header', id: 'h1', label: `${byMode ? `Blocked in ${MODES[list].name}` : 'Blocked'}  (${blockedApps.length})`},
           ...blockedApps.map(a => ({type: 'app', ...a, isBlocked: true})),
         ]
       : []),
@@ -206,12 +224,35 @@ export default function BlockedAppsScreen({
         <Text style={styles.chevron}>›</Text>
       </PressScale>
 
-      <PressScale
-        style={styles.defaultsBtn}
-        accessibilityRole="button"
-        onPress={blockDefaults}>
-        <Text style={styles.defaultsBtnText}>Block common distracting apps</Text>
-      </PressScale>
+      <Text style={styles.listsTitle}>When to block</Text>
+      <View style={styles.lists}>
+        {LISTS.map(([key, name]) => {
+          const on = key === list;
+          return (
+            <PressScale
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`Blocklist: ${name}`}
+              accessibilityState={{selected: on}}
+              onPress={() => setList(key)}
+              style={[styles.listChip, on && styles.listChipOn]}>
+              <Text style={[styles.listText, on && styles.listTextOn]}>{name}</Text>
+            </PressScale>
+          );
+        })}
+      </View>
+      {byMode ? (
+        <Text style={styles.listsNote}>
+          Blocked only while {MODES[list].name} is on, on top of the Always list.
+        </Text>
+      ) : (
+        <PressScale
+          style={styles.defaultsBtn}
+          accessibilityRole="button"
+          onPress={blockDefaults}>
+          <Text style={styles.defaultsBtnText}>Block common distracting apps</Text>
+        </PressScale>
+      )}
 
       <TextInput
         style={styles.search}
@@ -324,6 +365,33 @@ const makeStyles = colors => StyleSheet.create({
   cardLabel: {color: colors.text, fontSize: 16, fontWeight: '600'},
   cardSub: {color: colors.textDim, fontSize: 13, marginTop: 3},
   chevron: {color: colors.textDim, fontSize: 24, fontWeight: '300'},
+  listsTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  lists: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: 16, marginBottom: 12},
+  listChip: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: 16,
+  },
+  listChipOn: {backgroundColor: colors.accent, borderColor: colors.accent},
+  listText: {color: colors.text, fontSize: 14, fontWeight: '700'},
+  listTextOn: {color: colors.onAccent},
+  listsNote: {
+    color: colors.textDim,
+    fontSize: 14,
+    lineHeight: 19,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
   defaultsBtn: {
     minHeight: 48,
     justifyContent: 'center',

@@ -2,7 +2,8 @@ import React from 'react';
 import {View, Text, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
-import {MODES, MODE_ORDER, DEFAULT_SCHEDULE, clockParts, formatScheduleTime} from '../utils/modes';
+import {MODES, MODE_ORDER, DEFAULT_SCHEDULE, timeOfDay, timeText} from '../utils/modes';
+import {useSheetStyles} from '../utils/sheetTheme';
 
 export const TIMER_LENGTHS = [25, 50];
 
@@ -16,11 +17,13 @@ export default function ModeSheet({
   onStartTimer,
   onStopTimer,
   preferredMinutes = 25,
+  h12 = false,
   today = DEFAULT_SCHEDULE[new Date().getDay()],
 }) {
+  const styles = useSheetStyles(makeStyles);
   const lengths = preferredMinutes === 50 ? [50, 25] : TIMER_LENGTHS;
   const running = focusUntil > Date.now();
-  const end = running ? clockParts(new Date(focusUntil)) : null;
+  const end = running ? timeOfDay(new Date(focusUntil), h12) : null;
   return (
     <BottomSheet
       visible={visible}
@@ -29,7 +32,7 @@ export default function ModeSheet({
       subtitle={
         running
           ? 'Focus stays on until the timer ends.'
-          : 'Each mode has its own colour. Modes follow the schedule unless you pick one.'
+          : 'Each mode has its own colour and blocklist. A mode you pick lasts until the schedule next changes.'
       }>
       <View style={styles.list}>
         {MODE_ORDER.map(key => {
@@ -53,7 +56,7 @@ export default function ModeSheet({
                 </Text>
                 <Text style={styles.schedule}>
                   {slot
-                    ? `${formatScheduleTime(slot[0])}–${formatScheduleTime(slot[1])}${slot[0] > slot[1] ? ' next day' : ''}`
+                    ? `${timeText(slot[0], h12)}–${timeText(slot[1], h12)}${slot[0] > slot[1] ? ' next day' : ''}`
                     : key === 'free' ? 'Outside scheduled hours' : 'No start scheduled today'}
                 </Text>
 
@@ -67,7 +70,7 @@ export default function ModeSheet({
           <Text style={styles.timerTitle}>Focus timer</Text>
           <Text style={styles.schedule}>
             {running
-              ? `Focus mode and blocking stay on until ${end.hh}:${end.mm}.`
+              ? `Focus mode and blocking stay on until ${end}.`
               : 'Turns on focus mode and blocking, then tells you to take a break.'}
           </Text>
           {running ? (
@@ -88,7 +91,7 @@ export default function ModeSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = c => StyleSheet.create({
   list: {marginTop: 12, gap: 10},
   option: {
     minHeight: 64,
@@ -97,14 +100,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#E6E6E6',
+    borderColor: c.line,
   },
   off: {borderStyle: 'dashed'},
-  optionOn: {borderColor: '#141414'},
+  optionOn: {borderColor: c.ink},
   swatch: {width: 36, height: 36, borderRadius: 10, marginRight: 14},
   text: {flex: 1},
-  name: {color: '#141414', fontSize: 17, fontWeight: '600'},
-  schedule: {color: '#5C5C5C', fontSize: 13, marginTop: 2},
+  name: {color: c.ink, fontSize: 17, fontWeight: '600'},
+  schedule: {color: c.dim, fontSize: 13, marginTop: 2},
   timer: {marginTop: 20},
-  timerTitle: {color: '#141414', fontSize: 17, fontWeight: '700'},
+  timerTitle: {color: c.ink, fontSize: 17, fontWeight: '700'},
 });

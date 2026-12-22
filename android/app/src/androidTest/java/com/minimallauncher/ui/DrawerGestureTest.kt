@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.rules.TestName
+import com.minimallauncher.service.skipGuide
 import com.minimallauncher.service.saveDeviceScreenshot
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -97,6 +98,7 @@ class DrawerGestureTest {
 
     @Before
     fun startOnHome() {
+        skipGuide(instrumentation.targetContext)
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         // No force-stop: the tests run inside the app's own process.

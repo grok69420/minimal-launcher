@@ -25,6 +25,9 @@ object PinSecurity {
     const val BASE_LOCK_MS = 30_000L
     const val MAX_LOCK_MS = 15 * 60_000L
 
+    /** A forgotten PIN can be removed this long after asking. */
+    const val RESET_WAIT_MS = 24 * 60 * 60_000L
+
     private val random = SecureRandom()
 
     fun hash(pin: String, iterations: Int = ITERATIONS): String {

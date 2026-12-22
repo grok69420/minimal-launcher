@@ -2,6 +2,7 @@ import React, {useState, useEffect} from 'react';
 import {Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetList, SheetRow} from './BottomSheet';
+import {useSheetColors, useSheetStyles} from '../utils/sheetTheme';
 
 // Pick apps. Single mode: tapping an app picks it (noneLabel adds a row
 // for "no app"). Multi mode: tap to tick, then Done.
@@ -12,11 +13,15 @@ export default function AppPickerSheet({
   apps,
   multi = false,
   max,
+  // Closing the sheet keeps the ticks, like Done.
+  saveOnClose = false,
   selected = [],
   noneLabel,
   onPick,
   onClose,
 }) {
+  const styles = useSheetStyles(makeStyles);
+  const colors = useSheetColors();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState(selected);
   useEffect(() => {
@@ -39,18 +44,24 @@ export default function AppPickerSheet({
     else if (!full) setPicked([...picked, pkg]);
   };
 
+  const close = () => {
+    const changed = picked.length !== selected.length || picked.some((p, i) => p !== selected[i]);
+    if (multi && saveOnClose && changed) onPick(picked);
+    else onClose();
+  };
+
   return (
     <BottomSheet
       scroll={false}
       visible={visible}
-      onClose={onClose}
+      onClose={close}
       title={title}
       subtitle={subtitle}>
       {apps.length > 8 ? (
         <TextInput
           style={styles.search}
           placeholder="Search apps"
-          placeholderTextColor="#5C5C5C"
+          placeholderTextColor={colors.dim}
           accessibilityLabel="Search apps"
           value={query}
           onChangeText={setQuery}
@@ -103,26 +114,26 @@ export default function AppPickerSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = c => StyleSheet.create({
   search: {
     minHeight: 48,
     borderWidth: 2,
-    borderColor: '#141414',
+    borderColor: c.ink,
     borderRadius: 14,
     paddingHorizontal: 16,
     fontSize: 16,
-    color: '#141414',
+    color: c.ink,
     marginVertical: 8,
   },
-  check: {color: '#141414', fontSize: 18, fontWeight: '700'},
-  empty: {color: '#5C5C5C', fontSize: 15, paddingVertical: 24, textAlign: 'center'},
+  check: {color: c.ink, fontSize: 18, fontWeight: '700'},
+  empty: {color: c.dim, fontSize: 15, paddingVertical: 24, textAlign: 'center'},
   done: {
     marginTop: 16,
     minHeight: 52,
     borderRadius: 999,
-    backgroundColor: '#141414',
+    backgroundColor: c.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneText: {color: '#FFFFFF', fontSize: 16, fontWeight: '700'},
+  doneText: {color: c.paper, fontSize: 16, fontWeight: '700'},
 });

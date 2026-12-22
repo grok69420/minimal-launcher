@@ -2,9 +2,11 @@ import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
+import {useSheetStyles} from '../utils/sheetTheme';
 
 // Folder actions: rename, block every app in it, delete.
 export default function FolderSheet({folder: current, onRename, onToggleBlock, onDelete, onClose}) {
+  const styles = useSheetStyles(makeStyles);
   // Stays mounted while the sheet slides away.
   const last = useRef(null);
   if (current) last.current = current;
@@ -62,24 +64,24 @@ export default function FolderSheet({folder: current, onRename, onToggleBlock, o
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = c => StyleSheet.create({
   renameRow: {flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8},
   input: {
     flex: 1,
     minHeight: 48,
     borderWidth: 2,
-    borderColor: '#141414',
+    borderColor: c.ink,
     borderRadius: 14,
     paddingHorizontal: 14,
     fontSize: 16,
-    color: '#141414',
+    color: c.ink,
   },
   save: {
     minHeight: 48,
     paddingHorizontal: 18,
     borderRadius: 14,
-    backgroundColor: '#141414',
+    backgroundColor: c.ink,
     justifyContent: 'center',
   },
-  saveText: {color: '#FFFFFF', fontSize: 15, fontWeight: '700'},
+  saveText: {color: c.paper, fontSize: 15, fontWeight: '700'},
 });

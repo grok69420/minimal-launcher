@@ -69,10 +69,11 @@ class FocusAccessibilityService : AccessibilityService() {
 
         if (config.blockSites) {
             val barId = SiteRules.URL_BARS[pkg] ?: return
-            val bar = root.findAccessibilityNodeInfosByViewId(barId).firstOrNull() ?: return
+            val bar = find(root, barId).firstOrNull() ?: return
             // Skip while the user is typing in the address bar.
             if (bar.isFocused) return
             val blocked = (prefs.getStringSet("blockedApps", emptySet()) ?: emptySet()) +
+                (config.modeBlocks[LauncherConfig.modeNow(prefs, now)] ?: emptySet()) +
                 LauncherConfig.tempBlocks(prefs, now).keys
             val site = SiteRules.matches(SiteRules.hostOf(bar.text), SiteRules.sitesFor(blocked)) ?: return
             lastAction = now
@@ -82,10 +83,15 @@ class FocusAccessibilityService : AccessibilityService() {
     }
 
     private fun hasView(root: AccessibilityNodeInfo, id: String): Boolean =
+        find(root, id).any { it.isVisibleToUser }
+
+    // Android itself can throw here when the app's window changes meanwhile
+    // (seen on Android 15 with Chrome). The next event looks again.
+    private fun find(root: AccessibilityNodeInfo, id: String): List<AccessibilityNodeInfo> =
         try {
-            root.findAccessibilityNodeInfosByViewId(id).any { it.isVisibleToUser }
+            root.findAccessibilityNodeInfosByViewId(id) ?: emptyList()
         } catch (e: RuntimeException) {
-            false
+            emptyList()
         }
 
     private fun toast(text: String) {

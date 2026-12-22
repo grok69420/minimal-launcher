@@ -19,6 +19,7 @@ import {
   blockFor,
   clearTempBlock,
   getTempBlocks,
+  getUsageToday,
   haptic,
 } from '../utils/nativeApi';
 import {setRule, explainStrict, minutesLeft} from '../utils/rules';
@@ -68,6 +69,20 @@ export default function AppDrawerScreen({
       .then(t => setTemp(t || {}))
       .catch(reportTo('drawer.temp'));
   }, []);
+  // Apps blocked only while the current mode is on.
+  const inMode = useMemo(
+    () => new Set(settings.modeBlocks?.[mode.key] || []),
+    [settings.modeBlocks, mode.key],
+  );
+  // How long each app was used today, for the app sheet.
+  const [usage, setUsage] = useState({});
+  useEffect(() => {
+    if (!sheetApp) return;
+    Promise.resolve()
+      .then(() => getUsageToday())
+      .then(u => setUsage(u || {}))
+      .catch(reportTo('drawer.usage'));
+  }, [sheetApp]);
   const tempUntil = pkg => (temp[pkg] > Date.now() ? temp[pkg] : 0);
 
   const loadApps = useCallback(() => {
@@ -201,14 +216,15 @@ export default function AppDrawerScreen({
 
   const open = useCallback(
     app => {
-      if (blocked.has(app.packageName) || temp[app.packageName] > Date.now()) {
+      const pkg = app.packageName;
+      if (blocked.has(pkg) || inMode.has(pkg) || temp[pkg] > Date.now()) {
         setSheetApp(app);
         return;
       }
       setSheetApp(null);
       openApp(app).catch(reportTo('drawer.launch'));
     },
-    [blocked, temp],
+    [blocked, inMode, temp],
   );
 
   const toggleBlock = useCallback(
@@ -297,7 +313,8 @@ export default function AppDrawerScreen({
         );
       }
       const until = temp[item.packageName] > Date.now() ? temp[item.packageName] : 0;
-      const isBlocked = blocked.has(item.packageName) || !!until;
+      const isBlocked =
+        blocked.has(item.packageName) || inMode.has(item.packageName) || !!until;
       return (
         <View style={styles.row}>
           <Pressable
@@ -334,7 +351,7 @@ export default function AppDrawerScreen({
         </View>
       );
     },
-    [blocked, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
+    [blocked, inMode, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
   );
 
   return (
@@ -413,6 +430,8 @@ export default function AppDrawerScreen({
         rule={sheetApp ? (settings.appRules || {})[sheetApp.packageName] : null}
         onRuleChange={(key, value) => sheetApp && changeRule(sheetApp, key, value)}
         tempUntil={sheetApp ? tempUntil(sheetApp.packageName) : 0}
+        modeName={sheetApp && inMode.has(sheetApp.packageName) ? mode.name : null}
+        usedToday={sheetApp ? usage[sheetApp.packageName] || 0 : 0}
         onBlockFor={minutes => sheetApp && blockAWhile(sheetApp, minutes)}
         onClearTemp={() => sheetApp && unblockTemp(sheetApp)}
         folders={folders}

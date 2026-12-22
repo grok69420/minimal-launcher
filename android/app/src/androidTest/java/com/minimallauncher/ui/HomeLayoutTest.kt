@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.minimallauncher.service.saveDeviceScreenshot
+import com.minimallauncher.service.skipGuide
 import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Before
@@ -87,6 +88,7 @@ class HomeLayoutTest {
         ui.serviceInfo = ui.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
+        skipGuide(instrumentation.targetContext)
         goHome()
     }
 

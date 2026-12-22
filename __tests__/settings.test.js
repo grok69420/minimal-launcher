@@ -52,7 +52,7 @@ test('bad or missing saved settings fall back to the defaults', () => {
 
 test('settings of the wrong type fall back one by one instead of crashing every start', () => {
   const raw = {hidden: null, names: 'x', homeApps: 3, folders: {}, clockApp: 7, font: 'mono', textScale: '2'};
-  expect(parseSettings(JSON.stringify(raw))).toEqual({...DEFAULT_SETTINGS, font: 'mono'});
+  expect(parseSettings(JSON.stringify(raw))).toEqual({...DEFAULT_SETTINGS, font: 'mono', guideDone: true});
   expect(parseSettings('{"homeApps":["a"],"clockApp":"c"}')).toMatchObject({homeApps: ['a'], clockApp: 'c'});
 });
 

@@ -1,9 +1,11 @@
 import React from 'react';
 import {Text, StyleSheet} from 'react-native';
 import BottomSheet, {SheetRow} from './BottomSheet';
+import {useSheetStyles} from '../utils/sheetTheme';
 
 // Pick one value from a short list.
 export default function ChoiceSheet({visible, title, subtitle, options, value, onPick, onClose}) {
+  const styles = useSheetStyles(makeStyles);
   return (
     <BottomSheet visible={visible} onClose={onClose} title={title} subtitle={subtitle}>
       {options.map(o => (
@@ -19,6 +21,6 @@ export default function ChoiceSheet({visible, title, subtitle, options, value, o
   );
 }
 
-const styles = StyleSheet.create({
-  check: {color: '#141414', fontSize: 18, fontWeight: '700'},
+const makeStyles = c => StyleSheet.create({
+  check: {color: c.ink, fontSize: 18, fontWeight: '700'},
 });

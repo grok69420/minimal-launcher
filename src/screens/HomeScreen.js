@@ -19,7 +19,8 @@ import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import {reportTo} from '../utils/report';
 import {askAccessibility} from '../utils/disclosures';
 import {openApp} from '../utils/apps';
-import {clockParts, scheduledEnd} from '../utils/modes';
+import {clockParts, pickedNow, scheduledEnd, timeOfDay} from '../utils/modes';
+import {blockedIn} from '../utils/blocks';
 import {pickFavourites} from '../utils/favourites';
 import {homeLayout} from '../utils/homeLayout';
 import {useSharedValue, withSpring} from 'react-native-reanimated';
@@ -63,7 +64,8 @@ export default function HomeScreen({
   drawerY,
 }) {
   const [apps, setApps] = useState([]);
-  const [blocked, setBlocked] = useState(new Set());
+  const [always, setBlocked] = useState([]);
+  const blocked = useMemo(() => blockedIn(always, settings, mode.key), [always, settings, mode.key]);
   const {state: blockingState} = useBlockingStatus(focusUntil);
   const needsSetup = ['missing', 'failed', 'unknown'].includes(blockingState);
   const [modesOpen, setModesOpen] = useState(false);
@@ -81,7 +83,7 @@ export default function HomeScreen({
     Promise.all([getInstalledApps(), getBlockedApps()])
       .then(([list, blockedList]) => {
         setApps(list.sort((a, b) => a.appName.localeCompare(b.appName)));
-        setBlocked(new Set(blockedList));
+        setBlocked(blockedList);
       })
       .catch(reportTo('home.apps'));
   }, []);
@@ -159,14 +161,18 @@ export default function HomeScreen({
     lockScreen().catch(() => askAccessibility('home.a11y'));
   };
 
-  const {hh, mm} = clockParts(now);
+  const {hh, mm} = clockParts(now, settings.clock12);
   const dateStr = now.toLocaleDateString(undefined, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
-  const timerEnd = focusUntil ? clockParts(new Date(focusUntil)) : null;
-  const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : scheduledEnd(now, mode.key, settings.modeSchedule);
+  const clock12 = settings.clock12;
+  const timeNow = timeOfDay(now, clock12);
+  const endsAt = focusUntil || (pickedNow(settings.pickedMode, now.getTime()) && settings.pickedMode.until);
+  const ends = endsAt
+    ? timeOfDay(new Date(endsAt), clock12)
+    : scheduledEnd(now, mode.key, settings.modeSchedule, clock12);
   const showWarning = needsSetup || blockingCheckPending;
   const box = frame || {width, height};
   const named = useMemo(
@@ -249,7 +255,7 @@ export default function HomeScreen({
     <PressScale
       onPress={() => openRole(settings.clockApp, 'clock')}
       accessibilityRole="button"
-      accessibilityLabel={`${hh}:${mm}, ${dateStr}`}
+      accessibilityLabel={`${timeNow}, ${dateStr}`}
       accessibilityHint="Opens the clock app"
       style={styles.clockBox}>
       {layout.wide ? (
@@ -274,7 +280,7 @@ export default function HomeScreen({
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.6}>
-        {dateStr}
+        {clock12 ? `${timeNow.slice(-2)} · ${dateStr}` : dateStr}
       </Text>
     </PressScale>
   );
@@ -392,6 +398,7 @@ export default function HomeScreen({
         }}
         onClose={() => setModesOpen(false)}
         focusUntil={focusUntil}
+        h12={clock12}
         preferredMinutes={settings.focusMinutes}
         today={settings.modeSchedule?.[now.getDay()]}
         onStartTimer={

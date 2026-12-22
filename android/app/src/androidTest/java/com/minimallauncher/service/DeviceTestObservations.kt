@@ -41,3 +41,9 @@ internal fun saveDeviceScreenshot(ui: UiAutomation, context: Context, tag: Strin
         }
     }.onFailure { Log.w(tag, "Could not save a failure screenshot", it) }
 }
+
+/** Marks the phone as set up, so the first-run guide stays out of the way. */
+internal fun skipGuide(context: Context) {
+    val prefs = context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE)
+    if (!prefs.contains("setting.launcher")) prefs.edit().putString("setting.launcher", "{}").commit()
+}

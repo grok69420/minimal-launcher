@@ -50,6 +50,7 @@ class FocusPromptTest {
 
     @Before
     fun wake() {
+        skipGuide(context)
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("input keyevent KEYCODE_HOME")

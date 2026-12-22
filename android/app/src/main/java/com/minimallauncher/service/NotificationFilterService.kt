@@ -48,8 +48,7 @@ class NotificationFilterService : NotificationListenerService() {
         val config = LauncherConfig.read(prefs)
         if (config.notifFilter == "off") return
         val now = System.currentTimeMillis()
-        val focusTime = config.scheduledMode(now) in setOf("focus", "sleep") ||
-            LauncherConfig.focusUntil(prefs) > now
+        val focusTime = LauncherConfig.modeNow(prefs, now) in setOf("focus", "sleep")
         val n = sbn.notification ?: return
         if (!shouldHide(config.notifFilter, focusTime, sbn.packageName, config.notifAllowed, n.category, sbn.isOngoing, packageName)) return
         try {

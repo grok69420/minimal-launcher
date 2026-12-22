@@ -12,6 +12,8 @@ import FadeInView from '../components/FadeInView';
 import {reportTo} from '../utils/report';
 import {panelColors, radius} from '../theme';
 import {MODES} from '../utils/modes';
+import {blockedIn} from '../utils/blocks';
+import {DEFAULT_SETTINGS} from '../utils/settings';
 import {
   getInstalledApps,
   getBlockedApps,
@@ -24,7 +26,7 @@ import {
   requestNotificationPermission,
 } from '../utils/nativeApi';
 
-const PERMISSIONS = [
+export const PERMISSIONS = [
   {
     key: 'usageStats',
     title: 'Usage Access',
@@ -69,7 +71,42 @@ const TEST_MESSAGES = {
   missed: 'The block screen didn’t appear. Review the permissions below and run the check again.',
 };
 
-export default function PermissionsScreen({navigate, onBack = () => navigate('home'), testStep, setTestStep, focusUntil, mode = MODES.focus}) {
+// One permission with its Grant button; the first-run guide shows them too.
+export function PermissionCard({permission: p, granted, mode}) {
+  const colors = useMemo(() => panelColors(mode), [mode]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardBody}>
+        <View style={styles.cardTitleRow}>
+          <Text style={styles.cardTitle}>{p.title}</Text>
+          {p.required && !granted ? (
+            <Text style={styles.requiredTag}>REQUIRED</Text>
+          ) : null}
+        </View>
+        <Text style={styles.cardDesc}>{p.desc}</Text>
+      </View>
+      {granted ? (
+        <View
+          style={styles.grantedPill}
+          accessible
+          accessibilityLabel={`${p.title} granted`}>
+          <Text style={styles.grantedText} allowFontScaling={false}>✓</Text>
+        </View>
+      ) : (
+        <PressScale
+          style={styles.grantBtn}
+          accessibilityRole="button"
+          accessibilityLabel={`Grant ${p.title}`}
+          onPress={() => p.open().catch(reportTo('permissions'))}>
+          <Text style={styles.grantBtnText}>Grant</Text>
+        </PressScale>
+      )}
+    </View>
+  );
+}
+
+export default function PermissionsScreen({navigate, onBack = () => navigate('home'), testStep, setTestStep, focusUntil, mode = MODES.focus, settings = DEFAULT_SETTINGS}) {
   const colors = useMemo(() => panelColors(mode), [mode]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const {permissions, state} = useBlockingStatus(focusUntil);
@@ -86,8 +123,9 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
         getBlockedApps(),
         getTempBlocks(),
       ]);
+      const now = blockedIn(blocked, settings, mode.key);
       const candidates = apps.filter(app =>
-        !app.work && (blocked.includes(app.packageName) || timed[app.packageName] > Date.now()),
+        !app.work && (now.has(app.packageName) || timed[app.packageName] > Date.now()),
       );
       setTestApps(candidates.length ? candidates : null);
       setTestStep(candidates.length ? null : 'empty');
@@ -169,38 +207,9 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
             </PressScale>
           ) : null}
 
-          {PERMISSIONS.map(p => {
-            const granted = !!permissions[p.key];
-            return (
-              <View key={p.key} style={styles.card}>
-                <View style={styles.cardBody}>
-                  <View style={styles.cardTitleRow}>
-                    <Text style={styles.cardTitle}>{p.title}</Text>
-                    {p.required && !granted ? (
-                      <Text style={styles.requiredTag}>REQUIRED</Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.cardDesc}>{p.desc}</Text>
-                </View>
-                {granted ? (
-                  <View
-                    style={styles.grantedPill}
-                    accessible
-                    accessibilityLabel={`${p.title} granted`}>
-                    <Text style={styles.grantedText} allowFontScaling={false}>✓</Text>
-                  </View>
-                ) : (
-                  <PressScale
-                    style={styles.grantBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Grant ${p.title}`}
-                    onPress={() => p.open().catch(reportTo('permissions'))}>
-                    <Text style={styles.grantBtnText}>Grant</Text>
-                  </PressScale>
-                )}
-              </View>
-            );
-          })}
+          {PERMISSIONS.map(p => (
+            <PermissionCard key={p.key} permission={p} granted={!!permissions[p.key]} mode={mode} />
+          ))}
 
           <Text style={styles.footnote}>
             The blocking check and your answer stay on this device.

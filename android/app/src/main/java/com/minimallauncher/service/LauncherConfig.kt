@@ -23,9 +23,47 @@ class LauncherConfig(
     val modeSchedule: List<Map<String, FocusRules.ScheduleSlot?>> = FocusRules.defaultSchedule,
     /** "modes", or a colour in Palette. */
     val theme: String = "modes",
+    /** Apps also blocked while a mode is on, by mode. */
+    val modeBlocks: Map<String, Set<String>> = emptyMap(),
+    /** A mode picked by hand, and when it ends (0: when the user picks another). */
+    val pickedMode: String? = null,
+    val pickedUntil: Long = 0L,
+    val clock12: Boolean = false,
 ) {
     fun scheduledMode(now: Long): String =
         FocusRules.scheduledMode(Calendar.getInstance().apply { timeInMillis = now }, modeSchedule)
+
+    /** The picked mode while it lasts, otherwise the schedule's. Same rule as src/utils/modes.js. */
+    fun currentMode(now: Long): String =
+        pickedMode?.takeIf { pickedUntil == 0L || now < pickedUntil } ?: scheduledMode(now)
+
+    /** When the current mode ends, or 0 if that isn't known. */
+    fun modeEnds(now: Long): Long {
+        if (pickedMode != null && now < pickedUntil) return pickedUntil
+        val mode = currentMode(now)
+        if (pickedMode != null && pickedUntil == 0L) return 0L
+        val minute = 60_000L
+        var at = now / minute * minute
+        repeat(8 * 24 * 60) {
+            at += minute
+            if (scheduledMode(at) != mode) return at
+        }
+        return 0L
+    }
+
+    /** True if [next] would leave a strict mode, or block less, than this does now. */
+    fun loosenedBy(next: LauncherConfig, now: Long): Boolean {
+        val from = currentMode(now)
+        val to = next.currentMode(now)
+        return FocusRules.relaxes(strictModes, next.strictModes) ||
+            modeSchedule != next.modeSchedule ||
+            FocusRules.relaxesRules(rules, next.rules) ||
+            FocusRules.relaxesModeBlocks(modeBlocks, next.modeBlocks) ||
+            (blockShorts && !next.blockShorts) ||
+            (blockSites && !next.blockSites) ||
+            (from != to && from in strictModes && to !in strictModes) ||
+            (from != to && FocusRules.relaxes(modeBlocks[from] ?: emptySet(), next.modeBlocks[to] ?: emptySet()))
+    }
 
     companion object {
         const val PREFS_NAME = "AppBlocker"
@@ -33,6 +71,8 @@ class LauncherConfig(
         const val TEMP_BLOCKS_KEY = "tempBlocks"
         const val FOCUS_UNTIL_KEY = "focusUntil"
         const val FOCUS_NOTIFIED_KEY = "focusNotified"
+
+        val MODES = FocusRules.scheduleModes + "free"
 
         private var cachedRaw: String? = null
         private var cached = LauncherConfig(emptySet(), emptyMap())
@@ -75,6 +115,12 @@ class LauncherConfig(
                     notifFilter = json.optString("notifFilter", "off"),
                     notifAllowed = strings(json, "notifAllowed"),
                     theme = json.optString("theme", "modes"),
+                    modeBlocks = json.optJSONObject("modeBlocks")?.let { obj ->
+                        MODES.associateWith { strings(obj, it) }.filterValues { it.isNotEmpty() }
+                    } ?: emptyMap(),
+                    pickedMode = json.optJSONObject("pickedMode")?.optString("mode")?.takeIf { it in MODES },
+                    pickedUntil = json.optJSONObject("pickedMode")?.optLong("until", 0L) ?: 0L,
+                    clock12 = json.optBoolean("clock12", false),
                     modeSchedule = parseSchedule(json.optJSONArray("modeSchedule")),
                 )
             } catch (e: Exception) {
@@ -120,9 +166,13 @@ class LauncherConfig(
 
         fun focusUntil(prefs: SharedPreferences): Long = prefs.getLong(FOCUS_UNTIL_KEY, 0L)
 
+        /** The mode the launcher shows: Focus while a timer runs. */
+        fun modeNow(prefs: SharedPreferences, now: Long): String =
+            if (focusUntil(prefs) > now) "focus" else read(prefs).currentMode(now)
+
         fun isStrictNow(prefs: SharedPreferences, now: Long = System.currentTimeMillis()): Boolean {
             val config = read(prefs)
-            return FocusRules.isStrict(config.strictModes, config.scheduledMode(now), focusUntil(prefs), now)
+            return FocusRules.isStrict(config.strictModes, config.currentMode(now), focusUntil(prefs), now)
         }
     }
 }

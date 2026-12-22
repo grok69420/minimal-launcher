@@ -1,11 +1,11 @@
-import React, {useState, useCallback, useMemo, useRef} from 'react';
-import {ScrollView, Text, StyleSheet, View} from 'react-native';
+import React, {useState, useCallback, useEffect, useMemo, useRef} from 'react';
+import {Alert, ScrollView, Text, StyleSheet, View} from 'react-native';
 import PressScale from '../components/PressScale';
 import PinPad from '../components/PinPad';
 import {reportTo} from '../utils/report';
 import {panelColors} from '../theme';
 import {MODES} from '../utils/modes';
-import {verifyPin, setPin} from '../utils/nativeApi';
+import {verifyPin, setPin, getPinReset, startPinReset, finishPinReset} from '../utils/nativeApi';
 
 // The native side rejects with ERR_PIN_LOCKED and the wait in ms after
 // too many wrong PINs.
@@ -14,6 +14,15 @@ export function lockoutMessage(err) {
   const secs = Math.max(1, Math.ceil(Number(err.message) / 1000) || 30);
   const wait = secs >= 60 ? `${Math.ceil(secs / 60)} min` : `${secs} s`;
   return `Too many wrong PINs. Try again in ${wait}.`;
+}
+
+export function resetLabel(wait) {
+  if (wait === null) return 'Forgot PIN?';
+  if (wait === 0) return 'Remove the PIN';
+  const hours = Math.ceil(wait / 3600000);
+  return hours > 1
+    ? `Can be removed in ${hours} hours`
+    : `Can be removed in ${Math.ceil(wait / 60000)} min`;
 }
 
 /**
@@ -26,6 +35,43 @@ export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES
   const [error, setError] = useState('');
   const [reset, setReset] = useState(0);
   const [firstEntry, setFirstEntry] = useState(null); // for 'set' confirm step
+
+  // Forgotten PIN: ms left until it can be removed, or null if nobody asked.
+  const [wait, setWait] = useState(null);
+  useEffect(() => {
+    if (mode !== 'verify') return undefined;
+    let live = true;
+    const load = () =>
+      Promise.resolve()
+        .then(() => getPinReset())
+        .then(ms => live && setWait(ms >= 0 ? ms : null))
+        .catch(reportTo('pin.reset'));
+    load();
+    const t = setInterval(load, 30000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [mode]);
+  const forgot = () => {
+    if (wait === null) {
+      Alert.alert(
+        'Forgot your PIN?',
+        'You can remove it after a 24-hour wait. Blocking stays on meanwhile, and entering the right PIN cancels the wait.',
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {
+            text: 'Start the wait',
+            onPress: () => startPinReset().then(setWait).catch(reportTo('pin.reset')),
+          },
+        ],
+      );
+    } else if (wait === 0) {
+      finishPinReset()
+        .then(onSuccess)
+        .catch(reportTo('pin.reset'));
+    }
+  };
 
   const bump = () => setReset(r => r + 1);
   // Checking a PIN takes a moment (slow hash); ignore entries meanwhile so
@@ -100,7 +146,7 @@ export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES
         : 'Enter the same 4 digits again.';
   } else {
     title = 'Enter your PIN';
-    subtitle = 'Unlock to manage blocked apps.';
+    subtitle = 'It protects your blocking settings.';
   }
 
   return (
@@ -116,14 +162,22 @@ export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES
         />
       </ScrollView>
 
-      {onCancel ? (
-        <PressScale
-          style={styles.cancel}
-          onPress={onCancel}
-          accessibilityRole="button">
-          <Text style={styles.cancelText}>Cancel</Text>
-        </PressScale>
-      ) : null}
+      <View style={styles.actions}>
+        {onCancel ? (
+          <PressScale style={styles.cancel} onPress={onCancel} accessibilityRole="button">
+            <Text style={styles.cancelText}>Cancel</Text>
+          </PressScale>
+        ) : null}
+        {mode === 'verify' ? (
+          <PressScale
+            style={styles.cancel}
+            onPress={forgot}
+            disabled={wait > 0}
+            accessibilityRole="button">
+            <Text style={styles.cancelText}>{resetLabel(wait)}</Text>
+          </PressScale>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -131,6 +185,7 @@ export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES
 const makeStyles = colors => StyleSheet.create({
   container: {flex: 1, backgroundColor: colors.bg, paddingTop: 12, paddingBottom: 8},
   center: {flexGrow: 1, alignItems: 'center', justifyContent: 'center'},
-  cancel: {alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 24},
+  actions: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center'},
+  cancel: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 24},
   cancelText: {color: colors.textDim, fontSize: 16, fontWeight: '600'},
 });

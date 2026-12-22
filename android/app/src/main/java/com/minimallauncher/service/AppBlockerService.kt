@@ -55,6 +55,7 @@ class AppBlockerService : Service() {
         private const val ORANGE = "#FF5A1F"
         private const val DONE_CHANNEL_ID = "launcher_focus_done"
         private const val DONE_NOTIFICATION_ID = 2
+        private val MODE_NAMES = mapOf("focus" to "Focus", "evening" to "Evening", "sleep" to "Sleep", "free" to "Free time")
         private const val KIND_BLOCK = "block"
         private const val KIND_DELAY = "delay"
         private const val KIND_TIME_UP = "timeUp"
@@ -185,10 +186,15 @@ class AppBlockerService : Service() {
             return
         }
 
-        val blocked = prefs.getStringSet(BLOCKED_APPS_KEY, emptySet()) ?: emptySet()
-        if (FocusRules.isBlocked(foregroundPackage, blocked, LauncherConfig.tempBlocks(prefs, now), now)) {
+        val always = prefs.getStringSet(BLOCKED_APPS_KEY, emptySet()) ?: emptySet()
+        val mode = LauncherConfig.modeNow(prefs, now)
+        val inMode = config.modeBlocks[mode] ?: emptySet()
+        val timed = LauncherConfig.tempBlocks(prefs, now)
+        if (FocusRules.isBlocked(foregroundPackage, always + inMode, timed, now)) {
             removeTimerBar()
-            showBlockOverlay(foregroundPackage)
+            if (overlayPackage != foregroundPackage || overlayKind != KIND_BLOCK) {
+                showBlockOverlay(foregroundPackage, blockReason(prefs, config, foregroundPackage, always, mode, timed, now))
+            }
             return
         }
 
@@ -342,13 +348,38 @@ class AppBlockerService : Service() {
         }
     }
 
-    private fun showBlockOverlay(blockedPackage: String) {
+    private fun clock(at: Long, clock12: Boolean): String =
+        java.text.SimpleDateFormat(if (clock12) "h:mm a" else "HH:mm", java.util.Locale.US).format(java.util.Date(at))
+
+    /** Why the app is blocked, and until when if that is known. */
+    private fun blockReason(
+        prefs: android.content.SharedPreferences,
+        config: LauncherConfig,
+        pkg: String,
+        always: Set<String>,
+        mode: String,
+        timed: Map<String, Long>,
+        now: Long,
+    ): String {
+        val label = labelFor(pkg)
+        if (pkg in always) return "$label is blocked. You set it aside to protect your attention."
+        val byMode = pkg in (config.modeBlocks[mode] ?: emptySet())
+        val timer = LauncherConfig.focusUntil(prefs)
+        val modeEnds = if (!byMode) 0L else if (timer > now) timer else config.modeEnds(now)
+        val until = maxOf(modeEnds, timed[pkg] ?: 0L)
+        // A mode without a known end outlasts any timed block.
+        if (byMode && modeEnds == 0L || until <= now) return "$label is blocked while ${MODE_NAMES[mode]} is on."
+        // The mode after this one may block the app too, so promise nothing more for a mode.
+        return if (byMode && modeEnds >= until) "$label is blocked while ${MODE_NAMES[mode]} is on, until ${clock(until, config.clock12)}."
+        else "$label is blocked until ${clock(until, config.clock12)}."
+    }
+
+    private fun showBlockOverlay(blockedPackage: String, reason: String) {
         // Already covering this app: leave the existing overlay in place.
         if (overlayView != null && overlayPackage == blockedPackage && overlayKind == KIND_BLOCK) return
-        val label = labelFor(blockedPackage)
         showPrompt(blockedPackage, KIND_BLOCK) { box, colours ->
             box.addView(promptText("Stay focused.", 40f, true, 0, colours))
-            box.addView(promptText("$label is blocked. You set it aside to protect your attention.", 18f, false, 12, colours))
+            box.addView(promptText(reason, 18f, false, 12, colours))
             box.addView(spacer(40))
             box.addView(pillButton("Return Home", true, colours) { goHomeAndClear() })
         }
@@ -427,8 +458,7 @@ class AppBlockerService : Service() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val config = LauncherConfig.read(prefs)
-        val mode = if (LauncherConfig.focusUntil(prefs) > now) "focus" else config.scheduledMode(now)
-        return Palette.of(config.theme, mode)
+        return Palette.of(config.theme, LauncherConfig.modeNow(prefs, now))
     }
 
     /** A full-screen prompt over an app. Back goes home, so nobody gets stuck. */

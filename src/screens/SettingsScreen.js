@@ -32,6 +32,7 @@ import {
   GRAYSCALE_ADB,
   defaultAllowed,
 } from '../utils/settings';
+import UsageSheet from '../components/UsageSheet';
 import NotificationsSheet from '../components/NotificationsSheet';
 import {STRICT_CHOICES, strictChoice} from '../utils/rules';
 
@@ -279,6 +280,7 @@ export default function SettingsScreen({
         />
 
         <SettingSection fg={mode.panelFg} title="Distractions" />
+        <SettingRow fg={mode.panelFg} label="Time today" onPress={() => setOpen('usage')} />
         {HELPER_FEATURES ? (
           <>
             <SettingRow
@@ -355,6 +357,12 @@ export default function SettingsScreen({
         />
         <SettingRow
           fg={mode.panelFg}
+          label="12-hour clock"
+          value={settings.clock12 ? 'On' : 'Off'}
+          onPress={() => updateSettings({clock12: !settings.clock12})}
+        />
+        <SettingRow
+          fg={mode.panelFg}
           label="Screen rotation"
           value={labelOf(ROTATION, settings.rotation)}
           onPress={() => setOpen('rotation')}
@@ -374,17 +382,20 @@ export default function SettingsScreen({
           label="Permissions and setup"
           onPress={() => navigate('permissions')}
         />
+        <SettingRow fg={mode.panelFg} label="Setup guide" onPress={() => navigate('guide')} />
       </ScrollView>
 
       {open === 'schedule' ? (
         <ModeScheduleSheet
           schedule={settings.modeSchedule}
+          h12={settings.clock12}
           onClose={() => setOpen(null)}
           onSave={async modeSchedule => {
-            if (await updateSettings({modeSchedule})) setOpen(null);
+            if (await updateSettings({modeSchedule, pickedMode: null})) setOpen(null);
           }}
         />
       ) : null}
+      <UsageSheet visible={open === 'usage'} apps={named} onClose={() => setOpen(null)} />
       <ChoiceSheet
         visible={!!choice}
         title={choice ? choice.title : ''}
@@ -412,6 +423,7 @@ export default function SettingsScreen({
         subtitle={`Up to ${MAX_HOME_APPS}, in the order you tick them. A small screen may show fewer.`}
         apps={named}
         multi
+        saveOnClose
         max={MAX_HOME_APPS}
         selected={settings.homeApps || []}
         onPick={v => pick('homeApps', v.length ? v : null)}
@@ -423,6 +435,7 @@ export default function SettingsScreen({
         subtitle="Hidden apps stay installed. They are left out of the app list and search."
         apps={named}
         multi
+        saveOnClose
         selected={settings.hidden}
         onPick={v => pick('hidden', v)}
         onClose={() => setOpen(null)}
@@ -433,6 +446,7 @@ export default function SettingsScreen({
         subtitle="Everything else is hidden while the filter is on."
         apps={named}
         multi
+        saveOnClose
         selected={settings.notifAllowed}
         onPick={v => pick('notifAllowed', v)}
         onClose={() => setOpen(null)}
@@ -443,6 +457,7 @@ export default function SettingsScreen({
         subtitle="The screen turns black and white while one of these is open."
         apps={named}
         multi
+        saveOnClose
         selected={settings.grayApps}
         onPick={v => pick('grayApps', v)}
         onClose={() => setOpen(null)}
@@ -450,6 +465,7 @@ export default function SettingsScreen({
       <NotificationsSheet
         visible={open === 'hiddenNotifs'}
         items={hiddenNotifs}
+        h12={settings.clock12}
         appName={pkg => (named.find(x => x.packageName === pkg) || {appName: pkg}).appName}
         onClear={() =>
           clearFilteredNotifications()
