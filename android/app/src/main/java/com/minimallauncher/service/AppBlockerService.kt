@@ -65,8 +65,8 @@ class AppBlockerService : Service() {
     private lateinit var handler: Handler
 
     // Asks Android which app is in front. That reads a minute of usage events,
-    // several times a second: on the main thread, which also draws the
-    // launcher, it made scrolling and animations skip.
+    // several times a second, and now and then takes long enough (37 ms on an
+    // Android 15 emulator) to skip frames if the main thread waits for it.
     private lateinit var usageThread: HandlerThread
     private lateinit var usageHandler: Handler
     private lateinit var usageStatsManager: UsageStatsManager

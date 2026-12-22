@@ -1,10 +1,8 @@
 package com.minimallauncher.modules
 
 import android.content.ComponentName
-import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.os.Build
-import android.os.LocaleList
 import android.os.Process
 import android.os.UserManager
 import com.facebook.react.bridge.Arguments
@@ -23,26 +21,12 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
 
     // Reading every app's name takes a while. All native modules share one
     // thread, so doing it there would hold up saved settings at startup and
-    // opening an app. One thread, so a second request finds the names ready.
+    // opening an app.
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun invalidate() {
         worker.shutdown()
         super.invalidate()
-    }
-
-    // App names already read, by profile and activity. Each name is a lookup in
-    // that app's own files, so it is read again only when the app changed (an
-    // update moves its files) or the phone's language did.
-    private class Label(val source: String?, val text: String)
-    private var labels = HashMap<String, Label>()
-    private var labelLocales: LocaleList? = null
-
-    private fun labelOf(info: LauncherActivityInfo, key: String, next: HashMap<String, Label>): String {
-        val source = info.applicationInfo.sourceDir
-        val label = labels[key]?.takeIf { it.source == source } ?: Label(source, info.label.toString())
-        next[key] = label
-        return label.text
     }
 
     /**
@@ -67,12 +51,6 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
             val myPackage = reactApplicationContext.packageName
             val profiles = users?.userProfiles ?: listOf(me)
             val always = EssentialApps.alwaysAllowed(reactApplicationContext)
-            val locales = reactApplicationContext.resources.configuration.locales
-            if (locales != labelLocales) {
-                labels.clear()
-                labelLocales = locales
-            }
-            val nextLabels = HashMap<String, Label>()
             val result = Arguments.createArray()
             for (user in profiles) {
                 val work = user != me
@@ -85,7 +63,7 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
                     result.pushMap(
                         Arguments.createMap().apply {
                             putString("packageName", packageName)
-                            putString("appName", labelOf(info, "$serial/${info.componentName.flattenToString()}", nextLabels))
+                            putString("appName", info.label.toString())
                             putString("className", info.componentName.className)
                             // Stays open in "Essential apps only" (calls, alarms, settings).
                             if (packageName in always) putBoolean("always", true)
@@ -97,8 +75,6 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
                     )
                 }
             }
-            // Forgets apps that were removed.
-            labels = nextLabels
             promise.resolve(result)
         } catch (e: Exception) {
             promise.reject("ERR_APPS", e)
