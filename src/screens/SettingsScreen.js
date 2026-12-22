@@ -1,5 +1,6 @@
 import React, {useState, useEffect, useMemo} from 'react';
-import {View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert} from 'react-native';
+import {View, Text, ScrollView, StyleSheet, AppState, Alert} from 'react-native';
+import PressScale from '../components/PressScale';
 import {
   getInstalledApps,
   HELPER_FEATURES,
@@ -175,13 +176,13 @@ export default function SettingsScreen({
   return (
     <View style={[styles.container, {backgroundColor: mode.panel}]}>
       <View style={styles.header}>
-        <Pressable
+        <PressScale
           onPress={() => navigate('home')}
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           style={styles.back}>
           <Text style={[styles.backText, fg]}>‹</Text>
-        </Pressable>
+        </PressScale>
         <Text style={[styles.title, fg]}>Settings</Text>
       </View>
       <ScrollView contentContainerStyle={styles.body}>
@@ -464,14 +465,14 @@ export default function SettingsScreen({
 function SettingRow({label, value, onPress, fg}) {
   const color = {color: fg};
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={value ? `${label}: ${value}` : label}
-      style={({pressed}) => [styles.row, {borderBottomColor: fg}, pressed && styles.pressed]}>
+      style={[styles.row, {borderBottomColor: fg}]}>
       <Text style={[styles.rowLabel, color]}>{label}</Text>
       {value ? <Text style={[styles.rowValue, color]}>{value}</Text> : null}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -513,7 +514,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 12,
   },
-  pressed: {opacity: 0.6},
   rowLabel: {fontSize: 17, fontWeight: '500', flexShrink: 1},
   rowValue: {
     fontSize: 15,

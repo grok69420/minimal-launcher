@@ -1,18 +1,16 @@
 import React, {useEffect, useState} from 'react';
 import {Modal, View, Pressable, Text, StyleSheet, useWindowDimensions} from 'react-native';
+import PressScale from './PressScale';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   withTiming,
-  Easing,
 } from 'react-native-reanimated';
 import {scheduleOnRN} from 'react-native-worklets';
 import {GestureHandlerRootView, GestureDetector, ScrollView} from 'react-native-gesture-handler';
-import {PANEL_SPRING} from '../utils/motion';
+import {PANEL_CLOSE, PANEL_SPRING} from '../utils/motion';
 import {useSwipeDownToClose} from '../utils/gestures';
-
-const CLOSE = {duration: 200, easing: Easing.in(Easing.cubic)};
 
 // Bottom sheet used for blocking and mode choice, instead of system pop-up
 // dialogs. The backdrop fades while the sheet slides, both on the UI thread,
@@ -32,7 +30,7 @@ export default function BottomSheet({visible, onClose, title, subtitle, children
       drag.value = 0;
       shown.value = withSpring(1, PANEL_SPRING);
     } else {
-      shown.value = withTiming(0, CLOSE, done => {
+      shown.value = withTiming(0, PANEL_CLOSE, done => {
         if (done) scheduleOnRN(setMounted, false);
       });
     }
@@ -99,14 +97,14 @@ export default function BottomSheet({visible, onClose, title, subtitle, children
 
 export function SheetRow({label, onPress, right, accessibilityState}) {
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={accessibilityState}
-      style={({pressed}) => [styles.row, pressed && styles.rowPressed]}>
+      style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
       {right}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -152,7 +150,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E6E6E6',
   },
-  rowPressed: {opacity: 0.6},
   rowLabel: {color: '#141414', fontSize: 16, fontWeight: '500', flex: 1},
   track: {
     width: 48,

@@ -1,13 +1,23 @@
-import React, {useState, useEffect, useRef, useCallback} from 'react';
-import {View, Text, TouchableOpacity, StyleSheet, Animated} from 'react-native';
+import React, {useState, useEffect, useCallback} from 'react';
+import {View, Text, StyleSheet} from 'react-native';
+import PressScale from './PressScale';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import {haptic} from '../utils/nativeApi';
 import {colors, radius} from '../theme';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 const PIN_LENGTH = 4;
+const SHAKE = {duration: 50};
 
 export default function PinPad({title, subtitle, error, onComplete, resetSignal}) {
   const [digits, setDigits] = useState('');
-  const shake = useRef(new Animated.Value(0)).current;
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({transform: [{translateX: shake.value}]}));
 
   // Clear the entry whenever the parent bumps resetSignal (e.g. wrong PIN).
   useEffect(() => {
@@ -16,12 +26,13 @@ export default function PinPad({title, subtitle, error, onComplete, resetSignal}
 
   useEffect(() => {
     if (error) {
-      Animated.sequence([
-        Animated.timing(shake, {toValue: 10, duration: 50, useNativeDriver: true}),
-        Animated.timing(shake, {toValue: -10, duration: 50, useNativeDriver: true}),
-        Animated.timing(shake, {toValue: 6, duration: 50, useNativeDriver: true}),
-        Animated.timing(shake, {toValue: 0, duration: 50, useNativeDriver: true}),
-      ]).start();
+      haptic('reject');
+      shake.value = withSequence(
+        withTiming(10, SHAKE),
+        withTiming(-10, SHAKE),
+        withTiming(6, SHAKE),
+        withTiming(0, SHAKE),
+      );
     }
   }, [error, shake, resetSignal]);
 
@@ -53,7 +64,7 @@ export default function PinPad({title, subtitle, error, onComplete, resetSignal}
       <Animated.View
         accessible
         accessibilityLabel={`${digits.length} of ${PIN_LENGTH} digits entered`}
-        style={[styles.dots, {transform: [{translateX: shake}]}]}>
+        style={[styles.dots, shakeStyle]}>
         {Array.from({length: PIN_LENGTH}).map((_, i) => (
           <View
             key={i}
@@ -73,15 +84,14 @@ export default function PinPad({title, subtitle, error, onComplete, resetSignal}
       <View style={styles.pad}>
         {KEYS.map((key, i) =>
           key ? (
-            <TouchableOpacity
+            <PressScale
               key={i}
-              activeOpacity={0.6}
               style={styles.key}
               accessibilityRole="button"
               accessibilityLabel={key === '⌫' ? 'Delete' : key}
               onPress={() => press(key)}>
               <Text style={styles.keyText}>{key}</Text>
-            </TouchableOpacity>
+            </PressScale>
           ) : (
             <View key={i} style={styles.key} importantForAccessibility="no" />
           ),

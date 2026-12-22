@@ -1,5 +1,6 @@
 import React from 'react';
-import {View, Text, Pressable, StyleSheet} from 'react-native';
+import {View, Text, StyleSheet} from 'react-native';
+import PressScale from './PressScale';
 import BottomSheet from './BottomSheet';
 import {clockParts} from '../utils/modes';
 
@@ -29,9 +30,9 @@ export default function NotificationsSheet({visible, items, appName, onClear, on
         );
       })}
       {items.length ? (
-        <Pressable onPress={onClear} accessibilityRole="button" style={styles.clear}>
+        <PressScale onPress={onClear} accessibilityRole="button" style={styles.clear}>
           <Text style={styles.clearText}>Clear all</Text>
-        </Pressable>
+        </PressScale>
       ) : null}
     </BottomSheet>
   );

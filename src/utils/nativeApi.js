@@ -11,6 +11,11 @@ export const HELPER_FEATURES = constants?.helperFeatures === true;
 export const getInstalledApps = () => InstalledAppsModule.getInstalledApps();
 export const launchApp = packageName => AppBlockerModule.launchApp(packageName);
 
+// ---- Touch feedback -------------------------------------------------------
+// kind: 'reject' (wrong PIN) | 'longPress'. Follows the phone's own touch
+// vibration setting, and does nothing on phones without a vibrator.
+export const haptic = kind => AppBlockerModule?.haptic?.(kind);
+
 // ---- Blocklist ------------------------------------------------------------
 export const getBlockedApps = () => AppBlockerModule.getBlockedApps();
 export const setBlockedApps = packages => AppBlockerModule.setBlockedApps(packages);

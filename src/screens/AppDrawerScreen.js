@@ -19,6 +19,7 @@ import {
   blockFor,
   clearTempBlock,
   getTempBlocks,
+  haptic,
 } from '../utils/nativeApi';
 import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
@@ -270,7 +271,10 @@ export default function AppDrawerScreen({
         return (
           <Pressable
             onPress={() => setOpenFolder(isOpen ? null : f.id)}
-            onLongPress={() => setFolderSheetId(f.id)}
+            onLongPress={() => {
+              haptic('longPress');
+              setFolderSheetId(f.id);
+            }}
             accessibilityRole="button"
             accessibilityState={{expanded: isOpen}}
             accessibilityHint="Long-press for folder options"
@@ -291,7 +295,10 @@ export default function AppDrawerScreen({
         <View style={styles.row}>
           <Pressable
             onPress={() => open(item)}
-            onLongPress={() => setSheetApp(item)}
+            onLongPress={() => {
+              haptic('longPress');
+              setSheetApp(item);
+            }}
             accessibilityRole="button"
             accessibilityHint={isBlocked ? 'Blocked app' : undefined}
             style={[styles.rowMain, item.inFolder && styles.indent, isBlocked && styles.dim]}>

@@ -1,5 +1,6 @@
 import React from 'react';
-import {View, Text, Pressable, StyleSheet} from 'react-native';
+import {View, Text, StyleSheet} from 'react-native';
+import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
 import {MODES, MODE_ORDER, DEFAULT_SCHEDULE, clockParts, formatScheduleTime} from '../utils/modes';
 
@@ -33,7 +34,7 @@ export default function ModeSheet({
           const selected = key === current;
           const slot = today[key];
           return (
-            <Pressable
+            <PressScale
               key={key}
               onPress={() => onPick(key)}
               accessibilityRole="button"
@@ -52,7 +53,7 @@ export default function ModeSheet({
                 </Text>
 
               </View>
-            </Pressable>
+            </PressScale>
           );
         })}
       </View>

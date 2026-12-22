@@ -3,12 +3,12 @@ import {
   View,
   Text,
   FlatList,
-  TouchableOpacity,
   Switch,
   StyleSheet,
   Alert,
   AppState,
 } from 'react-native';
+import PressScale from '../components/PressScale';
 import {
   getInstalledApps,
   getBlockedApps,
@@ -141,13 +141,13 @@ export default function BlockedAppsScreen({navigate}) {
   const ListHeader = (
     <View>
       {!coreReady && (
-        <TouchableOpacity
+        <PressScale
           style={styles.permBanner}
           accessibilityRole="button"
           onPress={() => navigate('permissions')}>
           <Text style={styles.permTitle}>⚠️ Blocking is inactive</Text>
           <Text style={styles.permBody}>Tap to grant the permissions blocking needs to work.</Text>
-        </TouchableOpacity>
+        </PressScale>
       )}
 
       <View style={styles.card}>
@@ -166,9 +166,8 @@ export default function BlockedAppsScreen({navigate}) {
         />
       </View>
 
-      <TouchableOpacity
+      <PressScale
         style={styles.card}
-        activeOpacity={0.7}
         accessibilityRole="button"
         onPress={handlePinAction}>
         <View style={styles.cardTextWrap}>
@@ -180,28 +179,28 @@ export default function BlockedAppsScreen({navigate}) {
           </Text>
         </View>
         <Text style={styles.chevron}>›</Text>
-      </TouchableOpacity>
+      </PressScale>
 
-      <TouchableOpacity
+      <PressScale
         style={styles.defaultsBtn}
         accessibilityRole="button"
         onPress={blockDefaults}>
         <Text style={styles.defaultsBtnText}>🛡️ Block common distracting apps</Text>
-      </TouchableOpacity>
+      </PressScale>
     </View>
   );
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity
+        <PressScale
           onPress={() => navigate('home')}
           style={styles.backBtn}
           hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
           accessibilityRole="button"
           accessibilityLabel="Back to home">
           <Text style={styles.backText}>‹</Text>
-        </TouchableOpacity>
+        </PressScale>
         <Text style={styles.title}>Blocklist</Text>
       </View>
 

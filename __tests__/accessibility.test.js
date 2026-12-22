@@ -1,5 +1,6 @@
 import React from 'react';
-import {Switch, TouchableOpacity} from 'react-native';
+import {Switch} from 'react-native';
+import PressScale from '../src/components/PressScale';
 import renderer, {act} from 'react-test-renderer';
 import PinPad from '../src/components/PinPad';
 import BlockedAppsScreen from '../src/screens/BlockedAppsScreen';
@@ -36,7 +37,7 @@ const render = el => {
 afterEach(() => act(() => mounted.splice(0).forEach(t => t.unmount())));
 // Every button and switch must say what it does to TalkBack.
 const unlabelled = tree =>
-  [...tree.root.findAllByType(TouchableOpacity), ...tree.root.findAllByType(Switch)]
+  [...tree.root.findAllByType(PressScale), ...tree.root.findAllByType(Switch)]
     .filter(n => n.props.accessible !== false)
     .filter(n => {
       if (n.props.accessibilityLabel) return false;
@@ -46,7 +47,7 @@ const unlabelled = tree =>
 
 test('PIN pad keys are labelled buttons and the blank cell is not a button', () => {
   const tree = render(<PinPad title="t" onComplete={jest.fn()} resetSignal={0} />);
-  const keys = tree.root.findAllByType(TouchableOpacity);
+  const keys = tree.root.findAllByType(PressScale);
   const labels = keys.map(k => k.props.accessibilityLabel);
   expect(labels).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Delete']);
   keys.forEach(k => expect(k.props.accessibilityRole).toBe('button'));

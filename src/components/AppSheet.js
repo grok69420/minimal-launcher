@@ -1,5 +1,6 @@
 import React, {useState, useEffect} from 'react';
-import {View, Text, TextInput, Pressable, StyleSheet} from 'react-native';
+import {View, Text, TextInput, StyleSheet} from 'react-native';
+import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
 import {getShortcuts, startShortcut} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
@@ -137,12 +138,12 @@ export default function AppSheet({
               returnKeyType="done"
               onSubmitEditing={() => saveName(name)}
             />
-            <Pressable
+            <PressScale
               onPress={() => saveName(name)}
               accessibilityRole="button"
               style={styles.save}>
               <Text style={styles.saveText}>Save</Text>
-            </Pressable>
+            </PressScale>
           </View>
         ) : (
           <SheetRow label="Rename" onPress={startRename} />
@@ -188,12 +189,12 @@ export default function AppSheet({
               returnKeyType="done"
               onSubmitEditing={() => newFolder.trim() && onNewFolder(newFolder)}
             />
-            <Pressable
+            <PressScale
               onPress={() => newFolder.trim() && onNewFolder(newFolder)}
               accessibilityRole="button"
               style={styles.save}>
               <Text style={styles.saveText}>Add</Text>
-            </Pressable>
+            </PressScale>
           </View>
         </>
       ) : null}

@@ -1,5 +1,6 @@
 import React, {useState, useEffect} from 'react';
-import {Text, TextInput, FlatList, Pressable, StyleSheet, useWindowDimensions} from 'react-native';
+import {Text, TextInput, FlatList, StyleSheet, useWindowDimensions} from 'react-native';
+import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
 
 // Pick apps. Single mode: tapping an app picks it (noneLabel adds a row
@@ -76,9 +77,9 @@ export default function AppPickerSheet({
         }}
       />
       {multi ? (
-        <Pressable onPress={() => onPick(picked)} accessibilityRole="button" style={styles.done}>
+        <PressScale onPress={() => onPick(picked)} accessibilityRole="button" style={styles.done}>
           <Text style={styles.doneText}>Done{max ? `  ·  ${picked.length} of ${max}` : ''}</Text>
-        </Pressable>
+        </PressScale>
       ) : null}
     </BottomSheet>
   );

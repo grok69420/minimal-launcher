@@ -1,5 +1,6 @@
 import React, {useState, useCallback, useRef} from 'react';
-import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
+import {View, Text, StyleSheet} from 'react-native';
+import PressScale from '../components/PressScale';
 import PinPad from '../components/PinPad';
 import {reportTo} from '../utils/report';
 import {colors} from '../theme';
@@ -106,12 +107,12 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
       </View>
 
       {onCancel ? (
-        <TouchableOpacity
+        <PressScale
           style={styles.cancel}
           onPress={onCancel}
           accessibilityRole="button">
           <Text style={styles.cancelText}>Cancel</Text>
-        </TouchableOpacity>
+        </PressScale>
       ) : null}
     </View>
   );

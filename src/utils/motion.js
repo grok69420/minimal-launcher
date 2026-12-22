@@ -10,6 +10,15 @@ export const PANEL_SPRING = {damping: 32, stiffness: 320, mass: 1, overshootClam
 // Small fades and rises (screen changes, backdrops).
 export const FADE = {duration: 220, easing: Easing.out(Easing.cubic)};
 
+// Panels that close on their own. Moves at once and slows at the end, so the
+// app never seems to hesitate after a tap.
+export const PANEL_CLOSE = {duration: 200, easing: Easing.bezier(0.23, 1, 0.32, 1)};
+
+// Buttons shrink and dim slightly while pressed (see PressScale).
+export const PRESS = {duration: 120, easing: Easing.bezier(0.23, 1, 0.32, 1)};
+export const PRESS_SCALE = 0.97;
+export const PRESS_OPACITY = 0.7;
+
 // How far (as a share of the screen) or how fast (points per second) a
 // drag must go before letting go opens or closes a panel.
 export const DISTANCE_SHARE = 0.22;

@@ -1,5 +1,6 @@
 import React, {useState, useEffect} from 'react';
-import {View, Text, TextInput, Pressable, StyleSheet} from 'react-native';
+import {View, Text, TextInput, StyleSheet} from 'react-native';
+import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
 
 // Folder actions: rename, block every app in it, delete.
@@ -36,9 +37,9 @@ export default function FolderSheet({folder, onRename, onToggleBlock, onDelete, 
             returnKeyType="done"
             onSubmitEditing={save}
           />
-          <Pressable onPress={save} accessibilityRole="button" style={styles.save}>
+          <PressScale onPress={save} accessibilityRole="button" style={styles.save}>
             <Text style={styles.saveText}>Save</Text>
-          </Pressable>
+          </PressScale>
         </View>
       ) : (
         <SheetRow
