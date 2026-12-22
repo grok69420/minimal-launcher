@@ -95,7 +95,9 @@ class FocusPromptTest {
 
     private fun leftTestApp(): Boolean {
         val top = topPackage() ?: return false
-        return top != appPkg && !promptVisible()
+        // Not by colour: in Focus hours the launcher's home screen is the
+        // same orange as the prompt.
+        return top != appPkg && overlayWindow(shell("dumpsys window windows"), pkg) == null
     }
 
     private fun launchApp() {

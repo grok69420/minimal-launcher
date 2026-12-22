@@ -31,7 +31,7 @@ class BlockScreenTest {
     private val context: Context = instrumentation.targetContext
     private val ui: UiAutomation = instrumentation.uiAutomation
     private val pkg = context.packageName
-    private val blockedPkg by lazy { testApp(context).also { Log.i(TAG, "blocking $it") } }
+    private lateinit var blockedPkg: String
     private val homePkg by lazy {
         context.packageManager.resolveActivity(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
@@ -50,6 +50,7 @@ class BlockScreenTest {
 
     @Before
     fun setUp() {
+        blockedPkg = testApp(context).also { Log.i(TAG, "blocking $it") }
         shell("appops set $pkg GET_USAGE_STATS allow")
         shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
         if (Build.VERSION.SDK_INT >= 33) shell("pm grant $pkg android.permission.POST_NOTIFICATIONS")
@@ -74,8 +75,7 @@ class BlockScreenTest {
 
     /** Window state of the block screen (a window titled with the bare package name), or null. */
     private fun overlaySection(): String? =
-        shell("dumpsys window windows").split(Regex("""\n\s*Window #\d+ """))
-            .firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
+        overlayWindow(shell("dumpsys window windows"), pkg)
 
     /** Share of screen pixels in the block screen's background colour (#0B0B10). */
     private fun blockColourShare(): Double {
@@ -210,5 +210,43 @@ class BlockScreenTest {
         checkDevice("Home did not reach the launcher with the block screen cleared", waitFor(10_000) {
             topPackage() == homePkg && overlayWindowGone()
         })
+    }
+
+    private fun saveSettings(json: String) =
+        context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit()
+            .putStringSet("blockedApps", emptySet())
+            .putString("setting.launcher", json)
+            .commit()
+
+    /** Essential apps only: an app the user didn't pick is covered, and opens once picked. */
+    @Test
+    fun essentialOnlyCoversAppsLeftOut() {
+        blockedPkg = testApp(context, except = EssentialApps.alwaysAllowed(context))
+        saveSettings("""{"essentialOnly":true,"essentialApps":[]}""")
+        openBlockedApp()
+        saveSettings("""{"essentialOnly":true,"essentialApps":["$blockedPkg"]}""")
+        checkDevice("Block screen stayed over an essential app", waitFor(10_000) {
+            topPackage() == blockedPkg && overlayWindowGone()
+        })
+    }
+
+    /** Android's settings always open, so nobody gets locked out of their phone. */
+    @Test
+    fun essentialOnlyLeavesAndroidSettingsOpen() {
+        saveSettings("""{"essentialOnly":true,"essentialApps":[]}""")
+        val intent = Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val settingsPkg = context.packageManager.resolveActivity(intent, 0)!!.activityInfo.packageName
+        // setUp's Home press can still land after this opens Settings (Home was
+        // already on top, so setUp had nothing to wait for): then open it again.
+        checkDevice("Settings did not open", waitFor(20_000) {
+            if (topPackage() != settingsPkg) {
+                context.startActivity(intent)
+                SystemClock.sleep(3_000)
+            }
+            topPackage() == settingsPkg
+        })
+        // Longer than emulators take to report an opened app (about 22 s).
+        val covered = waitFor(25_000) { overlaySection() != null }
+        checkDevice("Block screen covered Android's settings", !covered && topPackage() == settingsPkg)
     }
 }

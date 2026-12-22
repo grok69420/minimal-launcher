@@ -58,6 +58,10 @@ object FocusRules {
     /** True if going from old to new would unblock or relax anything. */
     fun relaxes(old: Set<String>, new: Set<String>): Boolean = !new.containsAll(old)
 
+    /** True if new settings would let an app through that essential apps only blocks now. */
+    fun relaxesEssentials(old: LauncherConfig, new: LauncherConfig): Boolean =
+        old.essentialOnly && (!new.essentialOnly || relaxes(new.essentialApps, old.essentialApps))
+
     // Timed blocks are kept as "package|until" strings in a string set.
     fun decodeTemp(entries: Set<String>?): Map<String, Long> =
         (entries ?: emptySet()).mapNotNull { e ->

@@ -20,12 +20,17 @@ internal fun foregroundPackage(dump: String): String? {
         }.firstOrNull()
 }
 
-internal fun testApp(context: Context): String =
+/** The blocker's window (titled with the bare package name) in a window dump, or null. */
+internal fun overlayWindow(dump: String, pkg: String): String? =
+    dump.split(Regex("""\n\s*Window #\d+ """))
+        .firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
+
+internal fun testApp(context: Context, except: Set<String> = emptySet()): String =
     listOf(
         "com.google.android.calculator", "com.android.calculator2",
         "com.google.android.deskclock", "com.android.deskclock",
         "com.google.android.contacts", "com.android.contacts", "com.android.chrome",
-    ).firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
+    ).firstOrNull { it !in except && context.packageManager.getLaunchIntentForPackage(it) != null }
         ?: error("No supported test app is installed on this device.")
 
 internal fun saveDeviceScreenshot(ui: UiAutomation, context: Context, tag: String, test: String) {

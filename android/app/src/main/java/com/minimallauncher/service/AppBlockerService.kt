@@ -188,6 +188,11 @@ class AppBlockerService : Service() {
             showBlockOverlay(foregroundPackage)
             return
         }
+        if (outsideEssentials(config, foregroundPackage)) {
+            removeTimerBar()
+            showBlockOverlay(foregroundPackage, "It isn’t one of your essential apps. You can change them in the launcher’s blocklist.")
+            return
+        }
 
         val rule = config.rules[foregroundPackage] ?: AppRule()
         if (rule.delaySec > 0 && delayPassed != foregroundPackage) {
@@ -211,6 +216,19 @@ class AppBlockerService : Service() {
         }
         removeTimerBar()
         removeOverlay()
+    }
+
+    // Asked again only when the app or the settings change, not on every poll.
+    private var essentialsKey: Pair<LauncherConfig, String>? = null
+    private var essentialsBlock = false
+
+    private fun outsideEssentials(config: LauncherConfig, pkg: String): Boolean {
+        val key = essentialsKey
+        if (key == null || key.first !== config || key.second != pkg) {
+            essentialsBlock = EssentialApps.blocks(this, config, pkg)
+            essentialsKey = config to pkg
+        }
+        return essentialsBlock
     }
 
     private fun onAppChanged(prefs: android.content.SharedPreferences, config: LauncherConfig, next: String, now: Long) {
@@ -339,7 +357,10 @@ class AppBlockerService : Service() {
         }
     }
 
-    private fun showBlockOverlay(blockedPackage: String) {
+    private fun showBlockOverlay(
+        blockedPackage: String,
+        reason: String = "You set this app aside to protect your attention. Take a breath and get back to what matters.",
+    ) {
         // Already covering this app — leave the existing overlay in place.
         if (overlayView != null && overlayPackage == blockedPackage && overlayKind == KIND_BLOCK) return
         if (overlayView != null) removeOverlay()
@@ -388,7 +409,7 @@ class AppBlockerService : Service() {
         }
 
         val message = TextView(this).apply {
-            text = "You set this app aside to protect your attention. Take a breath and get back to what matters."
+            text = reason
             setTextColor(Color.parseColor(TEXT_DIM))
             textSize = 14f
             gravity = Gravity.CENTER

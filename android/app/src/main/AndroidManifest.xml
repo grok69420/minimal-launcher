@@ -28,8 +28,14 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- gwpAsanMode: Android turns this memory checker on for a random share of
+         app starts. Its stack walk reads past the end of the separate stack
+         Hermes runs JS on, which crashed the launcher (SIGSEGV in
+         android_unsafe_frame_pointer_chase, seen on Android 14). -->
     <application
         android:name=".MainApplication"
+        android:gwpAsanMode="never"
+        tools:targetApi="30"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

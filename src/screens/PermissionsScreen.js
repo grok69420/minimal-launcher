@@ -10,6 +10,8 @@ import AppPickerSheet from '../components/AppPickerSheet';
 import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import FadeInView from '../components/FadeInView';
 import {reportTo} from '../utils/report';
+import {isLeftOut} from '../utils/essentials';
+import {DEFAULT_SETTINGS} from '../utils/settings';
 import {colors, radius} from '../theme';
 import {
   getInstalledApps,
@@ -73,7 +75,13 @@ const TEST_MESSAGES = {
   missed: 'The block screen didn’t appear. Review the permissions below and run the check again.',
 };
 
-export default function PermissionsScreen({navigate, testStep, setTestStep, focusUntil}) {
+export default function PermissionsScreen({
+  navigate,
+  testStep,
+  setTestStep,
+  focusUntil,
+  settings = DEFAULT_SETTINGS,
+}) {
   const {permissions, state} = useBlockingStatus(focusUntil);
   const [testApps, setTestApps] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -89,7 +97,9 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
         getTempBlocks(),
       ]);
       const candidates = apps.filter(app =>
-        !app.work && (blocked.includes(app.packageName) || timed[app.packageName] > Date.now()),
+        !app.work && (blocked.includes(app.packageName) ||
+          timed[app.packageName] > Date.now() ||
+          isLeftOut(app, settings)),
       );
       setTestApps(candidates.length ? candidates : null);
       setTestStep(candidates.length ? null : 'empty');

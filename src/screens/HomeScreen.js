@@ -21,6 +21,7 @@ import {askAccessibility} from '../utils/disclosures';
 import {openApp} from '../utils/apps';
 import {clockParts, scheduledEnd} from '../utils/modes';
 import {pickFavourites} from '../utils/favourites';
+import {isLeftOut} from '../utils/essentials';
 import {homeLayout} from '../utils/homeLayout';
 import {useSharedValue, withSpring} from 'react-native-reanimated';
 import {scheduleOnRN} from 'react-native-worklets';
@@ -182,7 +183,7 @@ export default function HomeScreen({
     marginLeft: -Math.round(layout.clockSize * 0.03),
   };
   const named = withNames(
-    apps.filter(a => !a.work),
+    apps.filter(a => !a.work && !isLeftOut(a, settings)),
     settings.names,
   );
   const hidden = new Set(settings.hidden);
@@ -204,7 +205,9 @@ export default function HomeScreen({
   // instead, so the top row never runs off the screen.
   const topStatus =
     blockingState === 'active'
-      ? blocked.size
+      ? settings.essentialOnly
+        ? 'Essentials only'
+        : blocked.size
         ? `${blocked.size} blocked`
         : 'Blocking on'
       : blockingState === 'paused'
