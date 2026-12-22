@@ -1,13 +1,17 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
 
 // Folder actions: rename, block every app in it, delete.
-export default function FolderSheet({folder, onRename, onToggleBlock, onDelete, onClose}) {
+export default function FolderSheet({folder: current, onRename, onToggleBlock, onDelete, onClose}) {
+  // Stays mounted while the sheet slides away.
+  const last = useRef(null);
+  if (current) last.current = current;
+  const folder = last.current;
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState(false);
-  const id = folder ? folder.id : null;
+  const id = current ? current.id : null;
   useEffect(() => setRenaming(false), [id]);
   if (!folder) return null;
   const save = () => {
@@ -16,7 +20,7 @@ export default function FolderSheet({folder, onRename, onToggleBlock, onDelete, 
   };
   return (
     <BottomSheet
-      visible={!!folder}
+      visible={!!current}
       onClose={onClose}
       title={folder.name}
       subtitle={`${folder.apps.length} ${folder.apps.length === 1 ? 'app' : 'apps'}`}>

@@ -64,7 +64,6 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
   return (
     <BottomSheet
       visible
-      scroll
       onClose={onClose}
       title="Mode schedule"
       subtitle="Set start and end times for each day. An earlier end time means the next day. If modes overlap, Sleep takes priority, then Evening, then Focus.">
@@ -77,7 +76,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
             accessibilityLabel={name}
             accessibilityState={{selected: index === day}}
             onPress={() => { setDay(index); setError(null); }}>
-            <Text style={styles.dayText}>{name.slice(0, 3)}</Text>
+            <Text style={[styles.dayText, index === day && styles.selectedDayText]}>{name.slice(0, 3)}</Text>
           </PressScale>
         ))}
       </View>
@@ -119,7 +118,9 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
           index === day ? editableDay(DEFAULT_SCHEDULE, day) : value,
         ));
       }} />
-      <SheetRow label={saving ? "Saving schedule…" : "Save schedule"} onPress={save} />
+      <PressScale onPress={save} disabled={saving} accessibilityRole="button" style={styles.save}>
+        <Text style={styles.saveText}>{saving ? 'Saving schedule…' : 'Save schedule'}</Text>
+      </PressScale>
     </BottomSheet>
   );
 }
@@ -127,11 +128,21 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
 const styles = StyleSheet.create({
   days: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 12},
   day: {minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12},
-  selectedDay: {backgroundColor: '#F2EFE6'},
+  selectedDay: {backgroundColor: '#141414'},
+  selectedDayText: {color: '#FFFFFF'},
   dayText: {color: '#141414', fontWeight: '700'},
   slot: {marginBottom: 6},
   text: {color: '#141414'},
   times: {flexDirection: 'row', gap: 10, paddingVertical: 8},
   input: {flex: 1, minHeight: 48, color: '#141414', borderWidth: 1, borderColor: '#777', borderRadius: 10, paddingHorizontal: 12},
+  save: {
+    marginTop: 16,
+    minHeight: 52,
+    borderRadius: 999,
+    backgroundColor: '#141414',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveText: {color: '#FFFFFF', fontSize: 16, fontWeight: '700'},
   error: {color: '#9B2118', marginVertical: 8},
 });

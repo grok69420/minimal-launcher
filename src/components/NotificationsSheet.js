@@ -8,7 +8,6 @@ import {clockParts} from '../utils/modes';
 export default function NotificationsSheet({visible, items, appName, onClear, onClose}) {
   return (
     <BottomSheet
-      scroll
       visible={visible}
       onClose={onClose}
       title="Hidden notifications"

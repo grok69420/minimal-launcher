@@ -40,6 +40,8 @@ const noop = () => {};
 
 export default function AppDrawerScreen({
   navigate,
+  // Runs an action after asking for the PIN, if one is set.
+  withPin = action => action(),
   mode,
   settings = DEFAULT_SETTINGS,
   updateSettings = noop,
@@ -77,6 +79,9 @@ export default function AppDrawerScreen({
       .catch(reportTo('drawer.load'))
       .finally(() => setLoading(false));
   }, []);
+
+  // Ready before the first swipe, so the list isn't blank as it slides in.
+  useEffect(loadApps, [loadApps]);
 
   // Fresh apps and blocks each time the list opens; a clean list each
   // time it closes.
@@ -162,11 +167,13 @@ export default function AppDrawerScreen({
   const toggleFolderBlock = useCallback(
     folder => {
       const on = !folder.blocked;
-      saveBlocked(blocklistForFolder(blocked, folder, on), 'drawer.folderBlock').then(ok => {
-        if (ok) updateSettings({folders: updateFolder(folders, folder.id, {blocked: on})});
-      });
+      const save = () =>
+        saveBlocked(blocklistForFolder(blocked, folder, on), 'drawer.folderBlock').then(
+          ok => ok && updateSettings({folders: updateFolder(folders, folder.id, {blocked: on})}),
+        );
+      return on ? save() : withPin(save);
     },
-    [blocked, folders, saveBlocked, updateSettings],
+    [blocked, folders, saveBlocked, updateSettings, withPin],
   );
 
   const rename = useCallback(
@@ -205,17 +212,15 @@ export default function AppDrawerScreen({
   );
 
   const toggleBlock = useCallback(
-    async app => {
+    app => {
       const next = new Set(blocked);
-      if (next.has(app.packageName)) next.delete(app.packageName);
-      else next.add(app.packageName);
-      setBlocked(next);
-      await setBlockedApps([...next]).catch(e => {
-        setBlocked(blocked);
-        if (!explainStrict(e)) reportTo('drawer.block')(e);
-      });
+      if (!next.delete(app.packageName)) next.add(app.packageName);
+      const save = () => saveBlocked(next, 'drawer.block');
+      // Unblocking here needs the PIN too, or the lock on the blocklist
+      // could be walked around.
+      return blocked.has(app.packageName) ? withPin(save) : save();
     },
-    [blocked],
+    [blocked, saveBlocked, withPin],
   );
 
   const changeRule = useCallback(
@@ -234,15 +239,17 @@ export default function AppDrawerScreen({
 
   const unblockTemp = useCallback(
     app =>
-      clearTempBlock(app.packageName)
-        .then(() => {
-          setSheetApp(null);
-          loadTemp();
-        })
-        .catch(e => {
-          if (!explainStrict(e)) reportTo('drawer.clearTemp')(e);
-        }),
-    [loadTemp],
+      withPin(() =>
+        clearTempBlock(app.packageName)
+          .then(() => {
+            setSheetApp(null);
+            loadTemp();
+          })
+          .catch(e => {
+            if (!explainStrict(e)) reportTo('drawer.clearTemp')(e);
+          }),
+      ),
+    [loadTemp, withPin],
   );
 
   // Swipe down closes the list when it's scrolled to the top, or from
@@ -354,7 +361,7 @@ export default function AppDrawerScreen({
           autoCapitalize="none"
           returnKeyType="go"
           onSubmitEditing={() => {
-            if (filtered.length === 1) open(filtered[0]);
+            if (q && filtered.length) open(filtered[0]);
           }}
         />
       </View>
@@ -374,6 +381,13 @@ export default function AppDrawerScreen({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          loading ? null : (
+            <Text style={[styles.empty, fg]}>
+              {q ? `No apps match “${search.trim()}”` : 'No apps to show'}
+            </Text>
+          )
+        }
         ListFooterComponent={
           hiddenCount > 0 && !q ? (
             <Pressable
@@ -476,7 +490,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 10,
   },
-  dim: {opacity: 0.55},
+  // Faint, but still readable on every colour (at least 4 to 1).
+  dim: {opacity: 0.75},
+  empty: {fontSize: 16, paddingHorizontal: 16, paddingVertical: 24},
   indent: {paddingLeft: 40},
   folderName: {fontSize: 22, fontWeight: '800', flexShrink: 1},
   appName: {fontSize: 22, fontWeight: '500', flexShrink: 1},

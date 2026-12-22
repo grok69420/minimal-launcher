@@ -56,6 +56,7 @@ class BlockScreenTest {
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit()
             .putStringSet("blockedApps", setOf(blockedPkg))
             .putBoolean("blockingEnabled", true)
+            .putString("setting.launcher", """{"theme":"orange"}""")
             .commit()
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
@@ -77,7 +78,7 @@ class BlockScreenTest {
         shell("dumpsys window windows").split(Regex("""\n\s*Window #\d+ """))
             .firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
 
-    /** Share of screen pixels in the block screen's background colour (#0B0B10). */
+    /** Share of screen pixels in the block screen's background colour (orange, set in setUp). */
     private fun blockColourShare(): Double {
         val shot = ui.takeScreenshot() ?: return 0.0
         var hits = 0
@@ -85,7 +86,7 @@ class BlockScreenTest {
         for (y in 0 until shot.height step 16) for (x in 0 until shot.width step 16) {
             val c = shot.getPixel(x, y)
             val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
-            if (Math.abs(r - 0x0B) <= 4 && Math.abs(g - 0x0B) <= 4 && Math.abs(b - 0x10) <= 4) hits++
+            if (Math.abs(r - 0xFF) <= 4 && Math.abs(g - 0x5A) <= 4 && Math.abs(b - 0x1F) <= 4) hits++
             total++
         }
         shot.recycle()

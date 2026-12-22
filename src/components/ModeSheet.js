@@ -25,9 +25,12 @@ export default function ModeSheet({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      scroll
       title="Focus mode"
-      subtitle="Each mode has its own colour. Modes follow the schedule unless you pick one.">
+      subtitle={
+        running
+          ? 'Focus stays on until the timer ends.'
+          : 'Each mode has its own colour. Modes follow the schedule unless you pick one.'
+      }>
       <View style={styles.list}>
         {MODE_ORDER.map(key => {
           const m = MODES[key];
@@ -37,9 +40,11 @@ export default function ModeSheet({
             <PressScale
               key={key}
               onPress={() => onPick(key)}
+              // The timer keeps Focus on, so a pick would do nothing.
+              disabled={running}
               accessibilityRole="button"
-              accessibilityState={{selected}}
-              style={[styles.option, selected && styles.optionOn]}>
+              accessibilityState={{selected, disabled: running}}
+              style={[styles.option, selected && styles.optionOn, running && !selected && styles.off]}>
               <View style={[styles.swatch, {backgroundColor: m.bg}]} />
               <View style={styles.text}>
                 <Text style={styles.name}>
@@ -94,6 +99,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#E6E6E6',
   },
+  off: {borderStyle: 'dashed'},
   optionOn: {borderColor: '#141414'},
   swatch: {width: 36, height: 36, borderRadius: 10, marginRight: 14},
   text: {flex: 1},

@@ -43,7 +43,7 @@ class FocusPromptTest {
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit()
             .putStringSet("blockedApps", emptySet())
             .putBoolean("blockingEnabled", true)
-            .putString("setting.launcher", """{"appRules":{"$appPkg":$rule}}""")
+            .putString("setting.launcher", """{"theme":"orange","appRules":{"$appPkg":$rule}}""")
             .commit()
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
     }

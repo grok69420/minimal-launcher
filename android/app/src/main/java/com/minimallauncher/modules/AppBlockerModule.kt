@@ -44,7 +44,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val PIN_LOCK_KEY = "pinLock"
         const val SETTING_PREFIX = "setting."
         const val ERR_STRICT = "ERR_STRICT"
-        const val STRICT_MESSAGE = "Strict mode is on. Blocking can't be loosened until this mode ends."
+        const val STRICT_MESSAGE = "Blocking can't be loosened until strict mode or the focus timer ends."
     }
 
     override fun getName(): String = "AppBlockerModule"
@@ -419,7 +419,12 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         if (key == "launcher" && LauncherConfig.isStrictNow(prefs)) {
             val old = LauncherConfig.read(prefs)
             val next = LauncherConfig.parse(value)
-            if (FocusRules.relaxes(old.strictModes, next.strictModes) || old.modeSchedule != next.modeSchedule) {
+            if (FocusRules.relaxes(old.strictModes, next.strictModes) ||
+                old.modeSchedule != next.modeSchedule ||
+                FocusRules.relaxesRules(old.rules, next.rules) ||
+                (old.blockShorts && !next.blockShorts) ||
+                (old.blockSites && !next.blockSites)
+            ) {
                 promise.reject(ERR_STRICT, STRICT_MESSAGE)
                 return
             }

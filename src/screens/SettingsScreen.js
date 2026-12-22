@@ -160,7 +160,7 @@ export default function SettingsScreen({
           'One step on a computer',
           `Android only lets a computer allow grayscale. Connect the phone with USB debugging on and run:\n\n${GRAYSCALE_ADB}\n\nYou only need to do this once.`,
         );
-      } else if (value !== 'apps') {
+      } else if (grayAllowed && value !== 'apps') {
         setGrayscale(value === 'always').catch(reportTo('settings.gray'));
       }
     } else if (key === 'strict') {
@@ -409,7 +409,7 @@ export default function SettingsScreen({
       <AppPickerSheet
         visible={open === 'homeApps'}
         title="Home screen apps"
-        subtitle={`Up to ${MAX_HOME_APPS}, in the order you tick them.`}
+        subtitle={`Up to ${MAX_HOME_APPS}, in the order you tick them. A small screen may show fewer.`}
         apps={named}
         multi
         max={MAX_HOME_APPS}
@@ -481,7 +481,7 @@ function SettingSection({title, fg}) {
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, paddingTop: 48},
+  container: {flex: 1, paddingTop: 16},
   header: {
     flexDirection: 'row',
     alignItems: 'center',

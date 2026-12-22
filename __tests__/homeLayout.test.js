@@ -48,3 +48,10 @@ test('large system text leaves fewer, taller app rows so the links still fit', (
   const used = 52 + 44 + large.clockLine * 2 + Math.ceil(34 * 1.3) + 60 + 28;
   expect(used + large.favCount * Math.max(48, Math.ceil(36 * 1.3))).toBeLessThanOrEqual(640);
 });
+
+test('shows all seven chosen apps on a normal phone by shrinking the clock', () => {
+  const l = homeLayout(840, false, 400, 1, 7);
+  expect(l.favCount).toBe(7);
+  expect(52 + 44 + l.clockLine * 2 + 34 + 60 + 28 + 7 * 48).toBeLessThanOrEqual(840);
+  expect(homeLayout(840, false, 400, 1, 2).clockSize).toBe(homeLayout(840, false, 400).clockSize);
+});

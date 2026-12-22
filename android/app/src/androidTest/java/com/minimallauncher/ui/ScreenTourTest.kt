@@ -197,7 +197,7 @@ class ScreenTourTest {
         tap("Strict mode", scroll = true); shoot("strict"); back()
 
         home(); tap("Blocklist"); expect("Blocking enabled"); shoot("blocklist")
-        if (tap("Set up PIN lock") || tap("🔓")) {
+        if (tap("Set up PIN lock")) {
             expect("1"); expect("0"); expect("Cancel"); shoot("pin")
             "12".forEach { tap(it.toString()) }
             shoot("pin_typed"); tap("Cancel")
@@ -235,7 +235,7 @@ class ScreenTourTest {
         if (problems.isNotEmpty()) fail("$name: ${problems.joinToString("; ")}")
     }
 
-    private fun overlayUp() = find("Return Home") != null || find("Take a breath") != null || find("Stay Focused") != null
+    private fun overlayUp() = find("Return Home") != null || find("Take a breath") != null 
 
     @Test
     fun normal() = walk("normal")

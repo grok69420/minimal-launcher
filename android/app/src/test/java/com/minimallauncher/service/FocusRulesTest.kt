@@ -65,4 +65,25 @@ class FocusRulesTest {
         assertEquals(1f, FocusRules.timerFraction(90, 60), 0.001f)
         assertEquals(0f, FocusRules.timerFraction(10, 0), 0.001f)
     }
+
+    @Test
+    fun strictModeSeesWeakerAppRules() {
+        val old = mapOf("a" to AppRule(delaySec = 10, timerMin = 10, exitBlockMin = 15))
+        fun relaxed(rule: AppRule) = FocusRules.relaxesRules(old, mapOf("a" to rule))
+        assertFalse(relaxed(AppRule(10, 10, 15)))
+        assertFalse(relaxed(AppRule(20, 5, 30)))
+        assertTrue(relaxed(AppRule(5, 10, 15)))
+        assertTrue(relaxed(AppRule(10, 15, 15)))
+        assertTrue(relaxed(AppRule(10, 0, 15)))
+        assertTrue(relaxed(AppRule(10, 10, 5)))
+        assertTrue(FocusRules.relaxesRules(old, emptyMap()))
+        assertFalse(FocusRules.relaxesRules(emptyMap(), old))
+    }
+
+    @Test
+    fun promptsUseTheHomeScreenColours() {
+        assertEquals("#1E1030", Palette.of("modes", "sleep").bg)
+        assertEquals("#000000", Palette.of("black", "focus").bg)
+        assertEquals("#FF5A1F", Palette.of("unknown", "unknown").bg)
+    }
 }

@@ -58,6 +58,14 @@ object FocusRules {
     /** True if going from old to new would unblock or relax anything. */
     fun relaxes(old: Set<String>, new: Set<String>): Boolean = !new.containsAll(old)
 
+    /** True if any app's rule gets weaker: a shorter pause, a later (or no) time reminder, a shorter block. */
+    fun relaxesRules(old: Map<String, AppRule>, new: Map<String, AppRule>): Boolean = old.any { (pkg, was) ->
+        val now = new[pkg] ?: AppRule()
+        now.delaySec < was.delaySec ||
+            now.exitBlockMin < was.exitBlockMin ||
+            (was.timerMin > 0 && (now.timerMin == 0 || now.timerMin > was.timerMin))
+    }
+
     // Timed blocks are kept as "package|until" strings in a string set.
     fun decodeTemp(entries: Set<String>?): Map<String, Long> =
         (entries ?: emptySet()).mapNotNull { e ->

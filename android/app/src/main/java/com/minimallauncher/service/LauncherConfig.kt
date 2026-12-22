@@ -21,6 +21,8 @@ class LauncherConfig(
     val notifFilter: String = "off",
     val notifAllowed: Set<String> = emptySet(),
     val modeSchedule: List<Map<String, FocusRules.ScheduleSlot?>> = FocusRules.defaultSchedule,
+    /** "modes", or a colour in Palette. */
+    val theme: String = "modes",
 ) {
     fun scheduledMode(now: Long): String =
         FocusRules.scheduledMode(Calendar.getInstance().apply { timeInMillis = now }, modeSchedule)
@@ -72,6 +74,7 @@ class LauncherConfig(
                     grayApps = strings(json, "grayApps"),
                     notifFilter = json.optString("notifFilter", "off"),
                     notifAllowed = strings(json, "notifAllowed"),
+                    theme = json.optString("theme", "modes"),
                     modeSchedule = parseSchedule(json.optJSONArray("modeSchedule")),
                 )
             } catch (e: Exception) {

@@ -1,4 +1,6 @@
 import React from 'react';
+import AppPickerSheet from '../src/components/AppPickerSheet';
+import PressScale from '../src/components/PressScale';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {
@@ -45,6 +47,31 @@ test('bad or missing saved settings fall back to the defaults', () => {
   expect(parseSettings('not json')).toEqual(DEFAULT_SETTINGS);
   expect(parseSettings('[1]')).toEqual(DEFAULT_SETTINGS);
   expect(parseSettings('{"font":"serif"}').font).toBe('serif');
+});
+
+test('settings of the wrong type fall back one by one instead of crashing every start', () => {
+  const raw = {hidden: null, names: 'x', homeApps: 3, folders: {}, clockApp: 7, font: 'mono', textScale: '2'};
+  expect(parseSettings(JSON.stringify(raw))).toEqual({...DEFAULT_SETTINGS, font: 'mono'});
+  expect(parseSettings('{"homeApps":["a"],"clockApp":"c"}')).toMatchObject({homeApps: ['a'], clockApp: 'c'});
+});
+
+test('the app picker drops uninstalled apps, which could never be unticked', async () => {
+  const onPick = jest.fn();
+  const apps = [{packageName: 'a', appName: 'Alpha'}];
+  const picker = visible => (
+    <AppPickerSheet visible={visible} multi max={2} apps={apps} selected={['gone', 'a']} onPick={onPick} />
+  );
+  let tree;
+  await act(async () => {
+    tree = renderer.create(picker(true));
+  });
+  const done = () => tree.root.findAllByType(PressScale).slice(-1)[0];
+  act(() => done().props.onPress());
+  expect(onPick).toHaveBeenCalledWith(['a']);
+  // Closing keeps the content until the sheet has slid away.
+  act(() => tree.update(<AppPickerSheet visible={false} title="" apps={[]} />));
+  expect(texts(tree)).toContain('Alpha');
+  act(() => tree.unmount());
 });
 
 test('renamed apps use the new name and sort by it', () => {
@@ -150,7 +177,9 @@ test('the schedule editor saves the selected day and preserves the other days', 
   )[0];
   act(() => control('Monday', 'onPress').props.onPress());
   act(() => control('Focus start time', 'onChangeText').props.onChangeText('0830'));
-  const save = tree.root.findAllByType(SheetRow).find(row => row.props.label === 'Save schedule');
+  const save = tree.root
+    .findAllByType(PressScale)
+    .find(b => b.findAllByType(Text).some(t => t.props.children === 'Save schedule'));
   await act(async () => save.props.onPress());
   expect(onSave).toHaveBeenCalledWith(schedule.map((day, i) =>
     i === 1 ? {...day, focus: [510, 1080]} : day,

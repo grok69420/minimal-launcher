@@ -1,7 +1,7 @@
 import React, {useState, useEffect} from 'react';
-import {Text, TextInput, FlatList, StyleSheet, useWindowDimensions} from 'react-native';
+import {Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
-import BottomSheet, {SheetRow} from './BottomSheet';
+import BottomSheet, {SheetList, SheetRow} from './BottomSheet';
 
 // Pick apps. Single mode: tapping an app picks it (noneLabel adds a row
 // for "no app"). Multi mode: tap to tick, then Done.
@@ -19,10 +19,11 @@ export default function AppPickerSheet({
 }) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState(selected);
-  const {height} = useWindowDimensions();
   useEffect(() => {
     if (visible) {
-      setPicked(selected);
+      // Leave out apps that were uninstalled since: they can't be shown, so
+      // they could never be unticked and would still use up a place.
+      setPicked(apps.length ? selected.filter(p => apps.some(a => a.packageName === p)) : selected);
       setQuery('');
     }
     // Reset only when the sheet opens.
@@ -39,7 +40,7 @@ export default function AppPickerSheet({
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={title} subtitle={subtitle}>
+    <BottomSheet scroll={false} visible={visible} onClose={onClose} title={title} subtitle={subtitle}>
       <TextInput
         style={styles.search}
         placeholder="Search apps"
@@ -57,11 +58,12 @@ export default function AppPickerSheet({
           right={selected.length === 0 ? <Text style={styles.check}>✓</Text> : null}
         />
       ) : null}
-      <FlatList
-        style={{maxHeight: height * 0.45}}
+      <SheetList
         data={shown}
         keyExtractor={a => a.packageName}
-        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          <Text style={styles.empty}>{q ? `No apps match “${query.trim()}”` : 'No apps to show'}</Text>
+        }
         renderItem={({item}) => {
           const on = multi
             ? picked.includes(item.packageName)
@@ -71,7 +73,12 @@ export default function AppPickerSheet({
               label={item.appName}
               onPress={() => (multi ? toggle(item.packageName) : onPick(item.packageName))}
               accessibilityState={multi ? {checked: on} : {selected: on}}
-              right={on ? <Text style={styles.check}>✓</Text> : null}
+              right={
+                on ? (
+                  // Where the order matters, show it.
+                  <Text style={styles.check}>{max ? picked.indexOf(item.packageName) + 1 : '✓'}</Text>
+                ) : null
+              }
             />
           );
         }}
@@ -97,6 +104,7 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
   check: {color: '#141414', fontSize: 18, fontWeight: '700'},
+  empty: {color: '#5C5C5C', fontSize: 15, paddingVertical: 24, textAlign: 'center'},
   done: {
     marginTop: 16,
     minHeight: 52,

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,8 @@ import AppPickerSheet from '../components/AppPickerSheet';
 import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import FadeInView from '../components/FadeInView';
 import {reportTo} from '../utils/report';
-import {colors, radius} from '../theme';
+import {panelColors, radius} from '../theme';
+import {MODES} from '../utils/modes';
 import {
   getInstalledApps,
   getBlockedApps,
@@ -26,7 +27,6 @@ import {
 const PERMISSIONS = [
   {
     key: 'usageStats',
-    icon: '📊',
     title: 'Usage Access',
     desc: 'Lets the launcher detect which app is open so it can block it.',
     required: true,
@@ -34,7 +34,6 @@ const PERMISSIONS = [
   },
   {
     key: 'overlay',
-    icon: '🪟',
     title: 'Display Over Other Apps',
     desc: 'Shows the block screen on top of distracting apps. Without this, blocking can’t work on modern Android.',
     required: true,
@@ -42,7 +41,6 @@ const PERMISSIONS = [
   },
   {
     key: 'defaultLauncher',
-    icon: '🏠',
     title: 'Set as Default Launcher',
     desc: 'Makes this your home screen so focus stays front and centre.',
     required: false,
@@ -50,7 +48,6 @@ const PERMISSIONS = [
   },
   {
     key: 'batteryOptIgnored',
-    icon: '🔋',
     title: 'Ignore Battery Optimization',
     desc: 'Stops Android from killing the blocker in the background.',
     required: false,
@@ -58,7 +55,6 @@ const PERMISSIONS = [
   },
   {
     key: 'notifications',
-    icon: '🔔',
     title: 'Notifications',
     desc: 'Shows the quiet focus-mode status notification.',
     required: false,
@@ -73,7 +69,9 @@ const TEST_MESSAGES = {
   missed: 'The block screen didn’t appear. Review the permissions below and run the check again.',
 };
 
-export default function PermissionsScreen({navigate, testStep, setTestStep, focusUntil}) {
+export default function PermissionsScreen({navigate, onBack = () => navigate('home'), testStep, setTestStep, focusUntil, mode = MODES.focus}) {
+  const colors = useMemo(() => panelColors(mode), [mode]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const {permissions, state} = useBlockingStatus(focusUntil);
   const [testApps, setTestApps] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -117,11 +115,11 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
     <View style={styles.container}>
       <View style={styles.header}>
         <PressScale
-          onPress={() => navigate('home')}
+          onPress={onBack}
           style={styles.backBtn}
           hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
           accessibilityRole="button"
-          accessibilityLabel="Back to home">
+          accessibilityLabel="Back">
           <Text style={styles.backText}>‹</Text>
         </PressScale>
         <Text style={styles.title}>Permissions</Text>
@@ -133,8 +131,7 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
         <FadeInView>
           <View
             style={[styles.statusBanner, active ? styles.bannerOk : styles.bannerWarn]}>
-            <Text style={styles.statusEmoji} importantForAccessibility="no">{active ? '✅' : '⚠️'}</Text>
-            <Text style={styles.statusText} accessibilityLiveRegion="polite">
+            <Text style={[styles.statusText, !active && styles.statusWarn]} accessibilityLiveRegion="polite">
               {BLOCKING_STATUS[state]}
             </Text>
           </View>
@@ -154,10 +151,10 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
               <Text style={styles.cardDesc}>Choose what you saw after opening the app.</Text>
               <View style={styles.testActions}>
                 <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('passed')}>
-                  <Text style={styles.grantText}>Yes</Text>
+                  <Text style={styles.grantBtnText}>Yes</Text>
                 </PressScale>
                 <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('missed')}>
-                  <Text style={styles.grantText}>No</Text>
+                  <Text style={styles.grantBtnText}>No</Text>
                 </PressScale>
               </View>
             </View>
@@ -176,9 +173,6 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
             const granted = !!permissions[p.key];
             return (
               <View key={p.key} style={styles.card}>
-                <Text style={styles.cardIcon} importantForAccessibility="no">
-                  {p.icon}
-                </Text>
                 <View style={styles.cardBody}>
                   <View style={styles.cardTitleRow}>
                     <Text style={styles.cardTitle}>{p.title}</Text>
@@ -225,8 +219,8 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
   );
 }
 
-const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 48},
+const makeStyles = colors => StyleSheet.create({
+  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 16},
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -247,10 +241,10 @@ const styles = StyleSheet.create({
     marginBottom: 18,
     borderWidth: 1,
   },
-  bannerOk: {backgroundColor: '#0E1F18', borderColor: colors.success},
-  bannerWarn: {backgroundColor: '#1F1A0A', borderColor: colors.warn},
-  statusEmoji: {fontSize: 18, marginRight: 10},
-  statusText: {color: colors.text, fontSize: 13.5, flex: 1, lineHeight: 19},
+  bannerOk: {backgroundColor: colors.card, borderColor: colors.border},
+  bannerWarn: {backgroundColor: colors.accent, borderColor: colors.accent},
+  statusText: {color: colors.text, fontSize: 16, fontWeight: '700', flex: 1},
+  statusWarn: {color: colors.onAccent},
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -264,19 +258,18 @@ const styles = StyleSheet.create({
   testCard: {backgroundColor: colors.card, borderRadius: radius.md, padding: 16, marginBottom: 12},
   testMessage: {color: colors.text, marginBottom: 12, lineHeight: 19},
   testActions: {flexDirection: 'row', gap: 10, marginTop: 12},
-  cardIcon: {fontSize: 24, marginRight: 14},
   cardBody: {flex: 1, marginRight: 12},
   cardTitleRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
-  cardTitle: {color: colors.text, fontSize: 15.5, fontWeight: '600', flexShrink: 1},
+  cardTitle: {color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1},
   requiredTag: {
-    color: colors.warn,
-    fontSize: 9,
+    color: colors.text,
+    fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.8,
     marginLeft: 8,
     marginTop: 1,
   },
-  cardDesc: {color: colors.textDim, fontSize: 12.5, lineHeight: 17, marginTop: 4},
+  cardDesc: {color: colors.textDim, fontSize: 14, lineHeight: 19, marginTop: 4},
   grantBtn: {
     minHeight: 48,
     justifyContent: 'center',
@@ -285,18 +278,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 9,
   },
-  grantBtnText: {color: '#fff', fontSize: 13, fontWeight: '700'},
+  grantBtnText: {color: colors.onAccent, fontSize: 14, fontWeight: '700'},
   grantedPill: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.success,
+    borderWidth: 2,
+    borderColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  grantedText: {color: '#06281C', fontSize: 16, fontWeight: '900'},
+  grantedText: {color: colors.text, fontSize: 16, fontWeight: '900'},
   footnote: {
-    color: colors.textFaint,
+    color: colors.textDim,
     fontSize: 12,
     textAlign: 'center',
     marginTop: 16,

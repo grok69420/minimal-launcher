@@ -1,48 +1,32 @@
-// Central design tokens — keeps every screen visually consistent.
-export const colors = {
-  bg: '#0B0B10',
-  bgElevated: '#131320',
-  card: '#16161F',
-  cardActive: '#1C1733',
-  border: '#23232E',
-  text: '#FFFFFF',
-  textDim: '#8A8A99',
-  textFaint: '#4A4A57',
-  accent: '#7C5CFF',
-  accentDim: '#2A2150',
-  success: '#34D399',
-  danger: '#FF5C7A',
-  warn: '#FBBF24',
-};
+// The colours of the darker screens (blocklist, permissions, PIN), taken
+// from the mode's panel colours so they match the app list and settings.
+const channels = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+// share of colour a over colour b, as a solid colour.
+export function mix(a, b, share) {
+  const x = channels(a);
+  const y = channels(b);
+  return `#${x
+    .map((v, i) => Math.round(v * share + y[i] * (1 - share)).toString(16).padStart(2, '0'))
+    .join('')}`.toUpperCase();
+}
+
+export function panelColors({panel, panelFg}) {
+  return {
+    bg: panel,
+    card: mix(panelFg, panel, 0.08),
+    border: mix(panelFg, panel, 0.3),
+    text: panelFg,
+    textDim: mix(panelFg, panel, 0.82),
+    // Filled buttons and notices: the same two colours swapped.
+    accent: panelFg,
+    onAccent: panel,
+  };
+}
 
 export const radius = {
   sm: 10,
   md: 14,
   lg: 20,
   pill: 999,
-};
-
-export const spacing = {
-  xs: 6,
-  sm: 10,
-  md: 16,
-  lg: 24,
-  xl: 36,
-};
-
-// Deterministic accent colour for an app's letter badge.
-export const BADGE_COLORS = [
-  '#7C5CFF',
-  '#FF5C7A',
-  '#34D399',
-  '#FBBF24',
-  '#22D3EE',
-  '#F472B6',
-  '#A78BFA',
-  '#4ADE80',
-];
-
-export const badgeColor = name => {
-  const key = (name || '?').charCodeAt(0) || 0;
-  return BADGE_COLORS[key % BADGE_COLORS.length];
 };

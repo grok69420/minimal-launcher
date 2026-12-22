@@ -1,9 +1,10 @@
-import React, {useState, useCallback, useRef} from 'react';
-import {View, Text, StyleSheet} from 'react-native';
+import React, {useState, useCallback, useMemo, useRef} from 'react';
+import {ScrollView, Text, StyleSheet, View} from 'react-native';
 import PressScale from '../components/PressScale';
 import PinPad from '../components/PinPad';
 import {reportTo} from '../utils/report';
-import {colors} from '../theme';
+import {panelColors} from '../theme';
+import {MODES} from '../utils/modes';
 import {verifyPin, setPin} from '../utils/nativeApi';
 
 // The native side rejects with ERR_PIN_LOCKED and the wait in ms after
@@ -19,7 +20,9 @@ export function lockoutMessage(err) {
  * mode = 'verify'  -> confirm the existing PIN, then onSuccess()
  * mode = 'set'     -> choose + confirm a new PIN, store it, then onSuccess()
  */
-export default function PinScreen({mode, onSuccess, onCancel}) {
+export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES.focus}) {
+  const colors = useMemo(() => panelColors(colourMode), [colourMode]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [error, setError] = useState('');
   const [reset, setReset] = useState(0);
   const [firstEntry, setFirstEntry] = useState(null); // for 'set' confirm step
@@ -70,10 +73,19 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
       }
       if (busy.current) return;
       busy.current = true;
-      await setPin(pin).catch(reportTo('pin'));
-      busy.current = false;
-      setError('');
-      onSuccess();
+      try {
+        await setPin(pin);
+        setError('');
+        onSuccess();
+      } catch (e) {
+        // Never leave the user thinking the blocklist is protected.
+        reportTo('pin')(e);
+        setError('Couldn’t save the PIN. Try again.');
+        setFirstEntry(null);
+        bump();
+      } finally {
+        busy.current = false;
+      }
     },
     [firstEntry, onSuccess],
   );
@@ -93,18 +105,16 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.center}>
-        <Text style={styles.lock} importantForAccessibility="no">
-          🔒
-        </Text>
+      <ScrollView contentContainerStyle={styles.center}>
         <PinPad
+          colors={colors}
           title={title}
           subtitle={subtitle}
           error={error}
           resetSignal={reset}
           onComplete={mode === 'set' ? handleSet : handleVerify}
         />
-      </View>
+      </ScrollView>
 
       {onCancel ? (
         <PressScale
@@ -118,10 +128,9 @@ export default function PinScreen({mode, onSuccess, onCancel}) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 60, paddingBottom: 30},
-  center: {flex: 1, alignItems: 'center', justifyContent: 'center'},
-  lock: {fontSize: 40, marginBottom: 12},
-  cancel: {alignItems: 'center', padding: 16},
-  cancelText: {color: colors.textDim, fontSize: 15},
+const makeStyles = colors => StyleSheet.create({
+  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 12, paddingBottom: 8},
+  center: {flexGrow: 1, alignItems: 'center', justifyContent: 'center'},
+  cancel: {alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 24},
+  cancelText: {color: colors.textDim, fontSize: 16, fontWeight: '600'},
 });

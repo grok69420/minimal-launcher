@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
@@ -8,7 +8,7 @@ import {RULES, RULE_ORDER, BLOCK_FOR, ruleLabel, nextStep, minutesLeft} from '..
 
 // Per-app actions: open, shortcuts, rename, hide, block.
 export default function AppSheet({
-  app,
+  app: current,
   blocked,
   hidden = false,
   customName,
@@ -27,13 +27,17 @@ export default function AppSheet({
   onNewFolder,
   onClose,
 }) {
+  // Stays mounted while the sheet slides away.
+  const last = useRef(null);
+  if (current) last.current = current;
+  const app = last.current;
   const [pickFolder, setPickFolder] = useState(false);
   const [newFolder, setNewFolder] = useState('');
   const [pickTime, setPickTime] = useState(false);
   const [shortcuts, setShortcuts] = useState([]);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState('');
-  const pkg = app ? app.packageName : null;
+  const pkg = current ? current.packageName : null;
 
   useEffect(() => {
     setRenaming(false);
@@ -64,8 +68,7 @@ export default function AppSheet({
 
   return (
     <BottomSheet
-      scroll
-      visible={!!app}
+      visible={!!current}
       onClose={onClose}
       title={app.appName}
       subtitle={

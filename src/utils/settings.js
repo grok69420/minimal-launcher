@@ -79,6 +79,15 @@ export function parseSettings(raw) {
     value = {};
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) value = {};
+  // A value of the wrong type would crash the home screen on every start.
+  const kind = v => (Array.isArray(v) ? 'array' : typeof v);
+  const usable = Object.entries(value).filter(([k, v]) => {
+    const base = DEFAULT_SETTINGS[k];
+    if (k === 'homeApps') return v === null || Array.isArray(v);
+    if (k.endsWith('App')) return v === null || typeof v === 'string';
+    return v !== null && (base === undefined || kind(v) === kind(base));
+  });
+  value = Object.fromEntries(usable);
   return {
     ...DEFAULT_SETTINGS,
     ...value,

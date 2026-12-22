@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef, useCallback} from 'react';
+import React, {useState, useEffect, useRef, useCallback, useMemo} from 'react';
 import {
   View,
   Text,
@@ -169,11 +169,21 @@ export default function HomeScreen({
   const ends = timerEnd ? `${timerEnd.hh}:${timerEnd.mm}` : scheduledEnd(now, mode.key, settings.modeSchedule);
   const showWarning = needsSetup || blockingCheckPending;
   const box = frame || {width, height};
+  const named = useMemo(
+    () => withNames(apps.filter(a => !a.work), settings.names),
+    [apps, settings.names],
+  );
+  const chosen = settings.homeApps
+    ? settings.homeApps
+        .map(p => named.find(a => a.packageName === p))
+        .filter(a => a && !blocked.has(a.packageName))
+    : null;
   const layout = homeLayout(
     box.height,
     showWarning,
     box.width,
     (fontScale || 1) * (settings.textScale || 1),
+    chosen ? chosen.length : undefined,
   );
   const clockStyle = {
     fontSize: layout.clockSize,
@@ -181,16 +191,9 @@ export default function HomeScreen({
     // Big digits carry a side bearing: pull them back to the text edge.
     marginLeft: -Math.round(layout.clockSize * 0.03),
   };
-  const named = withNames(
-    apps.filter(a => !a.work),
-    settings.names,
-  );
   const hidden = new Set(settings.hidden);
-  const favs = settings.homeApps
-    ? settings.homeApps
-        .map(p => named.find(a => a.packageName === p))
-        .filter(a => a && !blocked.has(a.packageName))
-        .slice(0, layout.favCount)
+  const favs = chosen
+    ? chosen.slice(0, layout.favCount)
     : pickFavourites(
         named.filter(a => !hidden.has(a.packageName)),
         blocked,
