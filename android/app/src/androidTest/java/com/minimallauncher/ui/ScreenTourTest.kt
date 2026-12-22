@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -81,20 +83,45 @@ class ScreenTourTest {
         val end = SystemClock.uptimeMillis() + ms
         while (SystemClock.uptimeMillis() < end) {
             if (check()) return true
-            SystemClock.sleep(250)
+            SystemClock.sleep(100)
         }
         return check()
+    }
+
+    /** Waits until nothing on screen has moved for a moment. */
+    private fun settle(atLeast: Long) {
+        SystemClock.sleep(atLeast)
+        val end = SystemClock.uptimeMillis() + 1_500
+        var last = emptyList<String>()
+        while (SystemClock.uptimeMillis() < end) {
+            val now = nodes().map { "${it.label} ${it.box}" }
+            if (now.isNotEmpty() && now == last) return
+            last = now
+            SystemClock.sleep(150)
+        }
+    }
+
+    /** A finger tap, without starting the slow `input` command. */
+    private fun press(x: Int, y: Int) {
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            ui.injectInputEvent(event, true)
+            event.recycle()
+            if (action == MotionEvent.ACTION_DOWN) SystemClock.sleep(50)
+        }
     }
 
     private fun swipe(from: Double, to: Double, ms: Int = 400) {
         val w = window()
         val x = w.centerX()
         shell("input swipe $x ${(w.top + w.height() * from).toInt()} $x ${(w.top + w.height() * to).toInt()} $ms")
-        SystemClock.sleep(700)
+        settle(200)
     }
 
     private fun shoot(name: String) {
-        SystemClock.sleep(700)
+        settle(0)
         saveDeviceScreenshot(ui, context, "tour_$tour", "%02d_%s".format(shot++, name))
         val dp = context.resources.displayMetrics.density
         val win = window()
@@ -108,7 +135,7 @@ class ScreenTourTest {
 
     /** Taps a control, scrolling to it if needed. */
     private fun tap(label: String, scroll: Boolean = false, from: Double = 0.75): Boolean {
-        waitFor(if (scroll) 1_500 else 5_000) { find(label) != null }
+        waitFor(if (scroll) 700 else 5_000) { find(label) != null }
         var tries = 0
         while (scroll && find(label) == null && tries++ < 24) swipe(from, from - 0.35)
         val node = find(label)
@@ -118,8 +145,8 @@ class ScreenTourTest {
             return false
         }
         val seen = Rect(node.box).also { it.intersect(window()) }
-        shell("input tap ${seen.centerX()} ${seen.centerY()}")
-        SystemClock.sleep(900)
+        press(seen.centerX(), seen.centerY())
+        settle(400)
         return true
     }
 
@@ -146,7 +173,7 @@ class ScreenTourTest {
 
     private fun back() {
         shell("input keyevent KEYCODE_BACK")
-        SystemClock.sleep(900)
+        settle(400)
     }
 
     private fun home() {
@@ -157,7 +184,7 @@ class ScreenTourTest {
             saveDeviceScreenshot(ui, context, "tour_$tour", "no_home")
             problems.add("home did not show")
         }
-        SystemClock.sleep(500)
+        settle(300)
     }
 
     @Before
@@ -181,12 +208,12 @@ class ScreenTourTest {
         if (Build.VERSION.SDK_INT >= 29) shell("wm fixed-to-user-rotation default")
         shell("settings put system accelerometer_rotation 1")
         prefs.edit().clear().commit()
-        SystemClock.sleep(2_000)
+        SystemClock.sleep(1_000)
     }
 
     private fun walk(name: String) {
         tour = name
-        SystemClock.sleep(3_000)
+        SystemClock.sleep(1_500)
         home(); shoot("home")
 
         if (tap("Focus mode:")) {

@@ -38,8 +38,8 @@ internal fun saveDeviceScreenshot(ui: UiAutomation, context: Context, tag: Strin
         val directory = context.getExternalFilesDir("qa") ?: return
         val screenshot = ui.takeScreenshot() ?: return
         try {
-            File(directory, "${tag}_${test}.png").outputStream().use {
-                screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+            File(directory, "${tag}_${test}.jpg").outputStream().use {
+                screenshot.compress(Bitmap.CompressFormat.JPEG, 85, it)
             }
         } finally {
             screenshot.recycle()
