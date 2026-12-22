@@ -57,6 +57,8 @@ class ScreenTourTest {
             if (label.isNotBlank() || n.isClickable) out.add(Node(label, r, n.isClickable, n.isEditable))
             for (i in 0 until n.childCount) walk(n.getChild(i))
         }
+        // Android can keep serving an old copy of the screen after it changed.
+        if (Build.VERSION.SDK_INT >= 34) ui.clearCache()
         walk(ui.rootInActiveWindow)
         return out
     }
