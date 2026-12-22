@@ -187,7 +187,11 @@ class HelperFeaturesTest {
         assumeTrue(context.packageManager.getLaunchIntentForPackage("com.android.chrome") != null)
         try {
             openInChrome("https://www.youtube.com/")
-            val left = waitFor(25_000) { topPackage() != "com.android.chrome" }
+            val left = waitFor(25_000) {
+                // Chrome can put its one-time notifications question over the page.
+                chromeNode("negative_button")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                topPackage() != "com.android.chrome"
+            }
             assertTrue("youtube.com stayed open in Chrome although YouTube is blocked. " +
                 (if (left) "" else dumpWindow("Chrome still open")), left)
             Log.i(TAG, "after leaving site top=${topPackage()}")

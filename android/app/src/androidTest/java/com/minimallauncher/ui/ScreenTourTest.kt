@@ -302,9 +302,17 @@ class ScreenTourTest {
 
     @Test
     fun smallPhone() {
-        shell("wm size 720x1280")
-        shell("wm density 320")
-        walk("small")
+        // The system keeps its go-home gesture area at the phone's real size, so at
+        // this pretend size it takes taps and swipes meant for the app. Use buttons.
+        val gestures = shell("settings get secure navigation_mode").trim() == "2"
+        if (gestures) shell("cmd overlay enable-exclusive --category $NAV_BAR.threebutton")
+        try {
+            shell("wm size 720x1280")
+            shell("wm density 320")
+            walk("small")
+        } finally {
+            if (gestures) shell("cmd overlay enable-exclusive --category $NAV_BAR.gestural")
+        }
     }
 
     @Test
@@ -313,5 +321,9 @@ class ScreenTourTest {
         if (Build.VERSION.SDK_INT >= 29) shell("wm fixed-to-user-rotation enabled")
         shell("settings put system user_rotation 1")
         walk("landscape")
+    }
+
+    private companion object {
+        const val NAV_BAR = "com.android.internal.systemui.navbar"
     }
 }
