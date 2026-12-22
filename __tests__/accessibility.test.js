@@ -1,5 +1,5 @@
 import React from 'react';
-import {Switch} from 'react-native';
+import {Switch, Text} from 'react-native';
 import PressScale from '../src/components/PressScale';
 import renderer, {act} from 'react-test-renderer';
 import PinPad from '../src/components/PinPad';
@@ -45,13 +45,21 @@ const unlabelled = tree =>
       return texts.length === 0;
     });
 
+// TalkBack jumps between these.
+const headings = tree =>
+  tree.root
+    .findAll(n => n.type === Text && n.props.accessibilityRole === 'header')
+    .map(n => n.props.children);
+
 test('PIN pad keys are labelled buttons and the blank cell is not a button', () => {
   const tree = render(<PinPad title="t" onComplete={jest.fn()} resetSignal={0} />);
   const keys = tree.root.findAllByType(PressScale);
   const labels = keys.map(k => k.props.accessibilityLabel);
   expect(labels).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Delete']);
   keys.forEach(k => expect(k.props.accessibilityRole).toBe('button'));
-  expect(tree.root.findByProps({accessibilityLabel: '0 of 4 digits entered'})).toBeTruthy();
+  const dots = tree.root.findByProps({accessibilityLabel: '0 of 4 digits entered'});
+  // Read out as each digit goes in.
+  expect(dots.props.accessibilityLiveRegion).toBe('polite');
 });
 
 test('blocklist switches say which app they block', async () => {
@@ -62,6 +70,7 @@ test('blocklist switches say which app they block', async () => {
     expect.arrayContaining(['Blocking enabled', 'Block Social', 'Block Notes']),
   );
   expect(unlabelled(tree)).toHaveLength(0);
+  expect(headings(tree)).toEqual(expect.arrayContaining(['Blocklist', 'When to block']));
 });
 
 test('permission buttons name the permission they grant', async () => {

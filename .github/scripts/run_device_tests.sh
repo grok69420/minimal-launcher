@@ -18,9 +18,14 @@ for _ in $(seq 100); do
 done
 [ -n "$id" ] || { echo "::error::The APKs never arrived."; exit 1; }
 
+# Right after the upload, GitHub can still answer "not found" for the download.
+for try in 1 2 3 4 5 6; do
+  gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > apks.zip && unzip -qo apks.zip -d apks && break
+  if [ "$try" = 6 ]; then echo "::error::The APKs could not be downloaded."; exit 1; fi
+  sleep 10
+done
+
 set -e
-gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > apks.zip
-unzip -q apks.zip -d apks
 adb install -r -g "$(find apks -name "app-$BT.apk")"
 adb install -r "$(find apks -name "app-$BT-androidTest.apk")"
 adb logcat -c || true

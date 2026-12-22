@@ -214,13 +214,16 @@ class HelperFeaturesTest {
 
     // ---- Double tap to lock on the home screen ----
 
+    // Doesn't wait for the app to finish with each event: on a slow emulator that
+    // wait can run to its 5 second limit, so two taps are never a double tap.
     private fun tap(x: Float, y: Float) {
         val down = SystemClock.uptimeMillis()
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
             val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
             e.source = InputDevice.SOURCE_TOUCHSCREEN
-            ui.injectInputEvent(e, true)
+            ui.injectInputEvent(e, false)
             e.recycle()
+            if (action == MotionEvent.ACTION_DOWN) SystemClock.sleep(40)
         }
     }
 

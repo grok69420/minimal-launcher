@@ -17,11 +17,11 @@ export function panelColors({panel, panelFg}) {
     card: mix(panelFg, panel, 0.08),
     border: mix(panelFg, panel, 0.3),
     text: panelFg,
-    textDim: mix(panelFg, panel, 0.82),
+    textDim: mix(panelFg, panel, 0.9),
     // Filled buttons and notices: the same two colours swapped.
     accent: panelFg,
     switchOn: mix(panelFg, panel, 0.5),
-    thumbOff: mix(panelFg, panel, 0.6),
+    thumbOff: mix(panelFg, panel, 0.7),
     onAccent: panel,
   };
 }

@@ -224,6 +224,6 @@ const makeStyles = c => StyleSheet.create({
     justifyContent: 'center',
   },
   trackOn: {backgroundColor: c.ink, alignItems: 'flex-end'},
-  trackOff: {backgroundColor: c.handle, alignItems: 'flex-start'},
+  trackOff: {backgroundColor: c.off, alignItems: 'flex-start'},
   knob: {width: 22, height: 22, borderRadius: 11, backgroundColor: c.paper},
 });

@@ -184,7 +184,7 @@ export default function SettingsScreen({
           style={styles.back}>
           <Text style={[styles.backText, fg]} allowFontScaling={false}>‹</Text>
         </PressScale>
-        <Text style={[styles.title, fg]}>Settings</Text>
+        <Text style={[styles.title, fg]} accessibilityRole="header">Settings</Text>
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         <SettingSection fg={mode.panelFg} title="Gestures" />
@@ -499,7 +499,11 @@ function SettingRow({label, value, onPress, fg}) {
 }
 
 function SettingSection({title, fg}) {
-  return <Text style={[styles.section, {color: fg}]}>{title}</Text>;
+  return (
+    <Text style={[styles.section, {color: fg}]} accessibilityRole="header">
+      {title}
+    </Text>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -511,8 +515,8 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   back: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -526,7 +530,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
-    opacity: 0.8,
+    opacity: 0.88,
   },
   row: {
     minHeight: 56,
@@ -540,9 +544,9 @@ const styles = StyleSheet.create({
   rowValue: {
     fontSize: 15,
     fontWeight: '700',
-    opacity: 0.85,
+    opacity: 0.88,
     maxWidth: '55%',
     textAlign: 'right',
   },
-  note: {fontSize: 13, marginTop: 10, opacity: 0.8, lineHeight: 18},
+  note: {fontSize: 13, marginTop: 10, opacity: 0.88, lineHeight: 18},
 });
