@@ -37,7 +37,35 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
+      # Each phone's tests are split over emulators that run at the same time.
+      # "rest" takes every test the others don't name, so new tests always run.
+      # Text size, small size and landscape are about layout, not the Android
+      # version, so only the oldest and newest phone walk those tours.
+      - name: Split the tests over emulators
+        id: plan
+        env:
+          TESTS: ${{ inputs.tests }}
+          PHONES: ${{ inputs.phones || '[{"api":29,"profile":"Nexus 5"},{"api":31,"profile":"pixel_4"},{"api":33,"profile":"pixel_6"},{"api":34,"profile":"pixel_7_pro"},{"api":35,"profile":"pixel_8"}]' }}
+        run: |
+          matrix=$(jq -cn --argjson phones "$PHONES" --arg tests "$TESTS" '
+            "com.minimallauncher.ui.ScreenTourTest" as $tour
+            | "com.minimallauncher.service.BlockScreenTest,com.minimallauncher.service.FocusPromptTest,com.minimallauncher.service.HelperFeaturesTest" as $blocking
+            | [$phones[] | . as $p
+              | if $tests != "" then {part: "chosen", args: "-e class \($tests)"}
+                else
+                  {part: "blocking", args: "-e class \($blocking)"},
+                  {part: "rest", args: "-e notClass \($blocking),\($tour)#doubleSizeText,\($tour)#smallPhone,\($tour)#landscape"},
+                  (if $p.api == 29 or $p.api == 35 then
+                    {part: "large-text", args: "-e class \($tour)#doubleSizeText"},
+                    {part: "small", args: "-e class \($tour)#smallPhone"},
+                    {part: "landscape", args: "-e class \($tour)#landscape"}
+                  else empty end)
+                end
+              | $p + .]')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -49,9 +77,27 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      # Reanimated and friends compile a lot of C++ that only changes with
+      # their version: keep the compiled objects between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-x86_64-${{ hashFiles('package-lock.json') }}
+          restore-keys: ccache-x86_64-
+      - run: sudo apt-get install -y --no-install-recommends ccache
+      # Results of the other build steps, saved again when native code changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-x86_64-${{ hashFiles('android/**', 'package-lock.json') }}
+          restore-keys: gradle-x86_64-
       - name: Release APK and its test APK (x86_64 only, for emulators)
         working-directory: android
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT
+        env:
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+        run: ./gradlew --no-daemon --build-cache -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT -x lintVital$BTCAP
+      - run: ccache --show-stats
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apks
@@ -63,12 +109,12 @@ jobs:
   phone:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.phones || '[{"api":29,"profile":"Nexus 5"},{"api":31,"profile":"pixel_4"},{"api":33,"profile":"pixel_6"},{"api":34,"profile":"pixel_7_pro"},{"api":35,"profile":"pixel_8"}]') }}
-    name: API ${{ matrix.api }} ${{ matrix.profile }}
+        include: ${{ fromJSON(needs.build.outputs.matrix) }}
+    name: API ${{ matrix.api }} ${{ matrix.part }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -82,6 +128,7 @@ jobs:
       - name: Run device tests
         env:
           TESTS: ${{ inputs.tests }}
+          ARGS: ${{ matrix.args }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -95,7 +142,7 @@ jobs:
             adb install -r "$(find apks -name app-$BT-androidTest.apk)"
             adb logcat -c || true
             nohup adb logcat -s AppBlockerService:I BlockScreenTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
-            adb shell am instrument -w -r $([ -z "$TESTS" ] || echo "-e class $TESTS") com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+            adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
             [ -z "$TESTS" ] || adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 --ignore-security-exceptions -v 8000 > monkey.txt 2>&1 || true
             adb logcat -d -b crash > crash.txt || true
             pkill -f "[a]db logcat -s" || true
@@ -104,7 +151,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: results-api${{ matrix.api }}
+          name: results-api${{ matrix.api }}-${{ matrix.part }}
           path: |
             result.txt
             crash.txt

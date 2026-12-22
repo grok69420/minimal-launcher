@@ -30,8 +30,6 @@ jobs:
   # mistake fails the pull request instead of the next EAS build.
   android:
     runs-on: ubuntu-latest
-    # Reanimated and Worklets compile C++ for every ABI and build type
-    # (about 10 minutes each without a warm cache).
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -45,10 +43,25 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
-      - name: Unit tests, debug APK and instrumentation APK
+      # Reanimated and friends compile a lot of C++ that only changes with
+      # their version: keep the compiled objects between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-arm-${{ hashFiles('package-lock.json') }}
+          restore-keys: ccache-arm-
+      - run: sudo apt-get install -y --no-install-recommends ccache
+      - name: Unit tests and both release APKs
         working-directory: android
+        # Pull requests build for 64-bit phones only; releases (apk-release.yml)
+        # also cover 32-bit ones. The device tests are compiled by emulator.yml.
         # The repo default (2 GB) ran out of heap in Jetify on a CI runner.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" testDebugUnitTest assembleDebug :app:assembleDebugAndroidTest assembleRelease assembleFull
+        env:
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          ABIS: ${{ github.event_name == 'pull_request' && 'arm64-v8a' || 'armeabi-v7a,arm64-v8a' }}
+        run: ./gradlew --no-daemon --build-cache -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=$ABIS testDebugUnitTest assembleRelease assembleFull
+      - run: ccache --show-stats
       # Play Protect blocks browser installs of apps that declare an
       # accessibility service or notification listener. Only "full" may.
       - name: Main release has no Play Protect-blocked services
