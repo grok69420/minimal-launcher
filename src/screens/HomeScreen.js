@@ -7,6 +7,7 @@ import {
   AppState,
   useWindowDimensions,
 } from 'react-native';
+import PressScale from '../components/PressScale';
 import {
   getInstalledApps,
   getBlockedApps,
@@ -216,7 +217,7 @@ export default function HomeScreen({
 
   const topBar = (
     <View style={styles.topBar} pointerEvents="box-none">
-      <Pressable
+      <PressScale
         onPress={() => setModesOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`Focus mode: ${mode.name}. Change mode`}
@@ -227,7 +228,7 @@ export default function HomeScreen({
           {mode.name}
           {ends ? ` · until ${ends}` : ''}
         </Text>
-      </Pressable>
+      </PressScale>
       {topStatus ? (
         <Text
           style={[styles.meta, fg]}
@@ -242,7 +243,7 @@ export default function HomeScreen({
   );
 
   const clock = (
-    <Pressable
+    <PressScale
       onPress={() => openRole(settings.clockApp, 'clock')}
       accessibilityRole="button"
       accessibilityLabel={`${hh}:${mm}, ${dateStr}`}
@@ -268,15 +269,15 @@ export default function HomeScreen({
       <Text style={[styles.date, dateFont, fg]} numberOfLines={1}>
         {dateStr}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 
   const warning = showWarning ? (
-    <Pressable
+    <PressScale
       onPress={() => navigate('permissions')}
       accessibilityRole="button"
       accessibilityLabel={`${warnTitle}. ${warnAction}`}
-      style={({pressed}) => [styles.warn, {backgroundColor: mode.fg}, pressed && styles.pressed]}>
+      style={[styles.warn, {backgroundColor: mode.fg}]}>
       <View style={styles.warnBody}>
         <Text style={[styles.warnTitle, {color: mode.bg}]} numberOfLines={1}>
           {warnTitle}
@@ -286,21 +287,21 @@ export default function HomeScreen({
         </Text>
       </View>
       <Text style={[styles.warnArrow, {color: mode.bg}]}>›</Text>
-    </Pressable>
+    </PressScale>
   ) : null;
 
   const favList = (
     <View accessibilityRole="menu" pointerEvents="box-none">
       {favs.map(a => (
-        <Pressable
+        <PressScale
           key={a.packageName}
           onPress={() => openApp(a).catch(reportTo('home.launch'))}
           accessibilityRole="button"
-          style={({pressed}) => [styles.fav, pressed && styles.pressed]}>
+          style={styles.fav}>
           <Text style={[styles.favText, favFont, fg]} numberOfLines={1}>
             {a.appName}
           </Text>
-        </Pressable>
+        </PressScale>
       ))}
     </View>
   );
@@ -312,11 +313,11 @@ export default function HomeScreen({
         ['blocked', 'Blocklist'],
         ['settings', 'Settings'],
       ].map(([to, label]) => (
-        <Pressable
+        <PressScale
           key={to}
           onPress={() => navigate(to)}
           accessibilityRole="button"
-          style={({pressed}) => [styles.link, pressed && styles.pressed]}>
+          style={styles.link}>
           <Text
             style={[styles.linkText, fg]}
             numberOfLines={1}
@@ -325,7 +326,7 @@ export default function HomeScreen({
             minimumFontScale={0.75}>
             {label}
           </Text>
-        </Pressable>
+        </PressScale>
       ))}
     </View>
   );
@@ -446,7 +447,6 @@ const styles = StyleSheet.create({
   warnTitle: {fontSize: 15, fontWeight: '700'},
   warnText: {fontSize: 13, fontWeight: '500', marginTop: 2, opacity: 0.8},
   warnArrow: {fontSize: 28, lineHeight: 30, fontWeight: '500'},
-  pressed: {opacity: 0.6},
   spacer: {flex: 1},
   columns: {flex: 1, flexDirection: 'row', gap: 32},
   column: {flex: 1, justifyContent: 'flex-end'},

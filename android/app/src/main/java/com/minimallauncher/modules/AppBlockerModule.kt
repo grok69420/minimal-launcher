@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Arguments
@@ -22,6 +23,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.bridge.UiThreadUtil
 import com.minimallauncher.service.AppBlockerService
 import com.minimallauncher.service.FocusAccessibilityService
 import com.minimallauncher.service.FocusRules
@@ -582,6 +584,24 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun clearFilteredNotifications(promise: Promise) {
         prefs().edit().remove(NotificationFilterService.FILTERED_KEY).apply()
         promise.resolve(null)
+    }
+
+    // ---- Touch feedback ---------------------------------------------------
+
+    /**
+     * A short vibration through the current screen's view, which needs no
+     * permission and follows the user's touch vibration setting.
+     */
+    @ReactMethod
+    fun haptic(kind: String) {
+        val effect = if (kind == "reject" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.REJECT
+        } else {
+            HapticFeedbackConstants.LONG_PRESS
+        }
+        UiThreadUtil.runOnUiThread {
+            reactApplicationContext.currentActivity?.window?.decorView?.performHapticFeedback(effect)
+        }
     }
 
     // ---- Grayscale --------------------------------------------------------

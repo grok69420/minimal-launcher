@@ -3,9 +3,9 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import PressScale from '../components/PressScale';
 import AppPickerSheet from '../components/AppPickerSheet';
 import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import FadeInView from '../components/FadeInView';
@@ -116,14 +116,14 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity
+        <PressScale
           onPress={() => navigate('home')}
           style={styles.backBtn}
           hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
           accessibilityRole="button"
           accessibilityLabel="Back to home">
           <Text style={styles.backText}>‹</Text>
-        </TouchableOpacity>
+        </PressScale>
         <Text style={styles.title}>Permissions</Text>
       </View>
 
@@ -140,10 +140,10 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
           </View>
 
           {active && testStep !== 'confirm' && !loading && !launching ? (
-            <TouchableOpacity style={styles.testCard} accessibilityRole="button" onPress={chooseTestApp}>
+            <PressScale style={styles.testCard} accessibilityRole="button" onPress={chooseTestApp}>
               <Text style={styles.cardTitle}>Test blocking</Text>
               <Text style={styles.cardDesc}>Open an app from your blocklist to check the block screen.</Text>
-            </TouchableOpacity>
+            </PressScale>
           ) : null}
           {loading || launching ? (
             <Text style={styles.testMessage} accessibilityLiveRegion="polite">Preparing the blocking check…</Text>
@@ -153,12 +153,12 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
               <Text style={styles.cardTitle}>Did you see the block screen?</Text>
               <Text style={styles.cardDesc}>Choose what you saw after opening the app.</Text>
               <View style={styles.testActions}>
-                <TouchableOpacity style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('passed')}>
+                <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('passed')}>
                   <Text style={styles.grantText}>Yes</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('missed')}>
+                </PressScale>
+                <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('missed')}>
                   <Text style={styles.grantText}>No</Text>
-                </TouchableOpacity>
+                </PressScale>
               </View>
             </View>
           ) : null}
@@ -167,9 +167,9 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
           ) : null}
 
           {testStep === 'empty' ? (
-            <TouchableOpacity style={styles.testCard} accessibilityRole="button" onPress={() => navigate('blocked')}>
+            <PressScale style={styles.testCard} accessibilityRole="button" onPress={() => navigate('blocked')}>
               <Text style={styles.cardTitle}>Open blocklist</Text>
-            </TouchableOpacity>
+            </PressScale>
           ) : null}
 
           {PERMISSIONS.map(p => {
@@ -196,13 +196,13 @@ export default function PermissionsScreen({navigate, testStep, setTestStep, focu
                     <Text style={styles.grantedText}>✓</Text>
                   </View>
                 ) : (
-                  <TouchableOpacity
+                  <PressScale
                     style={styles.grantBtn}
                     accessibilityRole="button"
                     accessibilityLabel={`Grant ${p.title}`}
                     onPress={() => p.open().catch(reportTo('permissions'))}>
                     <Text style={styles.grantBtnText}>Grant</Text>
-                  </TouchableOpacity>
+                  </PressScale>
                 )}
               </View>
             );

@@ -1,5 +1,6 @@
 import React from 'react';
-import {Text, TouchableOpacity} from 'react-native';
+import {Text} from 'react-native';
+import PressScale from '../src/components/PressScale';
 import renderer, {act} from 'react-test-renderer';
 import AppPickerSheet from '../src/components/AppPickerSheet';
 import PermissionsScreen from '../src/screens/PermissionsScreen';
@@ -87,7 +88,7 @@ test('the guided check only offers blocked personal apps and records the answer 
   launchApp.mockResolvedValue(null);
   await renderPermissions();
 
-  const button = label => tree.root.findAllByType(TouchableOpacity).find(node =>
+  const button = label => tree.root.findAllByType(PressScale).find(node =>
     node.findAllByType(Text).some(t => t.props.children === label),
   );
   await act(async () => button('Test blocking').props.onPress());

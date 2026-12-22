@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import {View, Text, TextInput, Pressable, StyleSheet} from 'react-native';
+import {View, Text, TextInput, StyleSheet} from 'react-native';
+import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
 import {
   DEFAULT_SCHEDULE,
@@ -69,7 +70,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
       subtitle="Set start and end times for each day. An earlier end time means the next day. If modes overlap, Sleep takes priority, then Evening, then Focus.">
       <View style={styles.days}>
         {WEEKDAYS.map((name, index) => (
-          <Pressable
+          <PressScale
             key={name}
             style={[styles.day, index === day && styles.selectedDay]}
             accessibilityRole="button"
@@ -77,7 +78,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose}) {
             accessibilityState={{selected: index === day}}
             onPress={() => { setDay(index); setError(null); }}>
             <Text style={styles.dayText}>{name.slice(0, 3)}</Text>
-          </Pressable>
+          </PressScale>
         ))}
       </View>
       {SCHEDULE_MODES.map(key => {

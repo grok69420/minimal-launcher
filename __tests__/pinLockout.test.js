@@ -3,9 +3,10 @@ import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import PinScreen, {lockoutMessage} from '../src/screens/PinScreen';
 import PinPad from '../src/components/PinPad';
-import {verifyPin} from '../src/utils/nativeApi';
+import {haptic, verifyPin} from '../src/utils/nativeApi';
 
 jest.mock('../src/utils/nativeApi', () => ({
+  haptic: jest.fn(),
   verifyPin: jest.fn(),
   setPin: jest.fn(() => Promise.resolve(true)),
 }));
@@ -34,13 +35,17 @@ test('a locked PIN shows the wait instead of "Incorrect PIN"', async () => {
   verifyPin.mockResolvedValueOnce(false);
   await enter(tree, '1111');
   expect(shown(tree)).toContain('Incorrect PIN');
+  expect(haptic).toHaveBeenCalledTimes(1);
+  expect(haptic).toHaveBeenCalledWith('reject');
 
   verifyPin.mockRejectedValueOnce(locked(30000));
   await enter(tree, '1111');
   expect(shown(tree)).toContain('Too many wrong PINs. Try again in 30 s.');
+  expect(haptic).toHaveBeenCalledTimes(2);
 
   verifyPin.mockResolvedValueOnce(true);
   await enter(tree, '1234');
+  expect(haptic).toHaveBeenCalledTimes(2);
   expect(onSuccess).toHaveBeenCalled();
   act(() => tree.unmount());
 });
