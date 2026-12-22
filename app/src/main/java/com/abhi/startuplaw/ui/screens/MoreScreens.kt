@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -102,11 +108,19 @@ fun UpdatesScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: ()
     }
 }
 
+private val cursorKeys = setOf(
+    Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.PageUp, Key.PageDown, Key.MoveHome, Key.MoveEnd,
+)
+
 @Composable
 private fun QueryField(value: String, onChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, tag: String, autoFocus: Boolean, singleLine: Boolean = true) {
     val focus = remember { FocusRequester() }
     val kb = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { if (autoFocus) runCatching { focus.requestFocus() } }
+    // Compose crashes ("offset is out of bounds") if a cursor key lands after a letter was typed but before the
+    // new text is laid out. Track both lengths and drop cursor keys for that one frame. [0] = typed, [1] = laid out.
+    val lengths = remember { intArrayOf(value.length, value.length) }
+    SideEffect { lengths[0] = value.length }
     Box(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(Ice.Glass).border(1.dp, Ice.Cyan.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
             .padding(horizontal = 16.dp, vertical = 16.dp),
@@ -114,12 +128,14 @@ private fun QueryField(value: String, onChange: (String) -> Unit, placeholder: S
     ) {
         if (value.isEmpty()) Text(placeholder, color = Ice.Dim, style = MaterialTheme.typography.bodyLarge)
         BasicTextField(
-            value = value, onValueChange = { onChange(it.take(600)) },
+            value = value, onValueChange = { v -> v.take(600).let { lengths[0] = it.length; onChange(it) } },
+            onTextLayout = { lengths[1] = it.layoutInput.text.length },
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ice.Frost),
             cursorBrush = SolidColor(Ice.Cyan), singleLine = singleLine, maxLines = if (singleLine) 1 else 5,
             keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Search else ImeAction.Default),
             keyboardActions = KeyboardActions(onSearch = { kb?.hide(); onDone() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = placeholder }.testTag(tag),
+            modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { lengths[0] != lengths[1] && (it.key in cursorKeys || it.isCtrlPressed || it.isAltPressed) }
+                .focusRequester(focus).semantics { contentDescription = placeholder }.testTag(tag),
         )
     }
 }
