@@ -2,7 +2,7 @@ import {homeLayout} from '../src/utils/homeLayout';
 
 const total = (h, warn) => {
   const {clockLine, favCount} = homeLayout(h, warn);
-  return 52 + 44 + clockLine * 2 + 34 + (warn ? 72 : 0) + 60 + 28 + favCount * 48;
+  return 52 + 44 + clockLine * 2 + 34 + (warn ? 83 : 0) + 60 + 28 + favCount * 48;
 };
 
 test('keeps the full layout on a normal phone', () => {
@@ -30,7 +30,7 @@ test('uses two columns on a landscape phone and fits both', () => {
   expect(l.wide).toBe(true);
   // One-line clock fits half the width, and the left column fits the height.
   expect(l.clockSize * 2.7).toBeLessThanOrEqual((820 - 56) / 2);
-  expect(20 + 44 + l.clockLine + 34 + 72 + 20).toBeLessThanOrEqual(380);
+  expect(20 + 44 + l.clockLine + 34 + 83 + 20).toBeLessThanOrEqual(380);
   // Apps plus links fit the right column.
   expect(20 + l.favCount * 48 + 60 + 20).toBeLessThanOrEqual(380);
   expect(l.favCount).toBeGreaterThanOrEqual(1);
@@ -54,4 +54,12 @@ test('shows all seven chosen apps on a normal phone by shrinking the clock', () 
   expect(l.favCount).toBe(7);
   expect(52 + 44 + l.clockLine * 2 + 34 + 60 + 28 + 7 * 48).toBeLessThanOrEqual(840);
   expect(homeLayout(840, false, 400, 1, 2).clockSize).toBe(homeLayout(840, false, 400).clockSize);
+});
+
+test('double-size text with the setup warning still leaves the links on a small phone', () => {
+  // 360x640dp less the system bars, as on the Android 10 test phone.
+  const l = homeLayout(568, true, 360, 2);
+  const used = 52 + 44 + l.clockLine * 2 + 68 + 120 + 60 + 28 + l.favCount * 72;
+  expect(l.favCount).toBe(1);
+  expect(used).toBeLessThanOrEqual(568);
 });

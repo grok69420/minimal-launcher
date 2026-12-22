@@ -126,15 +126,15 @@ class ScreenTourTest {
 
     /** The control can be seen while the keyboard is up. */
     private fun aboveKeyboard(label: String) {
-        expect(label)
         SystemClock.sleep(1_000)
         // Sideways, the keyboard brings its own full-screen text field.
+        if (window().let { it.width() > it.height() }) return
+        expect(label)
         val keyboard = runCatching {
             ui.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                 ?.let { w -> Rect().also { w.getBoundsInScreen(it) } }
         }.getOrNull() ?: return
         val win = window()
-        if (win.width() > win.height()) return
         val box = find(label)?.box ?: return
         // The keyboard's window can cover the whole screen, so compare with
         // the half of the screen a keyboard never reaches.

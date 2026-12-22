@@ -269,7 +269,11 @@ export default function HomeScreen({
           </Text>
         </>
       )}
-      <Text style={[styles.date, dateFont, fg]} numberOfLines={1}>
+      <Text
+        style={[styles.date, dateFont, fg]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}>
         {dateStr}
       </Text>
     </PressScale>
@@ -282,10 +286,18 @@ export default function HomeScreen({
       accessibilityLabel={`${warnTitle}. ${warnAction}`}
       style={[styles.warn, {backgroundColor: mode.fg}]}>
       <View style={styles.warnBody}>
-        <Text style={[styles.warnTitle, {color: mode.bg}]} numberOfLines={1}>
+        <Text
+          style={[styles.warnTitle, {color: mode.bg}]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}>
           {warnTitle}
         </Text>
-        <Text style={[styles.warnText, {color: mode.bg}]} numberOfLines={1}>
+        <Text
+          style={[styles.warnText, {color: mode.bg}]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}>
           {warnAction}
         </Text>
       </View>

@@ -15,7 +15,6 @@ import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
-import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -612,7 +611,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
                     { _, h, m -> picked = h * 60 + m },
                     minute / 60,
                     minute % 60,
-                    DateFormat.is24HourFormat(activity),
+                    // 24-hour, like the clock and schedule everywhere in the app.
+                    true,
                 ).apply {
                     setOnDismissListener { promise.resolve(picked) }
                     show()

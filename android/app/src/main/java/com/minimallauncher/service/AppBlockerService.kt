@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -501,7 +502,13 @@ class AppBlockerService : Service() {
         this.text = text
         setTextColor(Color.parseColor(colours.fg))
         textSize = size
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        if (bold) {
+            setTypeface(typeface, Typeface.BOLD)
+            // With large text on a narrow phone, shrink rather than break a word in two.
+            val room = resources.displayMetrics.widthPixels - dp(72)
+            val longest = text.split(" ").maxOf { paint.measureText(it) }
+            if (longest > room) setTextSize(TypedValue.COMPLEX_UNIT_PX, this.textSize * room / longest)
+        }
         setPadding(0, dp(topDp), 0, 0)
     }
 
