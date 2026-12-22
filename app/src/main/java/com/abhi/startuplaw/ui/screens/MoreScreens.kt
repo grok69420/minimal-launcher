@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,7 +119,7 @@ private fun QueryField(value: String, onChange: (String) -> Unit, placeholder: S
             cursorBrush = SolidColor(Ice.Cyan), singleLine = singleLine, maxLines = if (singleLine) 1 else 5,
             keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Search else ImeAction.Default),
             keyboardActions = KeyboardActions(onSearch = { kb?.hide(); onDone() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(tag),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = placeholder }.testTag(tag),
         )
     }
 }

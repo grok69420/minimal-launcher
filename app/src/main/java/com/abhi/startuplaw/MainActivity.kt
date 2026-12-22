@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -285,7 +286,7 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
                             Icon(t.glyph, tint, 22.dp)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text(t.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+                        Text(t.label, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), color = tint, maxLines = 1, softWrap = false)
                     }
                 }
             }

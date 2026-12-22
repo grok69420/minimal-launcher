@@ -124,7 +124,7 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
 
 @Composable
 private fun TrapCard(t: Trap, expanded: Boolean, checked: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier, toggle: () -> Unit) {
-    FrostCard(modifier.fillMaxWidth().testTag("trap_${t.id}"), onClick = toggle, accent = if (expanded || checked) Ice.Mint else null) {
+    FrostCard(modifier.fillMaxWidth().testTag("trap_${t.id}"), onClick = toggle, accent = if (expanded || checked) Ice.Mint else null, expanded = expanded) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Hud("Trap ${t.order.toString().padStart(2, '0')}", color = Ice.Mint, modifier = Modifier.weight(1f))
             if (checked) { Icon(Glyph.Check, Ice.Mint, 16.dp); Spacer(Modifier.width(8.dp)) }
@@ -209,7 +209,7 @@ fun LoopholesScreen(lib: Library, focus: String?, back: () -> Unit) {
 @Composable
 private fun GapCard(lib: Library, g: Gap, expanded: Boolean, toggle: () -> Unit) {
     val c = statusColor(g.status)
-    FrostCard(Modifier.fillMaxWidth().testTag("gap_${g.id}"), onClick = toggle, accent = if (expanded) c else null) {
+    FrostCard(Modifier.fillMaxWidth().testTag("gap_${g.id}"), onClick = toggle, accent = if (expanded) c else null, expanded = expanded) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Pill(g.status, c) }
             ExpandMark(expanded)

@@ -25,7 +25,8 @@ object Ice {
     val EdgeLo = Color(0x0FCFE9FF)
     val Frost = Color(0xFFEAF4FA)
     val Mist = Color(0xFF9AAEBD)
-    val Dim = Color(0xFF5F7282)
+    /** Quietest text. At least 4.5:1 even on a frosted card (WCAG AA). */
+    val Dim = Color(0xFF8398A9)
     val Cyan = Color(0xFF8FE8FF)
     val CyanDeep = Color(0xFF2BB8E0)
     val Aurora = Color(0xFFB59CFF)
@@ -50,10 +51,10 @@ private val typography = Typography(
     titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 19.sp, lineHeight = 25.sp),
     titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp),
     bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 25.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 21.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 23.sp),
     labelLarge = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = 1.2.sp),
-    labelMedium = TextStyle(fontFamily = Mono, fontSize = 11.sp, letterSpacing = 1.4.sp),
-    labelSmall = TextStyle(fontFamily = Mono, fontSize = 10.sp, letterSpacing = 1.4.sp),
+    labelMedium = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 1.sp),
+    labelSmall = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
 )
 
 private val scheme = darkColorScheme(

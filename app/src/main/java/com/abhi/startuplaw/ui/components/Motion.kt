@@ -19,6 +19,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.abhi.startuplaw.ui.theme.Ice
 import com.abhi.startuplaw.ui.theme.LocalReducedMotion
@@ -31,7 +32,6 @@ object Motion {
     val Accelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
     const val SHORT = 200
     const val MEDIUM = 320
-    const val LONG = 450
     /** Springs used for anything the finger touches. */
     fun <T> touch() = spring<T>(dampingRatio = 0.55f, stiffness = 700f)
     fun <T> settle() = spring<T>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
@@ -65,11 +65,11 @@ fun Modifier.appear(): Modifier = composed {
     val (order, a) = slot
     LaunchedEffect(Unit) {
         delay(order * 45L)
-        a.animateTo(1f, tween(Motion.LONG, easing = Motion.Decelerate))
+        a.animateTo(1f, tween(Motion.MEDIUM, easing = Motion.Decelerate))
     }
     graphicsLayer {
         alpha = a.value
-        translationY = (1f - a.value) * 22.dp.toPx()
+        translationY = (1f - a.value) * 16.dp.toPx()
     }
 }
 
@@ -78,11 +78,11 @@ fun Modifier.appear(): Modifier = composed {
 fun ExpandMark(expanded: Boolean) {
     val reduced = LocalReducedMotion.current
     val r by animateFloatAsState(if (expanded) 45f else 0f, if (reduced) tween(0) else Motion.settle(), label = "expand")
-    Text("+", style = MaterialTheme.typography.titleLarge, color = if (expanded) Ice.Frost else Ice.Mist, modifier = Modifier.graphicsLayer { rotationZ = r })
+    Text("+", style = MaterialTheme.typography.titleLarge, color = if (expanded) Ice.Frost else Ice.Mist, modifier = Modifier.clearAndSetSemantics { }.graphicsLayer { rotationZ = r })
 }
 
 /** Opening and closing a card's details: the space grows on a spring and the text fades in after it. */
 val Reveal = androidx.compose.animation.expandVertically(spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)) +
     androidx.compose.animation.fadeIn(tween(260, delayMillis = 60))
-val Conceal = androidx.compose.animation.shrinkVertically(tween(260, easing = Motion.Emphasized)) +
+val Conceal = androidx.compose.animation.shrinkVertically(tween(200, easing = Motion.Emphasized)) +
     androidx.compose.animation.fadeOut(tween(140))

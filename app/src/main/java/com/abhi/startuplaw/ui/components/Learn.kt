@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -56,6 +57,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -111,6 +118,12 @@ fun LawText(text: String, style: TextStyle, color: Color, modifier: Modifier = M
     Text(
         annotated,
         modifier
+            // Screen readers can't tap a single word, so offer the marked terms as actions instead.
+            .semantics {
+                customActions = marked.distinctBy { it.term.id }.take(8).map { m ->
+                    CustomAccessibilityAction("Meaning of ${m.term.term}") { lookup.open(text.substring(m.start, m.end), m.term, ""); true }
+                }
+            }
             .pointerInput(text) { detectTapGestures(onTap = { hit(it) }, onLongPress = { hit(it) }) }
             .drawBehind {
                 val l = layout ?: return@drawBehind
@@ -171,8 +184,11 @@ fun BoxScope.LookupCard(visible: Boolean, word: String, term: Term?, context: St
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Hud(if (term != null) "Meaning" else "Word", modifier = Modifier.weight(1f))
-                Text("✕", color = Ice.Mist, style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClose).padding(horizontal = 12.dp, vertical = 4.dp).testTag("term_close"))
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClose)
+                        .semantics { contentDescription = "Close" }.testTag("term_close"),
+                    contentAlignment = Alignment.Center,
+                ) { Text("✕", color = Ice.Mist, style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics { }) }
             }
             Spacer(Modifier.height(4.dp))
             Text(term?.term ?: word, style = MaterialTheme.typography.headlineSmall, color = Ice.Frost)

@@ -52,7 +52,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -167,7 +169,8 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
                 Text("ABCDEFG"[i].toString(), style = MaterialTheme.typography.labelLarge, color = if (picked != null && i == q.a) Ice.Mint else Ice.Cyan, modifier = Modifier.width(26.dp))
                 Text(opt, style = MaterialTheme.typography.bodyLarge, color = Ice.Frost, modifier = Modifier.weight(1f))
                 AnimatedVisibility(picked != null && (i == q.a || i == picked), enter = androidx.compose.animation.scaleIn(Motion.touch()) + fadeIn(), exit = fadeOut()) {
-                    Text(if (i == q.a) "✓" else "✕", color = if (i == q.a) Ice.Mint else Ice.Coral, style = MaterialTheme.typography.titleMedium)
+                    Text(if (i == q.a) "✓" else "✕", color = if (i == q.a) Ice.Mint else Ice.Coral, style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { contentDescription = if (i == q.a) "Correct answer" else "Your answer, wrong" })
                 }
             }
         }
@@ -176,7 +179,7 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
         AnimatedVisibility(s.picked != null, enter = Reveal, exit = ExitTransition.None) {
             val right = s.picked == q.a
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FrostCard(Modifier.fillMaxWidth(), accent = if (right) Ice.Mint else Ice.Coral) {
+                FrostCard(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, accent = if (right) Ice.Mint else Ice.Coral) {
                     Hud(if (right) "Correct" else "Not quite", color = if (right) Ice.Mint else Ice.Coral)
                     Spacer(Modifier.height(6.dp))
                     Text(q.why, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost)
@@ -229,8 +232,8 @@ private fun Flashcards(vm: AppViewModel, lib: Library) {
                 .clip(CardShape)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Ice.GlassHi, Ice.Glass)))
                 .border(1.dp, if (rot > 90f) Ice.Cyan.copy(alpha = 0.6f) else Ice.Edge, CardShape)
-                .clickable(role = Role.Button) { vm.flip() }
-                .semantics { contentDescription = if (s.flipped) "Card answer. Tap to flip back" else "Card question. Tap to see the answer" }
+                // A label for the action only, so screen readers still read the card's own text.
+                .clickable(role = Role.Button, onClickLabel = if (s.flipped) "Show the question" else "Show the answer") { vm.flip() }
                 .testTag("flashcard")
                 .padding(22.dp),
         ) {

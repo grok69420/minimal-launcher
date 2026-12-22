@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,9 +56,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +82,8 @@ fun FrostCard(
     onClick: (() -> Unit)? = null,
     accent: Color? = null,
     padding: PaddingValues = PaddingValues(18.dp),
+    /** For cards that open in place: tells screen readers whether the card is open. */
+    expanded: Boolean? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val top by animateColorAsState(accent?.copy(alpha = 0.55f) ?: Ice.Edge, androidx.compose.animation.core.tween(Motion.MEDIUM), label = "edge")
@@ -91,6 +97,7 @@ fun FrostCard(
             .background(Brush.verticalGradient(listOf(Ice.GlassHi, Ice.Glass)))
             .border(BorderStroke(1.dp, edge), CardShape)
             .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (expanded != null) Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" } else Modifier)
             .padding(padding),
         content = content,
     )
@@ -148,12 +155,14 @@ fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, color: Colo
     val ink by animateColorAsState(if (selected) Ice.OnCyan else Ice.Frost, androidx.compose.animation.core.tween(Motion.SHORT), label = "pillInk")
     Box(
         Modifier
+            .minimumInteractiveComponentSize()
             .pressScale(source, to = 0.94f)
             .heightIn(min = 40.dp)
             .clip(PillShape)
             .background(fill)
             .border(1.dp, line, PillShape)
             .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -247,7 +256,7 @@ fun Block(label: String, text: String, color: Color = Ice.Cyan) {
 @Composable
 fun Bullet(text: String, color: Color = Ice.Cyan, modifier: Modifier = Modifier, tappable: Boolean = true) {
     Row(Modifier.padding(vertical = 4.dp)) {
-        Text("◆", color = color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp, end = 10.dp))
+        Text("◆", color = color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics { }.padding(top = 4.dp, end = 10.dp))
         if (tappable) LawText(text, MaterialTheme.typography.bodyMedium, Ice.Frost, modifier)
         else Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost)
     }
@@ -265,7 +274,7 @@ fun SourceLinks(links: List<Link>) {
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { openLink(ctx, l.u) }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("↗", color = Ice.Cyan, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(26.dp))
+                Text("↗", color = Ice.Cyan, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { }.width(26.dp))
                 Column(Modifier.weight(1f)) {
                     Text(l.t.ifBlank { Uri.parse(l.u).host ?: l.u }, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost)
                     Text(Uri.parse(l.u).host.orEmpty(), style = MaterialTheme.typography.labelSmall, color = Ice.Dim, maxLines = 1)
