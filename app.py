@@ -34,6 +34,7 @@ LEGACY_JOBS = os.path.join(os.path.dirname(DRIVE_ROOT), "KeepOnePerson")
 FILLS = ["Fast - done in about 15 minutes",
          "Better - the film painter on every 3rd frame (far fewer left-over people in crowds); takes about 6x longer",
          "Film quality - the film painter on every frame; takes much longer"]
+MIN_PASSWORD = 8
 APP_USER = "me"  # sign-in name of the app (the password is set in launch_options)
 MODES = ["Keep one person - remove everyone else", "Remove some people - keep everyone else"]
 GREEN, RED = np.array([0, 220, 0]), np.array([0, 0, 235])
@@ -79,6 +80,14 @@ def drive_inputs():
     return vids, pics
 
 
+def own_file(path):
+    """True for files the app may open when a path is typed in: its own folders, and files put
+    directly into /content (Colab's file panel) - not the rest of Google Drive."""
+    p = os.path.realpath(path)
+    roots = [os.path.realpath(d) for d in (DRIVE_ROOT, LEGACY_INPUT, LEGACY_JOBS, CACHE)]
+    return any(p.startswith(r + os.sep) for r in roots) or os.path.dirname(p) == "/content"
+
+
 def unfinished_jobs():
     jobs = []
     for root in {jobs_root(), LEGACY_JOBS}:
@@ -106,6 +115,10 @@ def launch_options(password=""):
     password, and only the app's own folders are served - never the rest of Google Drive.
     An empty password gives a new random one for this run."""
     pw = (password or os.environ.get("KOP_PASSWORD") or "").strip()
+    if pw and len(pw) < MIN_PASSWORD:
+        print(f"\u26a0\ufe0f Your password is shorter than {MIN_PASSWORD} characters, so a safe one was "
+              "made for this run.", flush=True)
+        pw = ""
     if not pw:
         pw = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(10))
         print(f"\U0001f511 To open the app, sign in with   username: {APP_USER}   password: {pw}",
@@ -477,6 +490,9 @@ def on_use_drive(vid_path, fill, start, end, mode, progress=gr.Progress()):
 def on_next1(video, path, start, end, photos=None, fill=None, mode=None, progress=gr.Progress()):
     src = (path or "").strip() if isinstance(path, str) else path
     src = src or video
+    if src and src != video and not own_file(src):
+        raise gr.Error("For safety the app only opens files from its own folder. Move the video to "
+                       "Google Drive > Keep One Person, or upload it.")
     if not src or not os.path.exists(src):
         raise gr.Error("Please choose a video first.")
     if end and start and end <= start:

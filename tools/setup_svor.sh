@@ -4,7 +4,7 @@
 set -e
 mkdir -p /content/repos
 R=/content/repos
-test -d $R/SVOR/videox_fun || git clone -q --depth 1 https://github.com/xiaomi-research/SVOR.git $R/SVOR
+test -d $R/SVOR/videox_fun || { git init -q $R/SVOR && git -C $R/SVOR fetch -q --depth 1 https://github.com/xiaomi-research/SVOR.git 679d15a266325527ba389dbe1936cdba8b09edab && git -C $R/SVOR checkout -q -f FETCH_HEAD; }
 python3 - <<'PY'
 import os
 from huggingface_hub import snapshot_download as d
