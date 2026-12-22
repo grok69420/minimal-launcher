@@ -20,6 +20,11 @@ internal fun foregroundPackage(dump: String): String? {
         }.firstOrNull()
 }
 
+/** The blocker's window (titled with the bare package name) in a window dump, or null. */
+internal fun overlayWindow(dump: String, pkg: String): String? =
+    dump.split(Regex("""\n\s*Window #\d+ """))
+        .firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
+
 internal fun testApp(context: Context, except: Set<String> = emptySet()): String =
     listOf(
         "com.google.android.calculator", "com.android.calculator2",

@@ -75,8 +75,7 @@ class BlockScreenTest {
 
     /** Window state of the block screen (a window titled with the bare package name), or null. */
     private fun overlaySection(): String? =
-        shell("dumpsys window windows").split(Regex("""\n\s*Window #\d+ """))
-            .firstOrNull { it.lineSequence().first().trimEnd().endsWith(" $pkg}:") }
+        overlayWindow(shell("dumpsys window windows"), pkg)
 
     /** Share of screen pixels in the block screen's background colour (#0B0B10). */
     private fun blockColourShare(): Double {
