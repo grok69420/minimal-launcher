@@ -150,9 +150,10 @@ export default function HomeScreen({
   // Double tap on an empty part of the home screen locks the phone. The row
   // containers below pass taps through (box-none) so their gaps count as empty.
   const lastTap = useRef(0);
-  const onBackgroundTap = () => {
+  const onBackgroundTap = e => {
     if (!settings.doubleTapLock) return;
-    const t = Date.now();
+    // When the finger landed, not when a busy phone got round to telling us.
+    const t = e?.nativeEvent?.timestamp || Date.now();
     if (t - lastTap.current > 350) {
       lastTap.current = t;
       return;
