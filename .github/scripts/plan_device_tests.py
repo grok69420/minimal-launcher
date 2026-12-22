@@ -1,0 +1,85 @@
+"""Picks the device tests a run needs and splits them over emulators.
+
+Reads the changed files of a pull request, one per line, on stdin and prints the
+matrix for emulator.yml. Files that no rule below knows run everything.
+TESTS and PHONES come from a run started by hand.
+"""
+import json
+import os
+import sys
+from fnmatch import fnmatch
+
+PHONES = [
+    {"api": 29, "profile": "Nexus 5"},
+    {"api": 31, "profile": "pixel_4"},
+    {"api": 33, "profile": "pixel_6"},
+    {"api": 34, "profile": "pixel_7_pro"},
+    {"api": 35, "profile": "pixel_8"},
+]
+SERVICE = "com.minimallauncher.service"
+TOUR = "com.minimallauncher.ui.ScreenTourTest"
+BLOCKING = f"{SERVICE}.BlockScreenTest,{SERVICE}.FocusPromptTest,{SERVICE}.HelperFeaturesTest"
+# Text size, small size and landscape are about layout, not the Android version,
+# so only the oldest and newest phone walk those tours.
+TOURS = {"large-text": "doubleSizeText", "small": "smallPhone", "landscape": "landscape"}
+TOUR_PHONES = (29, 35)
+
+TESTS_DIR = "android/app/src/androidTest/java/com/minimallauncher"
+ALL = {"blocking", "screens"}
+# The first match counts. "one-phone" runs every part, on the newest phone only.
+RULES = [
+    ("*.md", set()),
+    ("*/__tests__/*", set()),
+    ("android/app/src/test/*", set()),
+    (".github/workflows/emulator.yml", {"one-phone"}),
+    (".github/scripts/run_device_tests.sh", {"one-phone"}),
+    (".github/scripts/plan_device_tests.py", {"one-phone"}),
+    (".github/*", set()),
+    (f"{TESTS_DIR}/service/DeviceTestObservations.kt", ALL),
+    (f"{TESTS_DIR}/service/*", {"blocking"}),
+    (f"{TESTS_DIR}/ui/*", {"screens"}),
+    ("android/app/src/main/java/com/minimallauncher/service/*", {"blocking"}),
+    # Double tap to lock is tested with the blocker.
+    ("src/screens/HomeScreen.js", ALL),
+    ("src/screens/*", {"screens"}),
+    ("src/components/*", {"screens"}),
+]
+
+
+def groups_for(path):
+    return next((groups for pattern, groups in RULES if fnmatch(path, pattern)), ALL)
+
+
+def parts(api, groups):
+    if "blocking" in groups:
+        yield "blocking", f"-e class {BLOCKING}"
+    if "screens" in groups:
+        # Takes every test the other parts don't name, so new tests always run.
+        skipped = ",".join([BLOCKING] + [f"{TOUR}#{test}" for test in TOURS.values()])
+        yield "rest", f"-e notClass {skipped}"
+        if api in TOUR_PHONES:
+            for name, test in TOURS.items():
+                yield name, f"-e class {TOUR}#{test}"
+
+
+def plan(files, tests="", phones=None):
+    phones = phones or PHONES
+    if tests:
+        return [{**phone, "part": "chosen", "args": f"-e class {tests}"} for phone in phones]
+    groups = set().union(*map(groups_for, files)) if files else ALL
+    if groups == {"one-phone"}:
+        phones, groups = phones[-1:], ALL
+    return [
+        {**phone, "part": part, "args": args}
+        for phone in phones
+        for part, args in parts(phone["api"], groups)
+    ]
+
+
+if __name__ == "__main__":
+    changed = sys.stdin.read().split("\n")
+    print(json.dumps(plan(
+        [path for path in changed if path],
+        os.environ.get("TESTS", ""),
+        json.loads(os.environ.get("PHONES") or "null"),
+    )))

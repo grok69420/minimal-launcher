@@ -22,8 +22,9 @@ export function swipeDownIntent(dx, dy, inTopZone, atTop) {
 // panel, or with a fling, slides it away and then calls onClose; otherwise
 // it springs back. A swipe only takes over when the list inside is at its
 // top (scrollY <= 0) or the finger started in the top topZone points of the
-// screen; any other swipe is left to the list.
-export function useSwipeDownToClose({translate, size, onClose, scrollY, topZone = 0}) {
+// screen; any other swipe is left to the list. dragging (optional) reads
+// 'list' from the first movement until the panel has settled.
+export function useSwipeDownToClose({translate, size, onClose, scrollY, topZone = 0, dragging}) {
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const fromTop = useSharedValue(false);
@@ -54,6 +55,7 @@ export function useSwipeDownToClose({translate, size, onClose, scrollY, topZone 
     onUpdate: e => {
       'worklet';
       translate.value = Math.max(0, e.translationY - SLOP);
+      if (dragging) dragging.value = 'list';
     },
     onDeactivate: e => {
       'worklet';
@@ -61,10 +63,13 @@ export function useSwipeDownToClose({translate, size, onClose, scrollY, topZone 
       const spring = {...PANEL_SPRING, velocity: e.velocityY};
       if (!e.canceled && shouldFinish(translate.value, e.velocityY, full)) {
         translate.value = withSpring(full, spring, done => {
+          if (dragging) dragging.value = null;
           if (done) scheduleOnRN(onClose);
         });
       } else {
-        translate.value = withSpring(0, spring);
+        translate.value = withSpring(0, spring, () => {
+          if (dragging) dragging.value = null;
+        });
       }
     },
   });

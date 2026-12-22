@@ -16,6 +16,7 @@ import Animated, {
   interpolate,
   Extrapolation,
 } from 'react-native-reanimated';
+import {scheduleOnUI} from 'react-native-worklets';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import HomeScreen from './src/screens/HomeScreen';
 import AppDrawerScreen from './src/screens/AppDrawerScreen';
@@ -253,9 +254,17 @@ function Launcher() {
   const drawerOpen = screen === 'drawer' || screen === 'search';
   const onHomeLayer = screen === 'home' || drawerOpen;
   const drawerY = useSharedValue(drawerOpen ? 0 : height);
+  const dragging = useSharedValue(null);
   useEffect(() => {
-    drawerY.value = withSpring(drawerOpen ? 0 : height, PANEL_SPRING);
-  }, [drawerOpen, height, drawerY]);
+    scheduleOnUI(() => {
+      'worklet';
+      // On a busy phone this can come after the next swipe has started on the
+      // screen it opened. That swipe wins, or it would spring back.
+      if (dragging.value === (drawerOpen ? 'list' : 'home')) return;
+      dragging.value = null;
+      drawerY.value = withSpring(drawerOpen ? 0 : height, PANEL_SPRING);
+    });
+  }, [drawerOpen, height, drawerY, dragging]);
   const drawerStyle = useAnimatedStyle(() => ({transform: [{translateY: drawerY.value}]}));
   // Home eases back and dims a little as the list comes over it.
   const homeStyle = useAnimatedStyle(() => {
@@ -283,6 +292,7 @@ function Launcher() {
         onStopTimer={stopTimer}
         blockingCheckPending={blockingCheck === 'confirm'}
             drawerY={drawerY}
+            dragging={dragging}
           />
         </Animated.View>
         <Animated.View
@@ -298,6 +308,7 @@ function Launcher() {
             autoFocus={screen === 'search'}
             visible={drawerOpen}
             drawerY={drawerY}
+            dragging={dragging}
           />
         </Animated.View>
       </View>

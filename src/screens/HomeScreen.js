@@ -63,6 +63,8 @@ export default function HomeScreen({
   // How far the app list is slid down (screen height = closed). A swipe up
   // drags the list in with the finger.
   drawerY,
+  // Who is moving the list by hand: 'home', 'list' or null.
+  dragging,
 }) {
   const [apps, setApps] = useState([]);
   const [always, setBlocked] = useState([]);
@@ -128,6 +130,7 @@ export default function HomeScreen({
       'worklet';
       if (dragsList && vertical.value) {
         listY.value = Math.min(height, Math.max(0, height + e.translationY));
+        if (dragging) dragging.value = 'home';
       }
     },
     onDeactivate: e => {
@@ -136,10 +139,13 @@ export default function HomeScreen({
         const spring = {...PANEL_SPRING, velocity: e.velocityY};
         if (!e.canceled && shouldFinish(-e.translationY, -e.velocityY, height)) {
           listY.value = withSpring(0, spring, done => {
+            if (dragging) dragging.value = null;
             if (done) scheduleOnRN(navigate, target);
           });
         } else {
-          listY.value = withSpring(height, spring);
+          listY.value = withSpring(height, spring, () => {
+            if (dragging) dragging.value = null;
+          });
         }
         return;
       }

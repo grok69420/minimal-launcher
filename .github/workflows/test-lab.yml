@@ -5,11 +5,8 @@ name: Firebase Test Lab stress test
 # Signs in to Google Cloud with Workload Identity Federation (no key file):
 # only workflows from this repository can act as the service account below.
 on:
-  # App code changes on the main branch. The free plan's daily device
-  # quota is small, so this does not run on every pull request.
-  push:
-    branches: [claude/festive-knuth-hdck3r]
-    paths: [App.js, index.js, 'src/**', 'android/**', package-lock.json]
+  # By hand only: emulator.yml tests every pull request, and the free plan's
+  # daily device quota is small.
   workflow_dispatch:
     inputs:
       max_devices:

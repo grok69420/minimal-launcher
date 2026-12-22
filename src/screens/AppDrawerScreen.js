@@ -54,6 +54,7 @@ export default function AppDrawerScreen({
   // How far the list is slid down (0 = open). App owns it so the home
   // screen's swipe up can drag the list in.
   drawerY,
+  dragging,
 }) {
   const [rawApps, setApps] = useState([]);
   const [showHidden, setShowHidden] = useState(false);
@@ -285,6 +286,7 @@ export default function AppDrawerScreen({
     onClose: goHome,
     scrollY,
     topZone: height * TOP_ZONE_SHARE,
+    dragging,
   });
 
   const fg = useMemo(() => ({color: mode.panelFg}), [mode.panelFg]);
