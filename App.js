@@ -256,13 +256,20 @@ function Launcher() {
         updateSettings={updateSettings}
       />
     );
-  else if (screen === 'blocked') content = <BlockedAppsScreen navigate={navigate} />;
+  else if (screen === 'blocked') content = (
+      <BlockedAppsScreen
+        navigate={navigate}
+        settings={settings}
+        updateSettings={updateSettings}
+      />
+    );
   else if (screen === 'permissions')
     content = (
       <PermissionsScreen
         navigate={navigate}
         testStep={blockingCheck}
         setTestStep={setBlockingCheck}
+        settings={settings}
         focusUntil={timerOn ? focusUntil : 0}
       />
     );

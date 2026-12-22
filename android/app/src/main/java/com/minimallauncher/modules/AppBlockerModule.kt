@@ -419,7 +419,10 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         if (key == "launcher" && LauncherConfig.isStrictNow(prefs)) {
             val old = LauncherConfig.read(prefs)
             val next = LauncherConfig.parse(value)
-            if (FocusRules.relaxes(old.strictModes, next.strictModes) || old.modeSchedule != next.modeSchedule) {
+            if (FocusRules.relaxes(old.strictModes, next.strictModes) ||
+                old.modeSchedule != next.modeSchedule ||
+                FocusRules.relaxesEssentials(old, next)
+            ) {
                 promise.reject(ERR_STRICT, STRICT_MESSAGE)
                 return
             }

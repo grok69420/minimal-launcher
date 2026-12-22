@@ -10,6 +10,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.minimallauncher.service.EssentialApps
 
 class InstalledAppsModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -29,6 +30,7 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
             val me = Process.myUserHandle()
             val myPackage = reactApplicationContext.packageName
             val profiles = users?.userProfiles ?: listOf(me)
+            val always = EssentialApps.alwaysAllowed(reactApplicationContext)
             val result = Arguments.createArray()
             for (user in profiles) {
                 val work = user != me
@@ -43,6 +45,8 @@ class InstalledAppsModule(reactContext: ReactApplicationContext) :
                             putString("packageName", packageName)
                             putString("appName", info.label.toString())
                             putString("className", info.componentName.className)
+                            // Stays open in "Essential apps only" (calls, alarms, settings).
+                            if (packageName in always) putBoolean("always", true)
                             if (work) {
                                 putBoolean("work", true)
                                 putDouble("user", serial.toDouble())
