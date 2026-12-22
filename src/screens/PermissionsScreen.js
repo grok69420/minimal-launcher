@@ -162,7 +162,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
           hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
           accessibilityRole="button"
           accessibilityLabel="Back">
-          <Text style={styles.backText}>‹</Text>
+          <Text style={styles.backText} allowFontScaling={false}>‹</Text>
         </PressScale>
         <Text style={styles.title}>Permissions</Text>
       </View>

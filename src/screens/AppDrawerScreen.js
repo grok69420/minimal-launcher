@@ -368,7 +368,7 @@ export default function AppDrawerScreen({
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           style={styles.back}>
-          <Text style={[styles.backText, fg]}>‹</Text>
+          <Text style={[styles.backText, fg]} allowFontScaling={false}>‹</Text>
         </Pressable>
         <TextInput
           ref={searchRef}

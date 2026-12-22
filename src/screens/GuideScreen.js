@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {BackHandler, View, Text, ScrollView, StyleSheet} from 'react-native';
+import {BackHandler, View, Text, ScrollView, StyleSheet, useWindowDimensions} from 'react-native';
 import PressScale from '../components/PressScale';
 import AppPickerSheet from '../components/AppPickerSheet';
 import {PERMISSIONS, PermissionCard} from './PermissionsScreen';
@@ -45,6 +45,9 @@ export default function GuideScreen({mode, onDone}) {
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState('');
   const step = STEPS[at];
+  // Sideways there is little height: the buttons share one row.
+  const {width, height} = useWindowDimensions();
+  const wide = width > height && width >= 480;
 
   useEffect(() => {
     Promise.all([getInstalledApps(), getBlockedApps()])
@@ -90,11 +93,14 @@ export default function GuideScreen({mode, onDone}) {
   const names = apps.filter(a => picked.includes(a.packageName));
   return (
     <View style={styles.container}>
-      <ScrollView key={at} contentContainerStyle={styles.body}>
+      <ScrollView key={at} contentContainerStyle={[styles.body, wide && styles.bodyWide]}>
         <Text style={styles.count}>
           {at + 1} of {STEPS.length}
         </Text>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text
+          style={[styles.title, wide && styles.titleWide]}
+          maxFontSizeMultiplier={1.4}
+          accessibilityRole="header">
           {step.title}
         </Text>
         <Text style={styles.text}>{step.text}</Text>
@@ -123,12 +129,17 @@ export default function GuideScreen({mode, onDone}) {
         ) : null}
         {error ? <Text style={styles.text}>{error}</Text> : null}
       </ScrollView>
-      <PressScale onPress={next} accessibilityRole="button" style={styles.next}>
-        <Text style={styles.nextText}>{step.next || 'Continue'}</Text>
-      </PressScale>
-      <PressScale onPress={onDone} accessibilityRole="button" style={styles.skip}>
-        <Text style={styles.skipText}>Skip setup</Text>
-      </PressScale>
+      <View style={wide && styles.actionsWide}>
+        <PressScale
+          onPress={next}
+          accessibilityRole="button"
+          style={[styles.next, wide && styles.nextWide]}>
+          <Text style={styles.nextText}>{step.next || 'Continue'}</Text>
+        </PressScale>
+        <PressScale onPress={onDone} accessibilityRole="button" style={styles.skip}>
+          <Text style={styles.skipText}>Skip setup</Text>
+        </PressScale>
+      </View>
       <AppPickerSheet
         visible={choosing}
         title="Apps to block"
@@ -150,8 +161,10 @@ const makeStyles = colors =>
   StyleSheet.create({
     container: {flex: 1, backgroundColor: colors.bg, paddingHorizontal: 28, paddingBottom: 8},
     body: {flexGrow: 1, paddingTop: 40, paddingBottom: 24},
+    bodyWide: {paddingTop: 12},
     count: {color: colors.textDim, fontSize: 14, fontWeight: '700'},
     title: {color: colors.text, fontSize: 40, fontWeight: '700', marginTop: 8},
+    titleWide: {fontSize: 28},
     text: {color: colors.text, fontSize: 17, lineHeight: 25, marginTop: 14, marginBottom: 20},
     names: {color: colors.text, fontSize: 20, lineHeight: 30, fontWeight: '700', marginBottom: 20},
     choose: {
@@ -171,6 +184,8 @@ const makeStyles = colors =>
       borderRadius: radius.pill,
       backgroundColor: colors.accent,
     },
+    actionsWide: {flexDirection: 'row-reverse', alignItems: 'center', gap: 16},
+    nextWide: {flex: 1},
     nextText: {color: colors.onAccent, fontSize: 17, fontWeight: '700'},
     skip: {minHeight: 48, alignItems: 'center', justifyContent: 'center'},
     skipText: {color: colors.textDim, fontSize: 15, fontWeight: '600'},

@@ -182,7 +182,7 @@ export default function SettingsScreen({
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           style={styles.back}>
-          <Text style={[styles.backText, fg]}>‹</Text>
+          <Text style={[styles.backText, fg]} allowFontScaling={false}>‹</Text>
         </PressScale>
         <Text style={[styles.title, fg]}>Settings</Text>
       </View>
