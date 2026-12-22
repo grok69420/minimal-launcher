@@ -21,6 +21,7 @@ The blocker-service change was also reviewed in the Gemini app (Hydrogen, Medium
 | CI | Superseded runs kept running | `concurrency` with cancel |
 | Supply chain | Actions never updated | Dependabot for GitHub Actions |
 | Battery | Blocker polled usage events every 400 ms, even with the screen off | Polls only while the screen is on (still on the lock screen, where apps can show) |
+| Build | R8 off and x86 libraries in every release APK (79 MB) | R8 removes unused code; release APKs carry ARM libraries only |
 | Reliability | One exception in a blocker tick stopped blocking until restart | Each tick is guarded and the next one is always scheduled |
 | Accessibility | Block screen's Return Home was not announced as a button | Announced as a button, 48dp target |
 
@@ -33,6 +34,5 @@ The blocker-service change was also reviewed in the Gemini app (Hydrogen, Medium
 | Priority | Area | Finding | Suggested next step |
 | --- | --- | --- | --- |
 | High | Platform | React Native 0.73 is out of support; `npm audit` lists 16 advisories, in packages pulled in by the React Native CLI and Metro (build and dev-server tooling), not in the app's own runtime code | Planned upgrade to a supported React Native version, as its own PR with a Test Lab run |
-| Medium | Build | R8/ProGuard off for release, so the APK is larger and easier to read | Turn on `minifyEnabled` with keep rules, verified with a Test Lab run |
 | Medium | Privacy | `QUERY_ALL_PACKAGES` is broad; fine for sideloading, blocks a Play listing | Keep while APK-only; revisit if publishing on Play |
 | Low | UX | Block overlay colours are hard-coded and do not follow the Bold colour modes | Pass the mode colour to the service |
