@@ -34,6 +34,8 @@ import com.minimallauncher.service.Grayscale
 import com.minimallauncher.service.NotificationFilterService
 import com.minimallauncher.service.LauncherConfig
 import com.minimallauncher.security.PinSecurity
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class AppBlockerModule(reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
@@ -52,6 +54,13 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     }
 
     override fun getName(): String = "AppBlockerModule"
+
+    private val worker = Executors.newSingleThreadExecutor()
+
+    override fun invalidate() {
+        worker.shutdown()
+        super.invalidate()
+    }
 
     /** True only in the "full" build, whose manifest declares the helper services. */
     private fun helperFeatures(): Boolean = try {
@@ -454,6 +463,15 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     /** Resolves {package: ms in front since midnight}; empty without usage access. */
     @ReactMethod
     fun getUsageToday(promise: Promise) {
+        // Reads the whole day's events: off the thread all native modules share.
+        try {
+            worker.execute { readUsageToday(promise) }
+        } catch (e: RejectedExecutionException) {
+            promise.reject("ERR_USAGE", e)
+        }
+    }
+
+    private fun readUsageToday(promise: Promise) {
         try {
             val map = Arguments.createMap()
             if (usageStatsGranted()) {

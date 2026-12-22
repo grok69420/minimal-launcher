@@ -1,8 +1,20 @@
-import React, {useState, useEffect} from 'react';
+import React, {memo, useState, useEffect, useCallback, useRef} from 'react';
 import {Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetList, SheetRow} from './BottomSheet';
 import {useSheetColors, useSheetStyles} from '../utils/sheetTheme';
+
+// memo: ticking one app redraws only the rows whose tick changes.
+const PickRow = memo(function PickRow({pkg, name, on, mark, multi, onPress, checkStyle}) {
+  return (
+    <SheetRow
+      label={name}
+      onPress={() => onPress(pkg)}
+      accessibilityState={multi ? {checked: on} : {selected: on}}
+      right={on ? <Text style={checkStyle}>{mark}</Text> : null}
+    />
+  );
+});
 
 // Pick apps. Single mode: tapping an app picks it (noneLabel adds a row
 // for "no app"). Multi mode: tap to tick, then Done.
@@ -43,6 +55,13 @@ export default function AppPickerSheet({
     if (picked.includes(pkg)) setPicked(picked.filter(p => p !== pkg));
     else if (!full) setPicked([...picked, pkg]);
   };
+
+  // Always the newest choice handler, in a function that never changes.
+  const latestPress = useRef(null);
+  useEffect(() => {
+    latestPress.current = multi ? toggle : onPick;
+  });
+  const onRow = useCallback(pkg => latestPress.current(pkg), []);
 
   const close = () => {
     const changed = picked.length !== selected.length || picked.some((p, i) => p !== selected[i]);
@@ -89,18 +108,15 @@ export default function AppPickerSheet({
             ? picked.includes(item.packageName)
             : selected.includes(item.packageName);
           return (
-            <SheetRow
-              label={item.appName}
-              onPress={() => (multi ? toggle(item.packageName) : onPick(item.packageName))}
-              accessibilityState={multi ? {checked: on} : {selected: on}}
-              right={
-                on ? (
-                  // Where the order matters, show it.
-                  <Text style={styles.check}>
-                    {max ? picked.indexOf(item.packageName) + 1 : '✓'}
-                  </Text>
-                ) : null
-              }
+            <PickRow
+              pkg={item.packageName}
+              name={item.appName}
+              on={on}
+              // Where the order matters, show it.
+              mark={max ? picked.indexOf(item.packageName) + 1 : '✓'}
+              multi={multi}
+              onPress={onRow}
+              checkStyle={styles.check}
             />
           );
         }}

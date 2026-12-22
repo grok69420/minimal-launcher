@@ -8,13 +8,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import PressScale from '../components/PressScale';
-import {
-  getInstalledApps,
-  getBlockedApps,
-  launchApp,
-  openDefault,
-  lockScreen,
-} from '../utils/nativeApi';
+import {launchApp, openDefault, lockScreen} from '../utils/nativeApi';
+import {knownApps, knownBlocked, loadApps, loadBlocked} from '../utils/appList';
 import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import {reportTo} from '../utils/report';
 import {askAccessibility} from '../utils/disclosures';
@@ -66,8 +61,8 @@ export default function HomeScreen({
   // Who is moving the list by hand: 'home', 'list' or null.
   dragging,
 }) {
-  const [apps, setApps] = useState([]);
-  const [always, setBlocked] = useState([]);
+  const [apps, setApps] = useState(knownApps);
+  const [always, setBlocked] = useState(knownBlocked);
   const blocked = useMemo(() => blockedIn(always, settings, mode.key), [always, settings, mode.key]);
   const {state: blockingState} = useBlockingStatus(focusUntil);
   const needsSetup = ['missing', 'failed', 'unknown'].includes(blockingState);
@@ -83,9 +78,9 @@ export default function HomeScreen({
   };
 
   const refresh = useCallback(() => {
-    Promise.all([getInstalledApps(), getBlockedApps()])
+    Promise.all([loadApps(), loadBlocked()])
       .then(([list, blockedList]) => {
-        setApps(list.sort((a, b) => a.appName.localeCompare(b.appName)));
+        setApps(list);
         setBlocked(blockedList);
       })
       .catch(reportTo('home.apps'));
@@ -170,11 +165,10 @@ export default function HomeScreen({
   };
 
   const {hh, mm} = clockParts(now, settings.clock12);
-  const dateStr = now.toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
+  const dateStr = useMemo(
+    () => now.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long'}),
+    [now],
+  );
   const clock12 = settings.clock12;
   const timeNow = timeOfDay(now, clock12);
   const endsAt = focusUntil || (pickedNow(settings.pickedMode, now.getTime()) && settings.pickedMode.until);

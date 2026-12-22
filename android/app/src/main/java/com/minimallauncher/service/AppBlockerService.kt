@@ -16,6 +16,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
@@ -62,6 +63,12 @@ class AppBlockerService : Service() {
     }
 
     private lateinit var handler: Handler
+
+    // Asks Android which app is in front. That reads a minute of usage events,
+    // several times a second: on the main thread, which also draws the
+    // launcher, it made scrolling and animations skip.
+    private lateinit var usageThread: HandlerThread
+    private lateinit var usageHandler: Handler
     private lateinit var usageStatsManager: UsageStatsManager
     private lateinit var windowManager: WindowManager
     private var myPackageName: String = ""
@@ -73,14 +80,31 @@ class AppBlockerService : Service() {
     private val pollRunnable = object : Runnable {
         override fun run() {
             if (!polling) return
-            try {
-                checkAndBlock()
-            } catch (e: RuntimeException) {
-                // One bad tick (e.g. overlay permission revoked mid-use) must
-                // not stop blocking for good; try again on the next tick.
-            } finally {
-                if (polling) handler.postDelayed(this, POLL_INTERVAL_MS)
+            val round = pollRound
+            usageHandler.post {
+                val foreground = try {
+                    Result.success(getForegroundPackage())
+                } catch (e: RuntimeException) {
+                    Result.failure(e)
+                }
+                handler.post { finishPoll(round, foreground) }
             }
+        }
+    }
+
+    // Goes up whenever polling starts or stops, so an answer that was asked for
+    // before that is dropped and never leaves two polls running side by side.
+    private var pollRound = 0
+
+    private fun finishPoll(round: Int, foreground: Result<String?>) {
+        if (!polling || round != pollRound) return
+        try {
+            checkAndBlock(foreground.getOrThrow())
+        } catch (e: RuntimeException) {
+            // One bad tick (e.g. overlay permission revoked mid-use) must
+            // not stop blocking for good; try again on the next tick.
+        } finally {
+            if (polling) handler.postDelayed(pollRunnable, POLL_INTERVAL_MS)
         }
     }
 
@@ -99,6 +123,7 @@ class AppBlockerService : Service() {
 
     private fun startPolling() {
         polling = true
+        pollRound++
         // Check at once (screen on, unlock, service restart): the user may be
         // opening a blocked app right now.
         handler.removeCallbacks(pollRunnable)
@@ -107,12 +132,15 @@ class AppBlockerService : Service() {
 
     private fun stopPolling() {
         polling = false
+        pollRound++
         handler.removeCallbacks(pollRunnable)
     }
 
     override fun onCreate() {
         super.onCreate()
         handler = Handler(Looper.getMainLooper())
+        usageThread = HandlerThread("foreground-app").apply { start() }
+        usageHandler = Handler(usageThread.looper)
         usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         myPackageName = packageName
@@ -156,13 +184,12 @@ class AppBlockerService : Service() {
         "com.android.permissioncontroller",
     )
 
-    private fun checkAndBlock() {
+    private fun checkAndBlock(foregroundPackage: String?) {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         notifyFocusDone(prefs, now)
         val focusRunning = LauncherConfig.focusUntil(prefs) > now
         val config = LauncherConfig.read(prefs)
-        val foregroundPackage = getForegroundPackage()
         if (foregroundPackage != null && foregroundPackage !in passThrough) {
             applyGrayscale(config, foregroundPackage)
         }
@@ -305,6 +332,7 @@ class AppBlockerService : Service() {
     // its last resume therefore only counts as the foreground when no entry
     // without such a pause is left.
     private class Resumed(var count: Int, var since: Long, var pausedAt: Long = 0L)
+    // Everything from here to getForegroundPackage is used on usageThread only.
     private val resumed = HashMap<String, Resumed>()
     private var lastQueryEnd = 0L
     private var lastTop: String? = null
@@ -733,6 +761,7 @@ class AppBlockerService : Service() {
     override fun onDestroy() {
         isRunning = false
         stopPolling()
+        usageThread.quitSafely()
         if (receiverRegistered) {
             try {
                 unregisterReceiver(screenReceiver)
