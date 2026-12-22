@@ -96,7 +96,7 @@ jobs:
         env:
           CCACHE_COMPILERCHECK: content
           CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
-        run: ./gradlew --no-daemon --build-cache -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT -x lintVital$BTCAP
+        run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT -x lintVital$BTCAP
       - run: ccache --show-stats
       - uses: actions/upload-artifact@v4
         with:
