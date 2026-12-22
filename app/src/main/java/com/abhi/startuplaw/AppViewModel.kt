@@ -11,10 +11,14 @@ import com.abhi.startuplaw.data.Term
 import com.abhi.startuplaw.data.SearchIndex
 import com.abhi.startuplaw.data.Study
 import com.abhi.startuplaw.data.UpdateState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,7 +51,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var indexFor: Library? = null
     private var indexCache: SearchIndex? = null
-    fun index(lib: Library): SearchIndex = indexCache?.takeIf { indexFor === lib } ?: SearchIndex(lib).also { indexCache = it; indexFor = lib }
+    @Synchronized fun index(lib: Library): SearchIndex = indexCache?.takeIf { indexFor === lib } ?: SearchIndex(lib).also { indexCache = it; indexFor = lib }
+
+    init {
+        // Prepare search in the background, shortly after the first screen is up, so opening Search never waits for it.
+        viewModelScope.launch(Dispatchers.Default) {
+            library.filterNotNull().collectLatest { delay(800); index(it) }
+        }
+    }
 
     private var deckFor: Library? = null
     private var deckCache: List<Card> = emptyList()

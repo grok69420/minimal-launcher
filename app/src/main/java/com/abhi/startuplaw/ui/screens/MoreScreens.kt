@@ -88,7 +88,7 @@ fun UpdatesScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: ()
     // Mark as seen when leaving, so "new" badges stay visible while you read.
     DisposableEffect(Unit) { onDispose { vm.markUpdatesSeen(lib.latestUpdateDate) } }
     Screen(title = "Updates", hud = "Checked ${lib.meta.lastChecked}", onBack = back) {
-        items(lib.updatesSorted, key = { it.id }) { u ->
+        items(lib.updatesSorted, key = { it.id }, contentType = { "update" }) { u ->
             val fresh = u.date > seenAtOpen
             FrostCard(Modifier.fillMaxWidth().testTag("update_${u.id}"), accent = if (fresh) Ice.Amber else null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -165,8 +165,7 @@ fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () 
     var kindF by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingOnly by rememberSaveable { mutableStateOf(false) }
     var recent by rememberSaveable { mutableStateOf(false) }
-    val index = vm.index(lib)
-    val hits = remember(q, lib) { if (q.isBlank()) emptyList() else index.search(q, 40) }
+    val hits = remember(q, lib) { if (q.isBlank()) emptyList() else vm.index(lib).search(q, 40) }
     Screen(title = "Search", hud = "Whole library · works offline", onBack = back) {
         item(key = "field") { QueryField(q, { q = it }, "e.g. ESOP tax, Tiger Global, drag-along", {}, "search_field", autoFocus = true) }
         if (q.isBlank()) item(key = "sugg") {
@@ -192,7 +191,7 @@ fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () 
                 Column {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                         item(key = "k-all") { FilterPill("All types", kindF == null, { kindF = null }) }
-                        items(kinds, key = { "k-" + it.name }) { k ->
+                        items(kinds, key = { "k-" + it.name }, contentType = { "pill" }) { k ->
                             FilterPill("${k.label} · ${hits.count { it.kind == k }}", kindF == k.name, { kindF = if (kindF == k.name) null else k.name })
                         }
                     }
@@ -204,7 +203,7 @@ fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () 
             }
             item(key = "count") { Hud("${shown.size} of ${hits.size} matches", color = Ice.Dim) }
             if (shown.isEmpty()) item(key = "none") { EmptyNote(if (hits.isEmpty()) "No matches. Try fewer words, or ask the tutor." else "No matches with these filters. Clear a filter to see more.") }
-            items(shown, key = { it.kind.name + it.id }) { h -> HitCard(lib, h, go, Modifier.animateItem()) }
+            items(shown, key = { it.kind.name + it.id }, contentType = { "hit" }) { h -> HitCard(lib, h, go, Modifier.animateItem()) }
         }
     }
 }
@@ -253,7 +252,7 @@ fun TutorScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -
                 }
             }
             item(key = "nh") { Hud(if (answer.notes.isEmpty()) "Not covered in the library notes" else "From the library · ${answer.notes.size} notes", color = Ice.Dim) }
-            items(answer.notes, key = { "n-" + it.kind.name + it.id }) { h -> HitCard(lib, h, go, Modifier.animateItem()) }
+            items(answer.notes, key = { "n-" + it.kind.name + it.id }, contentType = { "hit" }) { h -> HitCard(lib, h, go, Modifier.animateItem()) }
         }
     }
 }
@@ -323,7 +322,7 @@ fun GlossaryScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
     val seen = lib.glossary.count { it.id in prog.terms }
     Screen(title = "Glossary", hud = "$seen of ${lib.glossary.size} looked up", onBack = back) {
         item(key = "field") { QueryField(q, { q = it }, "Find a word", {}, "glossary_field", autoFocus = false) }
-        items(terms, key = { it.id }) { t ->
+        items(terms, key = { it.id }, contentType = { "term" }) { t ->
             val got = t.id in prog.terms
             Row(
                 Modifier.animateItem().fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))

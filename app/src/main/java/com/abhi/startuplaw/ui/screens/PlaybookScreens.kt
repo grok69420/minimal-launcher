@@ -86,7 +86,7 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
             }
         }
         if (tab == 0) {
-            items(lib.storiesSorted, key = { "s-" + it.id }) { s ->
+            items(lib.storiesSorted, key = { "s-" + it.id }, contentType = { "story" }) { s ->
                 val studied = s.id in prog.stories
                 FrostCard(Modifier.animateItem().fillMaxWidth().testTag("story_${s.id}"), onClick = { go("story/${s.id}") }, accent = if (studied) Ice.Cyan else null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -115,7 +115,7 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
                     }
                 }
             }
-            items(lib.trapsSorted, key = { "t-" + it.id }) { t ->
+            items(lib.trapsSorted, key = { "t-" + it.id }, contentType = { "trap" }) { t ->
                 TrapCard(t, expanded = open == t.id, checked = t.id in prog.traps, onCheck = { vm.toggleTrap(t.id) }, modifier = Modifier.animateItem()) { open = if (open == t.id) null else t.id }
             }
         }
@@ -202,7 +202,7 @@ fun LoopholesScreen(lib: Library, focus: String?, back: () -> Unit) {
         if (i >= 0) state.scrollToItem(i)
     }
     Screen(title = "Loopholes", hud = "How gaps were used, then closed", onBack = back, state = state) {
-        items(lib.gapsSorted, key = { it.id }) { g -> GapCard(lib, g, open == g.id) { open = if (open == g.id) null else g.id } }
+        items(lib.gapsSorted, key = { it.id }, contentType = { "gap" }) { g -> GapCard(lib, g, open == g.id) { open = if (open == g.id) null else g.id } }
     }
 }
 

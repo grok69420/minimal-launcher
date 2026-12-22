@@ -265,7 +265,7 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
             val glow by animateFloatAsState(if (idx >= 0) 1f else 0f, tween(Motion.SHORT), label = "tabGlow")
             Box(Modifier.matchParentSize()) {
                 Box(
-                    Modifier.offset(x = x).width(slot).fillMaxHeight().graphicsLayer { alpha = glow }
+                    Modifier.offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) }.width(slot).fillMaxHeight().graphicsLayer { alpha = glow }
                         .clip(RoundedCornerShape(22.dp)).background(Ice.Cyan.copy(alpha = 0.14f))
                         .border(1.dp, Ice.Cyan.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
                 )

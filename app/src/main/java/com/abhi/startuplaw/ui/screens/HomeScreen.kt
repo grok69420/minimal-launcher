@@ -119,7 +119,7 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
             } else Row(Modifier.appear(), horizontalArrangement = gap) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
         }
         item(key = "volhead") { Hud("Volumes", color = Ice.Dim, modifier = Modifier.padding(top = 8.dp)) }
-        items(lib.modulesSorted, key = { "m-" + it.id }) { m ->
+        items(lib.modulesSorted, key = { "m-" + it.id }, contentType = { "volume" }) { m ->
             val ls = lib.lessonsByModule[m.id].orEmpty()
             val d = ls.count { it.id in prog.lessons }
             val color = Ice.volume[(m.order - 1).mod(Ice.volume.size)]

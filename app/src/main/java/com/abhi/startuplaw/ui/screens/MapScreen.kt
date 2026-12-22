@@ -128,7 +128,7 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
         } else item(key = "alldone") {
             FrostCard(Modifier.fillMaxWidth(), accent = Ice.Mint) { Text("Everything done. New items light up here as the library updates.", color = Ice.Frost) }
         }
-        items(bs, key = { "b-" + it.id }) { b ->
+        items(bs, key = { "b-" + it.id }, contentType = { "volume" }) { b ->
             val d = b.leaves.count { it.on }
             FrostCard(Modifier.fillMaxWidth().testTag("branch_${b.id}"), accent = b.color.copy(alpha = 0.6f)) {
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { go(b.route) }, verticalAlignment = Alignment.CenterVertically) {

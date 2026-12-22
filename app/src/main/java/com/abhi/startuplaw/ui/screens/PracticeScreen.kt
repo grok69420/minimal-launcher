@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -226,18 +227,20 @@ private fun Flashcards(vm: AppViewModel, lib: Library) {
         val held = remember { booleanArrayOf(false) }
         if (cid == s.let { deck.getOrNull(it.index)?.id }) held[0] = s.flipped
         val rot by animateFloatAsState(if (held[0]) 180f else 0f, tween(if (reduced) 0 else 420, easing = Motion.Emphasized), label = "flip")
+        // Changes once, half way through the turn; the turn itself runs without rebuilding the card.
+        val back by remember { derivedStateOf { rot > 90f } }
         Box(
             Modifier.fillMaxWidth().heightIn(min = 300.dp)
                 .graphicsLayer { rotationY = rot; cameraDistance = 14f * density }
                 .clip(CardShape)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Ice.GlassHi, Ice.Glass)))
-                .border(1.dp, if (rot > 90f) Ice.Cyan.copy(alpha = 0.6f) else Ice.Edge, CardShape)
+                .border(1.dp, if (back) Ice.Cyan.copy(alpha = 0.6f) else Ice.Edge, CardShape)
                 // A label for the action only, so screen readers still read the card's own text.
                 .clickable(role = Role.Button, onClickLabel = if (s.flipped) "Show the question" else "Show the answer") { vm.flip() }
                 .testTag("flashcard")
                 .padding(22.dp),
         ) {
-            if (rot <= 90f) {
+            if (!back) {
                 Column {
                     Hud("${card.kind.label} · ${lib.moduleTitle(card.module)}", color = Ice.Aurora, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(18.dp))

@@ -91,7 +91,13 @@ private fun Motes() {
     }
     var t by remember { mutableLongStateOf(0L) }
     // Infinite-animation frames: paused automatically by UI tests and when animations are off.
-    LaunchedEffect(Unit) { while (true) androidx.compose.animation.core.withInfiniteAnimationFrameMillis { t = it } }
+    // About 30 redraws a second: the drift is slow enough to look the same, at a fraction of the battery.
+    LaunchedEffect(Unit) {
+        while (true) {
+            androidx.compose.animation.core.withInfiniteAnimationFrameMillis { t = it }
+            kotlinx.coroutines.delay(28)
+        }
+    }
     Canvas(Modifier.fillMaxSize().graphicsLayer()) {
         val sec = t / 1000f
         motes.forEach { m ->

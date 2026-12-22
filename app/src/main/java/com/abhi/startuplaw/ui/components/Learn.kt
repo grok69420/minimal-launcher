@@ -47,7 +47,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -125,23 +125,32 @@ fun LawText(text: String, style: TextStyle, color: Color, modifier: Modifier = M
                 }
             }
             .pointerInput(text) { detectTapGestures(onTap = { hit(it) }, onLongPress = { hit(it) }) }
-            .drawBehind {
-                val l = layout ?: return@drawBehind
+            // Line positions are worked out once per text layout, not on every redraw.
+            .drawWithCache {
+                val l = layout
                 val dash = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.5.dp.toPx()))
-                fun underline(start: Int, end: Int, c: Color, fill: Boolean) {
-                    if (end <= start || end > l.layoutInput.text.length) return
+                val width = 1.2.dp.toPx(); val drop = 3.dp.toPx(); val pad = 2.dp.toPx(); val round = 4.dp.toPx()
+                fun eachLine(start: Int, end: Int, use: (line: Int, x1: Float, x2: Float) -> Unit) {
+                    if (l == null || end <= start || end > l.layoutInput.text.length) return
                     val first = l.getLineForOffset(start); val last = l.getLineForOffset(end - 1)
-                    for (line in first..last) {
-                        val x1 = if (line == first) l.getHorizontalPosition(start, true) else l.getLineLeft(line)
-                        val x2 = if (line == last) l.getHorizontalPosition(end, true) else l.getLineRight(line)
-                        if (fill) drawRoundRect(c, Offset(minOf(x1, x2) - 2.dp.toPx(), l.getLineTop(line)),
-                            androidx.compose.ui.geometry.Size(kotlin.math.abs(x2 - x1) + 4.dp.toPx(), l.getLineBottom(line) - l.getLineTop(line)),
-                            androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-                        else { val y = l.getLineBaseline(line) + 3.dp.toPx(); drawLine(c, Offset(x1, y), Offset(x2, y), 1.2.dp.toPx(), pathEffect = dash) }
-                    }
+                    for (line in first..last) use(line,
+                        if (line == first) l.getHorizontalPosition(start, true) else l.getLineLeft(line),
+                        if (line == last) l.getHorizontalPosition(end, true) else l.getLineRight(line))
                 }
-                flash?.let { underline(it.first, it.last + 1, tint.copy(alpha = 0.22f), true) }
-                marked.forEach { underline(it.start, it.end, tint.copy(alpha = 0.55f), false) }
+                val lines = ArrayList<Pair<Offset, Offset>>(marked.size)
+                marked.forEach { m ->
+                    eachLine(m.start, m.end) { line, x1, x2 -> val y = l!!.getLineBaseline(line) + drop; lines += Offset(x1, y) to Offset(x2, y) }
+                }
+                onDrawBehind {
+                    flash?.let { f ->
+                        eachLine(f.first, f.last + 1) { line, x1, x2 ->
+                            drawRoundRect(tint.copy(alpha = 0.22f), Offset(minOf(x1, x2) - pad, l!!.getLineTop(line)),
+                                androidx.compose.ui.geometry.Size(kotlin.math.abs(x2 - x1) + pad * 2, l.getLineBottom(line) - l.getLineTop(line)),
+                                androidx.compose.ui.geometry.CornerRadius(round))
+                        }
+                    }
+                    lines.forEach { (a, b) -> drawLine(tint.copy(alpha = 0.55f), a, b, width, pathEffect = dash) }
+                }
             },
         style = style, color = color, onTextLayout = { layout = it },
     )

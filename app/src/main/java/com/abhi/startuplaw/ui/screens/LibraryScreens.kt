@@ -69,7 +69,7 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
         item(key = "head") {
             Text(m.blurb, style = MaterialTheme.typography.bodyLarge, color = Ice.Mist, modifier = Modifier.padding(vertical = 6.dp))
         }
-        itemsIndexed(lessons, key = { _, l -> l.id }) { i, l ->
+        itemsIndexed(lessons, key = { _, l -> l.id }, contentType = { _, _ -> "lesson" }) { i, l ->
             val done = l.id in prog.lessons
             FrostCard(Modifier.fillMaxWidth().testTag("lesson_${l.id}"), onClick = { go("lesson/${l.id}") }, accent = if (done) color else null) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -90,7 +90,7 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
         }
         if (cases.isNotEmpty()) {
             item(key = "caseshead") { Hud("Cases in this volume · ${cases.size}", color = Ice.Dim, modifier = Modifier.padding(top = 12.dp)) }
-            itemsIndexed(cases, key = { _, c -> "c-" + c.id }) { _, c ->
+            itemsIndexed(cases, key = { _, c -> "c-" + c.id }, contentType = { _, _ -> "case" }) { _, c ->
                 FrostCard(Modifier.fillMaxWidth(), onClick = { go("case/${c.id}") }) {
                     SplitRow({ m ->
                         Column(m) {

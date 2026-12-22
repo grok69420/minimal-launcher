@@ -47,7 +47,7 @@ import com.abhi.startuplaw.ui.theme.Ice
 fun ModuleFilter(lib: Library, selected: String?, onSelect: (String?) -> Unit, only: Set<String>? = null) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         item(key = "all") { FilterPill("All", selected == null, { onSelect(null) }) }
-        items(lib.modulesSorted.filter { only == null || it.id in only }, key = { it.id }) { m ->
+        items(lib.modulesSorted.filter { only == null || it.id in only }, key = { it.id }, contentType = { "pill" }) { m ->
             FilterPill("${m.vol} · ${m.title.substringBefore(',').substringBefore(':').substringBefore(" &")}", selected == m.id, { onSelect(m.id) })
         }
     }
@@ -64,14 +64,14 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
         item(key = "status") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                 item(key = "any") { FilterPill("Any status", kind == null, { kindKey = null }) }
-                items(StatusKind.entries.toList(), key = { it.key }) { k ->
+                items(StatusKind.entries.toList(), key = { it.key }, contentType = { "pill" }) { k ->
                     val n = lib.cases.count { it.kind == k }
                     FilterPill("${k.label} · $n", kind == k, { kindKey = if (kind == k) null else k.key })
                 }
             }
         }
         if (list.isEmpty()) item(key = "empty") { EmptyNote(if (kind != null) "No ${kind.label.lowercase()} cases here." else "No cases in this volume yet.") }
-        items(list, key = { it.id }) { c ->
+        items(list, key = { it.id }, contentType = { "case" }) { c ->
             FrostCard(Modifier.animateItem().fillMaxWidth().testTag("case_${c.id}"), onClick = { go("case/${c.id}") }) {
                 SplitRow({ Hud("${c.year} · ${c.court}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = it) }) {
                     Pill(c.kind.label, statusColor(c.kind.label))
