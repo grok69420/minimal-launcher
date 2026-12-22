@@ -6,6 +6,7 @@ Google Drive > Keep One Person > Finished  finished videos appear here
 Steps: 1 your video (+ photos) -> 2 who to keep (skipped when photos work) -> 3 check
 scenes -> working (live view) -> done. Unfinished videos can be continued later."""
 import os
+import secrets
 import subprocess
 import sys
 import threading
@@ -33,6 +34,7 @@ LEGACY_JOBS = os.path.join(os.path.dirname(DRIVE_ROOT), "KeepOnePerson")
 FILLS = ["Fast - done in about 15 minutes",
          "Better - the film painter on every 3rd frame (far fewer left-over people in crowds); takes about 6x longer",
          "Film quality - the film painter on every frame; takes much longer"]
+APP_USER = "me"  # sign-in name of the app (the password is set in launch_options)
 MODES = ["Keep one person - remove everyone else", "Remove some people - keep everyone else"]
 GREEN, RED = np.array([0, 220, 0]), np.array([0, 0, 235])
 FB_KINDS = {"A person is still here": "person", "Smudged or blurry here": "smudge",
@@ -99,6 +101,23 @@ def job_choices():
 def auto_preset(seconds):
     """Best for videos up to 3 minutes, Balanced (faster) for longer ones."""
     return "Best" if seconds <= 180 else "Balanced"
+
+
+def launch_options(password=""):
+    """Settings for demo.launch(). The app has a public gradio.live link, so it always asks for a
+    password, and only the app's own folders are served - never the rest of Google Drive.
+    An empty password gives a new random one for this run."""
+    pw = (password or os.environ.get("KOP_PASSWORD") or "").strip()
+    if not pw:
+        pw = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(10))
+        print(f"\U0001f511 To open the app, sign in with   username: {APP_USER}   password: {pw}",
+              flush=True)
+    else:
+        print(f"\U0001f511 To open the app, sign in with   username: {APP_USER}   and your own password",
+              flush=True)
+    return dict(share=True, debug=True, css=CSS, auth=(APP_USER, pw),
+                auth_message="The username and password are shown in Colab, just above the app.",
+                allowed_paths=[CACHE, DRIVE_ROOT, LEGACY_JOBS])
 
 
 def fb_dir():
@@ -912,4 +931,4 @@ with gr.Blocks(title="Keep One Person") as demo:
     new_btn.click(on_restart, None, [state, vid_in, photos_in, resume_box, resume_dd] + steps)
 
 if __name__ == "__main__":
-    demo.queue().launch(share=True, debug=True, css=CSS, allowed_paths=[CACHE, DRIVE_ROOT])
+    demo.queue().launch(**launch_options())
