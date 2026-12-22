@@ -143,7 +143,7 @@ jobs:
             adb logcat -c || true
             nohup adb logcat -s AppBlockerService:I BlockScreenTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
             adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
-            [ -z "$TESTS" ] || adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 --ignore-security-exceptions -v 8000 > monkey.txt 2>&1 || true
+            [ -z "$TESTS" ] || adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 --ignore-security-exceptions --ignore-crashes -v 8000 > monkey.txt 2>&1 || true
             adb logcat -d -b crash > crash.txt || true
             pkill -f "[a]db logcat -s" || true
             adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true

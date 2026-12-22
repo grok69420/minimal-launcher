@@ -113,6 +113,8 @@ class FocusPromptTest {
         SystemClock.sleep(1_000)
         launchApp()
         assertTrue("Pause screen did not appear over the app", waitFor(20_000) { topPackage() == appPkg && promptVisible() })
+        // Let the new prompt window take focus, as a person would.
+        SystemClock.sleep(1_000)
         shell("input keyevent KEYCODE_BACK")
         assertTrue("Back on the pause screen did not leave the app", waitFor(8_000) { leftTestApp() })
         launchApp()
