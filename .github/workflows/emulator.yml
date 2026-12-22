@@ -4,8 +4,26 @@ name: Emulator phones
 # Android emulators on GitHub's own runners, so they don't depend on the
 # Firebase Test Lab quota.
 on:
+  # Runs only the tests for the files a pull request changes: see
+  # .github/scripts/plan_device_tests.py.
   pull_request:
-    paths: [App.js, index.js, 'src/**', 'android/**', package-lock.json, .github/workflows/emulator.yml]
+    paths:
+      - App.js
+      - index.js
+      - 'src/**'
+      - 'android/**'
+      - package-lock.json
+      - .github/workflows/emulator.yml
+      - .github/scripts/run_device_tests.sh
+      - .github/scripts/plan_device_tests.py
+      - '!**/__tests__/**'
+      - '!android/app/src/test/**'
+      - '!**/*.md'
+  # Builds without testing. New pull requests can only reuse build work that
+  # was saved on the main branch.
+  push:
+    branches: [claude/festive-knuth-hdck3r]
+    paths: ['android/**', package-lock.json, .github/workflows/emulator.yml]
   workflow_dispatch:
     inputs:
       build:
@@ -29,6 +47,7 @@ env:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   group: emulator-${{ github.ref }}
@@ -36,36 +55,27 @@ concurrency:
 
 jobs:
   plan:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      # Each phone's tests are split over emulators that run at the same time.
-      # "rest" takes every test the others don't name, so new tests always run.
-      # Text size, small size and landscape are about layout, not the Android
-      # version, so only the oldest and newest phone walk those tours.
-      - name: Split the tests over emulators
+      - uses: actions/checkout@v4
+      - name: Pick the tests and split them over emulators
         id: plan
         env:
           TESTS: ${{ inputs.tests }}
-          PHONES: ${{ inputs.phones || '[{"api":29,"profile":"Nexus 5"},{"api":31,"profile":"pixel_4"},{"api":33,"profile":"pixel_6"},{"api":34,"profile":"pixel_7_pro"},{"api":35,"profile":"pixel_8"}]' }}
+          PHONES: ${{ inputs.phones }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          matrix=$(jq -cn --argjson phones "$PHONES" --arg tests "$TESTS" '
-            "com.minimallauncher.ui.ScreenTourTest" as $tour
-            | "com.minimallauncher.service.BlockScreenTest,com.minimallauncher.service.FocusPromptTest,com.minimallauncher.service.HelperFeaturesTest" as $blocking
-            | [$phones[] | . as $p
-              | if $tests != "" then {part: "chosen", args: "-e class \($tests)"}
-                else
-                  {part: "blocking", args: "-e class \($blocking)"},
-                  {part: "rest", args: "-e notClass \($blocking),\($tour)#doubleSizeText,\($tour)#smallPhone,\($tour)#landscape"},
-                  (if $p.api == 29 or $p.api == 35 then
-                    {part: "large-text", args: "-e class \($tour)#doubleSizeText"},
-                    {part: "small", args: "-e class \($tour)#smallPhone"},
-                    {part: "landscape", args: "-e class \($tour)#landscape"}
-                  else empty end)
-                end
-              | $p + .]')
+          files=
+          if [ -n "$PR" ]; then
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+          fi
+          matrix=$(python3 .github/scripts/plan_device_tests.py <<< "$files")
+          jq -r '.[] | "API \(.api) \(.part)"' <<< "$matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
