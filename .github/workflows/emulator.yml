@@ -94,7 +94,7 @@ jobs:
             adb install -r -g "$(find apks -name app-$BT.apk)"
             adb install -r "$(find apks -name app-$BT-androidTest.apk)"
             adb logcat -c || true
-            nohup adb logcat -s AppBlockerService:I BlockScreenTest:I > blocker.txt 2>&1 &
+            nohup adb logcat -s AppBlockerService:I BlockScreenTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
             adb shell am instrument -w -r $([ -z "$TESTS" ] || echo "-e class $TESTS") com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
             [ -z "$TESTS" ] || adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 --ignore-security-exceptions -v 8000 > monkey.txt 2>&1 || true
             adb logcat -d -b crash > crash.txt || true
