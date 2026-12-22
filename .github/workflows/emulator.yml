@@ -13,6 +13,14 @@ on:
         type: choice
         options: [release, full]
         default: full
+      tests:
+        description: Only these test classes (com.minimallauncher.ui.ScreenTourTest). Adds a random-tap run. Empty runs all.
+        type: string
+        default: ''
+      phones:
+        description: 'Only these phones, as JSON: [{"api":35,"profile":"pixel_8"}]. Empty uses all five.'
+        type: string
+        default: ''
 
 env:
   BT: ${{ inputs.build || 'full' }}
@@ -59,12 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {api: 29, profile: Nexus 5}
-          - {api: 31, profile: pixel_4}
-          - {api: 33, profile: pixel_6}
-          - {api: 34, profile: pixel_7_pro}
-          - {api: 35, profile: pixel_8}
+        include: ${{ fromJSON(inputs.phones || '[{"api":29,"profile":"Nexus 5"},{"api":31,"profile":"pixel_4"},{"api":33,"profile":"pixel_6"},{"api":34,"profile":"pixel_7_pro"},{"api":35,"profile":"pixel_8"}]') }}
     name: API ${{ matrix.api }} ${{ matrix.profile }}
     steps:
       - uses: actions/download-artifact@v4
@@ -77,6 +80,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run device tests
+        env:
+          TESTS: ${{ inputs.tests }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -90,7 +95,8 @@ jobs:
             adb install -r "$(find apks -name app-$BT-androidTest.apk)"
             adb logcat -c || true
             nohup adb logcat -s AppBlockerService:I BlockScreenTest:I > blocker.txt 2>&1 &
-            adb shell am instrument -w -r com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+            adb shell am instrument -w -r $([ -z "$TESTS" ] || echo "-e class $TESTS") com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+            [ -z "$TESTS" ] || adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 --ignore-security-exceptions -v 8000 > monkey.txt 2>&1 || true
             adb logcat -d -b crash > crash.txt || true
             pkill -f "[a]db logcat -s" || true
             adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
@@ -103,5 +109,6 @@ jobs:
             result.txt
             crash.txt
             blocker.txt
+            monkey.txt
             qa
           retention-days: 7
