@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: startup-law-content
@@ -15,10 +15,13 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # updates the startup-law-content release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Build and validate the library
         run: |
@@ -33,6 +36,7 @@ jobs:
           [ -n "$KEYSTORE_BASE64" ] || { echo "::error::signing key secret missing"; exit 1; }
           umask 077
           K="$RUNNER_TEMP/k"; mkdir -p "$K"
+          trap 'rm -rf "$K"' EXIT
           echo "$KEYSTORE_BASE64" | base64 -d > "$K/release.jks"
           keytool -importkeystore -noprompt -srckeystore "$K/release.jks" -srcstorepass startuplaw -srcalias startuplaw \
             -destkeystore "$K/k.p12" -deststoretype PKCS12 -deststorepass startuplaw -destkeypass startuplaw >/dev/null 2>&1
@@ -48,21 +52,19 @@ jobs:
           python3 -c "import json;print(json.load(open('out/content.json'))['rev'])" > out/content.rev
           ls -l out/
           echo "cert sha256: $(openssl x509 -in "$K/cert.pem" -noout -fingerprint -sha256)"
-          rm -rf "$K"
 
+      # content.rev goes up last: phones read it first to decide whether to download.
       - name: Publish for the app to download
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: startup-law-content
-          name: Startup Law Library – content
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
-          files: |
-            out/content.json
-            out/content.json.sig
-            out/content.json.gz
-            out/content.rev
-          body: |
-            Signed library content downloaded by the Startup Law app when online.
-            Built from ${{ github.sha }}. Do not edit by hand: change content.json or add a file in patches/ on the startup-law-content branch.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: startup-law-content
+        run: |
+          cat > notes.md <<EOF
+          Signed library content downloaded by the Startup Law app when online.
+          Built from $GITHUB_SHA. Do not edit by hand: change content.json or add a file in patches/ on the startup-law-content branch.
+          EOF
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "$TAG" --notes ""
+          gh release upload "$TAG" out/content.json out/content.json.sig out/content.json.gz --clobber
+          gh release upload "$TAG" out/content.rev --clobber
+          gh release edit "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "Startup Law Library – content" --notes-file notes.md
