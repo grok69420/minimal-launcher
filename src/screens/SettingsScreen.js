@@ -401,7 +401,7 @@ export default function SettingsScreen({
           }}
         />
       ) : null}
-      <UsageSheet visible={open === 'usage'} apps={named} onClose={() => setOpen(null)} />
+      <UsageSheet visible={open === 'usage'} apps={named} navigate={navigate} onClose={() => setOpen(null)} />
       <ChoiceSheet
         visible={!!choice}
         title={choice ? choice.title : ''}

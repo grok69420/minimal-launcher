@@ -1,13 +1,13 @@
 import React, {useEffect, useState} from 'react';
 import {View, Text, StyleSheet} from 'react-native';
 import BottomSheet, {SheetRow} from './BottomSheet';
-import {getUsageToday, hasUsageStatsPermission, openUsageStatsSettings} from '../utils/nativeApi';
+import {getUsageToday, hasUsageStatsPermission} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import {useSheetStyles} from '../utils/sheetTheme';
 import {duration, usageRows} from '../utils/usage';
 
 // Time spent in each app since midnight, longest first.
-export default function UsageSheet({visible, apps, onClose}) {
+export default function UsageSheet({visible, apps, navigate, onClose}) {
   const styles = useSheetStyles(makeStyles);
   const [allowed, setAllowed] = useState(true);
   const [usage, setUsage] = useState(null);
@@ -33,7 +33,8 @@ export default function UsageSheet({visible, apps, onClose}) {
           label="Allow usage access"
           onPress={() => {
             onClose();
-            openUsageStatsSettings().catch(reportTo('usage.settings'));
+            // That screen also helps when Android refuses the access.
+            navigate('permissions');
           }}
         />
       ) : null}
