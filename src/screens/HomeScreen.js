@@ -32,6 +32,9 @@ export function openRole(pkg, kind) {
   return p.catch(reportTo(`home.${kind}`));
 }
 
+// Movement (points) before a touch on home counts as a swipe.
+const SWIPE_START = 15;
+
 // Which way a finished swipe went, or null.
 export function swipeDirection(dx, dy) {
   if (Math.abs(dy) >= Math.abs(dx)) {
@@ -114,25 +117,41 @@ export default function HomeScreen({
   const listY = drawerY || ownY;
   const dragsList = settings.swipeUp !== 'web';
   const vertical = useSharedValue(false);
+  // Where the finger landed, and how far it had moved when the swipe was
+  // recognised: the translations below only count from there.
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const leadX = useSharedValue(0);
+  const leadY = useSharedValue(0);
   const target = settings.swipeUp === 'search' ? 'search' : 'drawer';
   const pan = usePanGesture({
-    minDistance: 15,
+    minDistance: SWIPE_START,
+    onBegin: e => {
+      'worklet';
+      startX.value = e.absoluteX;
+      startY.value = e.absoluteY;
+    },
     onActivate: e => {
       'worklet';
-      vertical.value = Math.abs(e.translationY) >= Math.abs(e.translationX);
+      leadX.value = e.absoluteX - startX.value;
+      leadY.value = e.absoluteY - startY.value;
+      vertical.value = Math.abs(leadY.value) >= Math.abs(leadX.value);
     },
     onUpdate: e => {
       'worklet';
       if (dragsList && vertical.value) {
-        listY.value = Math.min(height, Math.max(0, height + e.translationY));
+        const dy = leadY.value + e.translationY + SWIPE_START;
+        listY.value = Math.min(height, Math.max(0, height + dy));
         if (dragging) dragging.value = 'home';
       }
     },
     onDeactivate: e => {
       'worklet';
+      const dx = leadX.value + e.translationX;
+      const dy = leadY.value + e.translationY;
       if (dragsList && vertical.value) {
         const spring = {...PANEL_SPRING, velocity: e.velocityY};
-        if (!e.canceled && shouldFinish(-e.translationY, -e.velocityY, height)) {
+        if (!e.canceled && shouldFinish(-dy, -e.velocityY, height)) {
           listY.value = withSpring(0, spring, done => {
             if (dragging) dragging.value = null;
             if (done) scheduleOnRN(navigate, target);
@@ -144,7 +163,7 @@ export default function HomeScreen({
         }
         return;
       }
-      if (!e.canceled) scheduleOnRN(onSwipe, e.translationX, e.translationY);
+      if (!e.canceled) scheduleOnRN(onSwipe, dx, dy);
     },
   });
 
