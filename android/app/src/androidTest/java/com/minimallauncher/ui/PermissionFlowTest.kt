@@ -88,10 +88,13 @@ class PermissionFlowTest {
     }
 
     private fun backToLauncher() {
-        waitUntil("Back never reached the launcher") {
+        waitUntil("Back never reached the launcher", 20_000) {
             if (ui.rootInActiveWindow?.packageName == pkg) return@waitUntil true
             shell("input keyevent KEYCODE_BACK")
-            SystemClock.sleep(1_000)
+            // Settings can take a while to go away. A second Back would then
+            // reach the launcher and leave its Permissions screen.
+            val end = SystemClock.uptimeMillis() + 4_000
+            while (ui.rootInActiveWindow?.packageName != pkg && SystemClock.uptimeMillis() < end) SystemClock.sleep(200)
             false
         }
     }

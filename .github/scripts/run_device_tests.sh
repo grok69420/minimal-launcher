@@ -6,6 +6,8 @@ set -uo pipefail
 
 # A slow emulator can show "Pixel Launcher isn't responding" over the app.
 adb shell settings put global hide_error_dialogs 1
+# Android explains full screen once, in a window that covers the app and takes its taps.
+adb shell settings put secure immersive_mode_confirmations confirmed
 
 runs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 id=
@@ -34,6 +36,12 @@ if [ "$PART" = permissions ] || [[ "$TESTS" == *PermissionFlowTest* ]]; then gra
 # shellcheck disable=SC2086  # empty when nothing is granted
 adb install -r $grant "$apk"
 adb install -r "$(find apks -name "app-$BT-androidTest.apk")"
+# The setting above can't take away a pop-up that came before it. Stopping the
+# app it is about does.
+adb logcat -d -b events -s am_anr | grep -o 'am_anr.*' | cut -d, -f3 | sort -u | while read -r frozen; do
+  echo "Froze before the tests, stopping it: $frozen"
+  adb shell am force-stop "$frozen" < /dev/null
+done || true
 adb logcat -c || true
 adb logcat -s AppBlockerService:I BlockScreenTest:I ScreenTourTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
 logs=$!

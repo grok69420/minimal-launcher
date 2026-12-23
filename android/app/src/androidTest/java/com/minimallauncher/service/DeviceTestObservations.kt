@@ -1,9 +1,15 @@
 package com.minimallauncher.service
 
+import android.app.Instrumentation
 import android.app.UiAutomation
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.io.File
 
 private val foregroundPackagePattern = Regex("""\bu\d+ ([\w.]+)/""")
@@ -45,6 +51,32 @@ internal fun saveDeviceScreenshot(ui: UiAutomation, context: Context, tag: Strin
             screenshot.recycle()
         }
     }.onFailure { Log.w(tag, "Could not save a failure screenshot", it) }
+}
+
+/** One step of a finger: a MotionEvent action, where, and how long after the first step. */
+internal class Touch(val action: Int, val x: Float, val y: Float, val atMs: Long)
+
+/**
+ * Gives touches straight to the app's window, with exact times. Android's
+ * injectInputEvent waits up to 5 seconds, before a finger goes down and after it
+ * lifts, for every window animation on the phone to end. A double tap then
+ * arrives as two single taps, whatever its "sync" argument says.
+ */
+internal fun touchApp(instrumentation: Instrumentation, vararg touches: Touch) {
+    val start = SystemClock.uptimeMillis()
+    var down = start
+    for (touch in touches) {
+        val at = start + touch.atMs
+        if (touch.action == MotionEvent.ACTION_DOWN) down = at
+        SystemClock.sleep(maxOf(0, at - SystemClock.uptimeMillis()))
+        val event = MotionEvent.obtain(down, at, touch.action, touch.x, touch.y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        instrumentation.runOnMainSync {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+                .dispatchTouchEvent(event)
+        }
+        event.recycle()
+    }
 }
 
 /** Marks the phone as set up, so the first-run guide stays out of the way. */
