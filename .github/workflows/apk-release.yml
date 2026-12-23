@@ -54,7 +54,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-arm-${{ matrix.type }}-${{ hashFiles('package-lock.json') }}
+          key: ccache-arm-${{ matrix.type }}-2-${{ hashFiles('package-lock.json') }}
           restore-keys: ccache-arm-${{ matrix.type }}-
       - run: sudo apt-get install -y --no-install-recommends ccache
       # Results of the other build steps, saved again when native code changes.
@@ -74,32 +74,20 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           CCACHE_COMPILERCHECK: content
           CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
-          # Reanimated's precompiled header differs in every build. With this, its
-          # build compares what the header contains instead.
+          # Without these, only the app's own C++ goes through ccache, not the
+          # much larger Reanimated and Worklets.
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          # Reanimated's build then compares what its precompiled header contains.
           CCACHE_PCH_EXTSUM: true
+          CCACHE_LOGFILE: /tmp/cc.log
         # Expo builds reached versionCode 24; start well above so these install over them.
         run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PversionCode=$((1000 + GITHUB_RUN_NUMBER)) ${{ matrix.task }}
       - run: ccache --show-stats
-      - name: TEMPORARY second C++ build, to see what is not reused
-        if: matrix.type == 'release'
-        env:
-          CCACHE_COMPILERCHECK: content
-          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
-          CCACHE_PCH_EXTSUM: true
-        run: |
-          ccache --get-config pch_external_checksum
-          npm ci
-          rm -rf android/app/.cxx android/app/build
-          ccache -z
-          export CCACHE_LOGFILE=/tmp/cc.log
-          cd android
-          ./gradlew --no-daemon --parallel -PreactNativeArchitectures=arm64-v8a :react-native-worklets:externalNativeBuildRelease :react-native-reanimated:externalNativeBuildRelease
-          ccache --show-stats
-          grep -oE "Result: .*|Did not find .*|No .* in .*|.* is too new.*|Disabling .*" /tmp/cc.log | sort | uniq -c | sort -rn | head -40
+      # TEMPORARY
       - uses: actions/upload-artifact@v4
-        if: matrix.type == 'release'
         with:
-          name: ccache-log
+          name: ccache-log-${{ matrix.type }}
           path: /tmp/cc.log
       - name: Collect the APK
         run: |
