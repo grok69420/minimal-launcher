@@ -15,13 +15,21 @@ permissions:
   contents: write
 
 concurrency:
-  group: apk-release
+  group: apk-release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Each APK gets its own machine, so neither waits for the other.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { type: release, task: assembleRelease, apk: MinimalLauncher.apk }
+          - { type: full, task: assembleFull, apk: MinimalLauncher-full.apk }
+    name: ${{ matrix.apk }}
     env:
       HAS_KEY: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
     steps:
@@ -41,24 +49,48 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      # Reanimated and friends compile a lot of C++ that only changes with
+      # their version: keep the compiled objects between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-arm-${{ matrix.type }}-2-${{ hashFiles('package-lock.json') }}
+          restore-keys: ccache-arm-${{ matrix.type }}-
+      - run: sudo apt-get install -y --no-install-recommends ccache
+      # Results of the other build steps, saved again when native code changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-arm-${{ matrix.type }}-${{ hashFiles('android/**', 'package-lock.json') }}
+          restore-keys: gradle-arm-${{ matrix.type }}-
       - name: Write keystore
         run: echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
-      - name: Build main and full APKs
+      - name: Build the APK
         working-directory: android
         env:
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          # Without these, only the app's own C++ goes through ccache, not the
+          # much larger Reanimated and Worklets.
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          # Reanimated's build then compares what its precompiled header contains.
+          CCACHE_PCH_EXTSUM: true
         # Expo builds reached versionCode 24; start well above so these install over them.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PversionCode=$((1000 + GITHUB_RUN_NUMBER)) assembleRelease assembleFull
-      - name: Collect APKs
+        run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PversionCode=$((1000 + GITHUB_RUN_NUMBER)) ${{ matrix.task }}
+      - run: ccache --show-stats
+      - name: Collect the APK
         run: |
           mkdir out
-          cp android/app/build/outputs/apk/release/app-release.apk out/MinimalLauncher.apk
-          cp android/app/build/outputs/apk/full/app-full.apk out/MinimalLauncher-full.apk
+          cp android/app/build/outputs/apk/${{ matrix.type }}/app-${{ matrix.type }}.apk out/${{ matrix.apk }}
           rm -f "$RUNNER_TEMP/release.keystore"
+      # A run started by hand on another branch only builds.
       - name: Publish to the launcher-latest release
+        if: github.ref_name == github.event.repository.default_branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -71,10 +103,10 @@ jobs:
           gh release upload launcher-latest out/*.apk --clobber
       - uses: actions/upload-artifact@v4
         with:
-          name: apks
+          name: apk-${{ matrix.type }}
           path: out/*.apk
       # Maps line numbers in crash reports back to the source.
       - uses: actions/upload-artifact@v4
         with:
-          name: r8-mapping
+          name: r8-mapping-${{ matrix.type }}
           path: android/app/build/outputs/mapping/*/mapping.txt
