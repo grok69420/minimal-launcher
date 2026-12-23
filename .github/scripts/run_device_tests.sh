@@ -6,6 +6,8 @@ set -uo pipefail
 
 # A slow emulator can show "Pixel Launcher isn't responding" over the app.
 adb shell settings put global hide_error_dialogs 1
+# Android explains full screen once, in a window that covers the app and takes its taps.
+adb shell settings put secure immersive_mode_confirmations confirmed
 
 runs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 id=
