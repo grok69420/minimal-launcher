@@ -3,6 +3,7 @@ package com.minimallauncher.ui
 import android.app.Activity
 import android.app.Instrumentation.ActivityMonitor
 import android.app.Instrumentation.ActivityResult
+import android.app.NotificationManager
 import android.app.UiAutomation
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -15,7 +16,6 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
-import androidx.core.app.NotificationManagerCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.minimallauncher.service.saveDeviceScreenshot
 import com.minimallauncher.service.skipGuide
@@ -67,20 +67,20 @@ class PermissionFlowTest {
     }
 
     /** Prefers what is on screen: the hidden app list has a "Settings" too. */
-    private fun find(vararg labels: String): AccessibilityNodeInfo? {
-        val matches = nodes().filter { node ->
-            val label = (node.contentDescription ?: node.text)?.toString()?.trim().orEmpty()
-            labels.any { label.startsWith(it, ignoreCase = true) }
-        }
-        return matches.firstOrNull { it.isVisibleToUser } ?: matches.firstOrNull()
-    }
+    private fun findAll(vararg labels: String) = nodes().filter { node ->
+        val label = (node.contentDescription ?: node.text)?.toString()?.trim().orEmpty()
+        labels.any { label.startsWith(it, ignoreCase = true) }
+    }.sortedByDescending { it.isVisibleToUser }
+
+    private fun find(vararg labels: String) = findAll(*labels).firstOrNull()
 
     /** Clicks the control with one of these labels, or the row around it. */
     private fun click(vararg labels: String) {
         waitUntil("No ${labels.joinToString(" or ")}") {
-            var node = find(*labels)
-            while (node != null && !node.isClickable) node = node.parent
-            node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            // Skips plain text: "Allowing … may reduce battery life" is above "Allow".
+            findAll(*labels).firstNotNullOfOrNull { match ->
+                generateSequence(match) { it.parent }.firstOrNull { it.isClickable }
+            }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         }
         SystemClock.sleep(1_000)
         saveDeviceScreenshot(ui, context, "permissions", "%02d_%s".format(shot++, labels[0].filter(Char::isLetterOrDigit)))
@@ -196,7 +196,7 @@ class PermissionFlowTest {
     @Test
     @SdkSuppress(minSdkVersion = 33)
     fun refusedNotificationsOpenTheirSettings() {
-        val allowed = { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+        val allowed = { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }
         assertTrue("Install the app without -g for this test", !allowed())
         openPermissions()
         repeat(2) {
