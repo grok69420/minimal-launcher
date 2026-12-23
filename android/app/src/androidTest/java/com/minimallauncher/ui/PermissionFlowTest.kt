@@ -186,12 +186,12 @@ class PermissionFlowTest {
     }
 
     /**
-     * run_device_tests.sh installs the app the way a browser or a store does
-     * and says which: only the browser's install may be refused.
+     * run_device_tests.sh installs the app the way a browser does, then
+     * unlocks it and updates it the same way: only the first may be refused.
      */
     @Test
     @SdkSuppress(minSdkVersion = 35)
-    fun onlyBrowserInstallsAreRefused() {
+    fun unlockSurvivesBrowserUpdates() {
         val source = InstrumentationRegistry.getArguments().getString("installSource")
         assumeTrue("Only runs when the script picks an install source", source != null)
         openPermissions()
@@ -201,7 +201,7 @@ class PermissionFlowTest {
             click("Close", "OK")
             assertTrue("Android did not refuse a browser install", !usageAccess())
         } else {
-            waitUntil("Android refused a $source install") { usageAccess() }
+            waitUntil("Android refused an app that was unlocked before the update") { usageAccess() }
         }
     }
 

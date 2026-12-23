@@ -51,7 +51,7 @@ jobs:
           key: ccache-arm-${{ hashFiles('package-lock.json') }}
           restore-keys: ccache-arm-
       - run: sudo apt-get install -y --no-install-recommends ccache
-      - name: Unit tests, both release APKs and the Play bundle
+      - name: Unit tests and both release APKs
         working-directory: android
         # Pull requests build for 64-bit phones only; releases (apk-release.yml)
         # also cover 32-bit ones. The device tests are compiled by emulator.yml.
@@ -60,7 +60,7 @@ jobs:
           CCACHE_COMPILERCHECK: content
           CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
           ABIS: ${{ github.event_name == 'pull_request' && 'arm64-v8a' || 'armeabi-v7a,arm64-v8a' }}
-        run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=$ABIS testDebugUnitTest assembleRelease assembleFull bundleRelease
+        run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=$ABIS testDebugUnitTest assembleRelease assembleFull
       - run: ccache --show-stats
       # Play Protect blocks browser installs of apps that declare an
       # accessibility service or notification listener. Only "full" may.

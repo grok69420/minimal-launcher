@@ -98,9 +98,9 @@ export function UnlockHelp({mode}) {
       </Text>
       <Text style={styles.cardDesc}>1. Tap Grant on Usage Access and try the switch. Close the message Android shows.</Text>
       <Text style={styles.cardDesc}>
-        2. Open App info, tap ⋮ at the top, then “Allow restricted settings”. On some phones it is at the bottom of the page.
+        2. Tap Open App info below and stay on that page: the option isn’t under Permissions. Tap ⋮ in the top right corner, then “Allow restricted settings”. If there is no ⋮, look at the bottom of the page.
       </Text>
-      <Text style={styles.cardDesc}>3. Come back here and tap Grant again.</Text>
+      <Text style={styles.cardDesc}>3. Come back here and tap Grant again. Updates keep it unlocked.</Text>
       <View style={styles.testActions}>
         <PressScale
           style={styles.grantBtn}
