@@ -21,6 +21,7 @@ import com.minimallauncher.service.saveDeviceScreenshot
 import com.minimallauncher.service.skipGuide
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -182,6 +183,26 @@ class PermissionFlowTest {
         click("Grant Usage Access")
         click("Permit usage access", "Allow usage")
         waitUntil("Usage access is still refused") { usageAccess() }
+    }
+
+    /**
+     * run_device_tests.sh installs the app the way a browser or a store does
+     * and says which: only the browser's install may be refused.
+     */
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun onlyBrowserInstallsAreRefused() {
+        val source = InstrumentationRegistry.getArguments().getString("installSource")
+        assumeTrue("Only runs when the script picks an install source", source != null)
+        openPermissions()
+        click("Grant Usage Access")
+        click("Permit usage access", "Allow usage")
+        if (source == "browser") {
+            click("Close", "OK")
+            assertTrue("Android did not refuse a browser install", !usageAccess())
+        } else {
+            waitUntil("Android refused a $source install") { usageAccess() }
+        }
     }
 
     @Test

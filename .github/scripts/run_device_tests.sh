@@ -64,6 +64,33 @@ if [ "$PART" = permissions ]; then
   echo "After an update: $updated (process $before, then $after)" | tee -a result.txt
 fi
 
+# Android 15 locks usage access for apps from a browser, but not for apps from a
+# store. Installs the app both ways to prove it. An app that was unlocked once
+# must also stay unlocked when a later update comes from a browser.
+sources=ok
+check_source() {
+  adb shell am instrument -w -r -e installSource "$1" \
+    -e class com.minimallauncher.ui.PermissionFlowTest#onlyBrowserInstallsAreRefused \
+    com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner > source.txt
+  if ! grep -q "OK (1 test)" source.txt; then sources="Usage access after a $1 install was not as expected."; cat source.txt; fi
+  echo "Installed from: $1, $(grep -E "^OK|^Tests run" source.txt || echo "no result")" | tee -a result.txt
+}
+if [ "$PART" = permissions ] && [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 35 ]; then
+  # 4 and 2 are PackageInstaller's PACKAGE_SOURCE_DOWNLOADED_FILE and
+  # PACKAGE_SOURCE_STORE. The installer has to be an app that came with the
+  # phone, like Play is on a real one.
+  adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
+  adb uninstall com.minimallauncher
+  adb install -i com.android.settings --package-source 4 "$apk"
+  check_source browser
+  adb shell appops set com.minimallauncher ACCESS_RESTRICTED_SETTINGS allow
+  adb install -r -i com.android.settings --package-source 4 "$apk"
+  check_source unlocked
+  adb uninstall com.minimallauncher
+  adb install -i com.android.settings --package-source 2 "$apk"
+  check_source store
+fi
+
 if [ -n "$TESTS" ]; then
   adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 \
     --ignore-security-exceptions --ignore-crashes -v 8000 > monkey.txt 2>&1 || true
@@ -75,6 +102,7 @@ adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
 
 failed=0
 if [ "$updated" != ok ]; then echo "::error::$updated"; failed=1; fi
+if [ "$sources" != ok ]; then echo "::error::$sources"; failed=1; fi
 if grep "Process: com.minimallauncher" crash.txt; then echo "::error::The app crashed."; failed=1; fi
 if grep "com.minimallauncher" anr.txt; then echo "::error::The app froze."; failed=1; fi
 if grep -q "FAILURES!!!" result.txt || ! grep -q "OK (" result.txt; then failed=1; fi

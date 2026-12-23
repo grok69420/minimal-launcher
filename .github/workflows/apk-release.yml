@@ -1,9 +1,10 @@
 name: GitHub APK build
 
-# Builds both APKs on GitHub (no Expo build quota) and puts them on the
+# Builds both APKs and the Play Store bundle on GitHub (no Expo build quota) and puts them on the
 # "launcher-latest" release, so the newest ones are always at:
 #   https://github.com/grok69420/minimal-launcher/releases/download/launcher-latest/MinimalLauncher.apk
 #   https://github.com/grok69420/minimal-launcher/releases/download/launcher-latest/MinimalLauncher-full.apk
+#   https://github.com/grok69420/minimal-launcher/releases/download/launcher-latest/MinimalLauncher.aab (Play Console upload)
 # Signed with the same key as the Expo builds, so they install over them.
 
 on:
@@ -43,7 +44,7 @@ jobs:
       - run: npm ci
       - name: Write keystore
         run: echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
-      - name: Build main and full APKs
+      - name: Build main and full APKs and the Play bundle
         working-directory: android
         env:
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
@@ -51,28 +52,29 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         # Expo builds reached versionCode 24; start well above so these install over them.
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PversionCode=$((1000 + GITHUB_RUN_NUMBER)) assembleRelease assembleFull
-      - name: Collect APKs
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PversionCode=$((1000 + GITHUB_RUN_NUMBER)) assembleRelease assembleFull bundleRelease
+      - name: Collect the builds
         run: |
           mkdir out
           cp android/app/build/outputs/apk/release/app-release.apk out/MinimalLauncher.apk
           cp android/app/build/outputs/apk/full/app-full.apk out/MinimalLauncher-full.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/MinimalLauncher.aab
           rm -f "$RUNNER_TEMP/release.keystore"
       - name: Publish to the launcher-latest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). MinimalLauncher.apk installs from the browser. MinimalLauncher-full.apk adds the focus helper and notification filter; install it with adb install."
+          notes="Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). MinimalLauncher.apk installs from the browser. MinimalLauncher-full.apk adds the focus helper and notification filter; install it with adb install. MinimalLauncher.aab is for the Play Console."
           if gh release view launcher-latest >/dev/null 2>&1; then
             gh release edit launcher-latest --target "$GITHUB_SHA" --notes "$notes"
           else
             gh release create launcher-latest --target "$GITHUB_SHA" --title "Minimal Launcher (latest)" --notes "$notes" --latest=false
           fi
-          gh release upload launcher-latest out/*.apk --clobber
+          gh release upload launcher-latest out/* --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: apks
-          path: out/*.apk
+          path: out/*
       # Maps line numbers in crash reports back to the source.
       - uses: actions/upload-artifact@v4
         with:
