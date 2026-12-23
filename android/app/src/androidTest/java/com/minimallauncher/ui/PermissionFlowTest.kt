@@ -53,9 +53,13 @@ class PermissionFlowTest {
         }
     }
 
-    private fun find(vararg labels: String) = nodes().firstOrNull { node ->
-        val label = (node.contentDescription ?: node.text)?.toString()?.trim().orEmpty()
-        labels.any { label.startsWith(it, ignoreCase = true) }
+    /** Prefers what is on screen: the hidden app list has a "Settings" too. */
+    private fun find(vararg labels: String): AccessibilityNodeInfo? {
+        val matches = nodes().filter { node ->
+            val label = (node.contentDescription ?: node.text)?.toString()?.trim().orEmpty()
+            labels.any { label.startsWith(it, ignoreCase = true) }
+        }
+        return matches.firstOrNull { it.isVisibleToUser } ?: matches.firstOrNull()
     }
 
     /** Clicks the control with one of these labels, or the row around it. */
@@ -91,8 +95,10 @@ class PermissionFlowTest {
 
     @Before
     fun setUp() {
-        shell("appops set $pkg GET_USAGE_STATS default")
-        shell("appops set $pkg SYSTEM_ALERT_WINDOW default")
+        // Not "default": the tests install with -g, which grants the
+        // permissions behind both, and "default" then means allowed.
+        shell("appops set $pkg GET_USAGE_STATS ignore")
+        shell("appops set $pkg SYSTEM_ALERT_WINDOW ignore")
         prefs.edit().clear().commit()
         skipGuide(context)
     }
