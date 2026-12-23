@@ -3,6 +3,7 @@ package com.minimallauncher.ui
 import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -10,7 +11,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.rules.TestName
+import com.minimallauncher.service.Touch
 import com.minimallauncher.service.skipGuide
+import com.minimallauncher.service.touchApp
 import com.minimallauncher.service.saveDeviceScreenshot
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -122,6 +125,33 @@ class DrawerGestureTest {
         openList()
         swipe(w / 2, 0.45, 0.95)
         check("Swipe down on the list at its top did not close it", waitFor(4_000) { !listOpen() })
+    }
+
+    /** A busy phone can hand over a whole swipe as one movement, just before the finger lifts. */
+    private fun swipeInOneStep(y1: Double, y2: Double) {
+        val x = w / 2f
+        touchApp(
+            instrumentation,
+            Touch(MotionEvent.ACTION_DOWN, x, (h * y1).toFloat(), 0),
+            Touch(MotionEvent.ACTION_MOVE, x, (h * y2).toFloat(), 200),
+            Touch(MotionEvent.ACTION_UP, x, (h * y2).toFloat(), 300),
+        )
+        SystemClock.sleep(900)
+    }
+
+    @Test
+    fun swipesInOneStepOpenAndClose() {
+        swipeInOneStep(0.8, 0.2)
+        check("A swipe up in one step did not open the list", waitFor(4_000) { listOpen() })
+        swipeInOneStep(0.08, 0.75)
+        check("A swipe down in one step did not close the list", waitFor(4_000) { !listOpen() })
+    }
+
+    @Test
+    fun swipeRightOpensThePhone() {
+        val y = h / 2
+        shell("input swipe ${w * 3 / 10} $y ${w * 9 / 10} $y 300")
+        check("Swipe right on home did not open the phone app", waitFor(8_000) { ui.rootInActiveWindow?.packageName?.let { it != pkg } == true })
     }
 
     @Test

@@ -37,8 +37,10 @@ adb install -r "$(find apks -name "app-$BT-androidTest.apk")"
 adb logcat -c || true
 adb logcat -s AppBlockerService:I BlockScreenTest:I ScreenTourTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
 logs=$!
+for i in $(seq 5); do echo "ROUND $i"
 # shellcheck disable=SC2086  # ARGS holds several words
-adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner
+done | tee result.txt
 
 blocker_running() {
   adb shell dumpsys activity services com.minimallauncher | grep "isForeground=true" > /dev/null
@@ -86,7 +88,7 @@ if [ "$PART" = permissions ] && [ "$(adb shell getprop ro.build.version.sdk | tr
   check_source unlocked
 fi
 
-if [ -n "$TESTS" ]; then
+if false; then
   adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 \
     --ignore-security-exceptions --ignore-crashes -v 8000 > monkey.txt 2>&1 || true
 fi

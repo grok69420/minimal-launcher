@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
-import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -214,18 +213,13 @@ class HelperFeaturesTest {
 
     // ---- Double tap to lock on the home screen ----
 
-    // Doesn't wait for the app to finish with each event: on a slow emulator that
-    // wait can run to its 5 second limit, so two taps are never a double tap.
-    private fun tap(x: Float, y: Float) {
-        val down = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
-            e.source = InputDevice.SOURCE_TOUCHSCREEN
-            ui.injectInputEvent(e, false)
-            e.recycle()
-            if (action == MotionEvent.ACTION_DOWN) SystemClock.sleep(40)
-        }
-    }
+    private fun doubleTap(x: Float, y: Float) = touchApp(
+        instrumentation,
+        Touch(MotionEvent.ACTION_DOWN, x, y, 0),
+        Touch(MotionEvent.ACTION_UP, x, y, 40),
+        Touch(MotionEvent.ACTION_DOWN, x, y, 160),
+        Touch(MotionEvent.ACTION_UP, x, y, 200),
+    )
 
     /** A point on the home screen that no button, clock or app name covers. */
     private fun emptySpot(): Pair<Float, Float> {
@@ -272,9 +266,7 @@ class HelperFeaturesTest {
         var y = 0f
         for (attempt in 1..3) {
             emptySpot().let { x = it.first; y = it.second }
-            tap(x, y)
-            SystemClock.sleep(120)
-            tap(x, y)
+            doubleTap(x, y)
             locked = waitFor(5_000) { !screenOn() }
             if (locked) break
         }
