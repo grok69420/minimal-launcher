@@ -69,13 +69,14 @@
                 android:value="Blocks apps the user chose to block while focus mode is on" />
         </service>
 
-        <!-- Auto-start blocking service after device reboot -->
+        <!-- Restart the blocking service after a reboot or an app update -->
         <receiver
             android:name=".service.BootReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

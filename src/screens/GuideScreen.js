@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {BackHandler, View, Text, ScrollView, StyleSheet, useWindowDimensions} from 'react-native';
 import PressScale from '../components/PressScale';
 import AppPickerSheet from '../components/AppPickerSheet';
-import {PERMISSIONS, PermissionCard} from './PermissionsScreen';
+import {PERMISSIONS, PermissionCard, UnlockHelp, needsUnlockHelp} from './PermissionsScreen';
 import useBlockingStatus from '../utils/useBlockingStatus';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
@@ -44,6 +44,7 @@ export default function GuideScreen({mode, onDone}) {
   const [picked, setPicked] = useState([]);
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState('');
+  const [tried, setTried] = useState([]);
   const step = STEPS[at];
   // Sideways there is little height: the buttons share one row.
   const {width, height} = useWindowDimensions();
@@ -111,9 +112,13 @@ export default function GuideScreen({mode, onDone}) {
                 permission={p}
                 granted={!!permissions[p.key]}
                 mode={mode}
+                onGrant={key => setTried(old => [...old, key])}
               />
             ))
           : null}
+        {step.permissions?.includes('usageStats') && needsUnlockHelp(permissions, tried) ? (
+          <UnlockHelp mode={mode} />
+        ) : null}
         {step.apps ? (
           <>
             <Text style={styles.names}>

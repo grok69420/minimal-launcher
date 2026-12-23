@@ -23,6 +23,7 @@ import {
   openUsageStatsSettings,
   openOverlaySettings,
   openHomeSettings,
+  openAppInfo,
   requestIgnoreBatteryOptimization,
   requestNotificationPermission,
 } from '../utils/nativeApi';
@@ -52,14 +53,14 @@ export const PERMISSIONS = [
   {
     key: 'batteryOptIgnored',
     title: 'Ignore Battery Optimization',
-    desc: 'Stops Android from killing the blocker in the background.',
+    desc: 'Stops Android from closing the blocker in the background to save power.',
     required: false,
     open: requestIgnoreBatteryOptimization,
   },
   {
     key: 'notifications',
     title: 'Notifications',
-    desc: 'Shows the quiet focus-mode status notification.',
+    desc: 'Shows that blocking is running, and tells you when a focus session ends.',
     required: false,
     open: requestNotificationPermission,
   },
@@ -72,8 +73,48 @@ const TEST_MESSAGES = {
   missed: 'The block screen didn’t appear. Review the permissions below and run the check again.',
 };
 
+const RESTRICTED = ['usageStats', 'overlay'];
+
+// Android 15+ answers "App was denied access" for these two when the app was
+// installed from a browser or file. Android won't say whether the lock is
+// still on, so this goes away once one of them is granted, and comes back for
+// one that was tried and is still missing.
+export function needsUnlockHelp(permissions, tried) {
+  if (!permissions.mayBeRestricted) return false;
+  const missing = RESTRICTED.filter(key => !permissions[key]);
+  return missing.length === RESTRICTED.length || missing.some(key => tried.includes(key));
+}
+
+// The steps that lift the lock. The option in App info only exists after
+// Android has refused once, so the first step can't be skipped.
+export function UnlockHelp({mode}) {
+  const colors = useMemo(() => panelColors(mode), [mode]);
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.testCard}>
+      <Text style={styles.cardTitle}>If Android says “App was denied access”</Text>
+      <Text style={styles.cardDesc}>
+        Android locks usage access and display over other apps for apps installed from a browser or file. You unlock it once:
+      </Text>
+      <Text style={styles.cardDesc}>1. Tap Grant on Usage Access and try the switch. Close the message Android shows.</Text>
+      <Text style={styles.cardDesc}>
+        2. Open App info, tap ⋮ at the top, then “Allow restricted settings”. On some phones it is at the bottom of the page.
+      </Text>
+      <Text style={styles.cardDesc}>3. Come back here and tap Grant again.</Text>
+      <View style={styles.testActions}>
+        <PressScale
+          style={styles.grantBtn}
+          accessibilityRole="button"
+          onPress={() => openAppInfo().catch(reportTo('permissions.appInfo'))}>
+          <Text style={styles.grantBtnText}>Open App info</Text>
+        </PressScale>
+      </View>
+    </View>
+  );
+}
+
 // One permission with its Grant button; the first-run guide shows them too.
-export function PermissionCard({permission: p, granted, mode}) {
+export function PermissionCard({permission: p, granted, mode, onGrant}) {
   const colors = useMemo(() => panelColors(mode), [mode]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -99,7 +140,10 @@ export function PermissionCard({permission: p, granted, mode}) {
           style={styles.grantBtn}
           accessibilityRole="button"
           accessibilityLabel={`Grant ${p.title}`}
-          onPress={() => p.open().catch(reportTo('permissions'))}>
+          onPress={() => {
+            onGrant?.(p.key);
+            p.open().catch(reportTo('permissions'));
+          }}>
           <Text style={styles.grantBtnText}>Grant</Text>
         </PressScale>
       )}
@@ -114,6 +158,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
   const [testApps, setTestApps] = useState(null);
   const [loading, setLoading] = useState(false);
   const [launching, setLaunching] = useState(false);
+  const [tried, setTried] = useState([]);
   const active = state === 'active';
 
   const chooseTestApp = async () => {
@@ -211,8 +256,15 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
             </PressScale>
           ) : null}
 
+          {needsUnlockHelp(permissions, tried) ? <UnlockHelp mode={mode} /> : null}
           {PERMISSIONS.map(p => (
-            <PermissionCard key={p.key} permission={p} granted={!!permissions[p.key]} mode={mode} />
+            <PermissionCard
+              key={p.key}
+              permission={p}
+              granted={!!permissions[p.key]}
+              mode={mode}
+              onGrant={key => setTried(old => [...old, key])}
+            />
           ))}
 
           <Text style={styles.footnote}>

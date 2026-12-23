@@ -1,13 +1,17 @@
 package com.minimallauncher.modules
 
+import android.app.Activity
 import android.app.AppOpsManager
 import android.app.SearchManager
 import android.app.TimePickerDialog
+import android.app.role.RoleManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -19,8 +23,10 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -50,6 +56,12 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val PIN_RESET_KEY = "pinReset"
         const val SETTING_PREFIX = "setting."
         const val ERR_STRICT = "ERR_STRICT"
+        private const val NOTIFICATIONS_ASKED_KEY = "notificationsAsked"
+        private const val NOTIFICATIONS_REQUEST = 1001
+        private const val HOME_ROLE_REQUEST = 1002
+        // Android closes the home app question at once when it was told not to
+        // ask again. Nobody answers it this fast.
+        private const val UNASKED_MS = 700L
         const val STRICT_MESSAGE = "Blocking can't be loosened until strict mode or the focus timer ends."
     }
 
@@ -57,7 +69,26 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
 
     private val worker = Executors.newSingleThreadExecutor()
 
+    private var homeRoleAskedAt = 0L
+
+    private val activityListener = object : BaseActivityEventListener() {
+        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+            if (requestCode != HOME_ROLE_REQUEST || resultCode == Activity.RESULT_OK) return
+            if (SystemClock.uptimeMillis() - homeRoleAskedAt > UNASKED_MS) return
+            try {
+                launchIntent(Intent(Settings.ACTION_HOME_SETTINGS))
+            } catch (_: ActivityNotFoundException) {
+                // This phone has no home app settings.
+            }
+        }
+    }
+
+    init {
+        reactContext.addActivityEventListener(activityListener)
+    }
+
     override fun invalidate() {
+        reactApplicationContext.removeActivityEventListener(activityListener)
         worker.shutdown()
         super.invalidate()
     }
@@ -88,6 +119,22 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             reactApplicationContext.startActivity(intent)
         }
+    }
+
+    private fun packageUri(): Uri = Uri.parse("package:${reactApplicationContext.packageName}")
+
+    /** Opens the first of these screens that this phone has. */
+    private fun launchFirst(vararg intents: Intent) {
+        for (intent in intents.dropLast(1)) {
+            try {
+                launchIntent(intent)
+                return
+            } catch (_: ActivityNotFoundException) {
+            } catch (_: SecurityException) {
+                // Some phones keep the screen for one app to themselves.
+            }
+        }
+        launchIntent(intents.last())
     }
 
     // ---- Blocklist --------------------------------------------------------
@@ -167,13 +214,20 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     // ---- Permission: Usage Access ----------------------------------------
 
     private fun usageStatsGranted(): Boolean {
-        val appOps = reactApplicationContext
-            .getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        val mode = appOps.checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            android.os.Process.myUid(),
-            reactApplicationContext.packageName
-        )
+        val context = reactApplicationContext
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val uid = android.os.Process.myUid()
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, context.packageName)
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, uid, context.packageName)
+        }
+        // "Default" leaves the answer to the permission itself.
+        if (mode == AppOpsManager.MODE_DEFAULT) {
+            return context.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
+                PackageManager.PERMISSION_GRANTED
+        }
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
@@ -185,7 +239,11 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun openUsageStatsSettings(promise: Promise) {
         try {
-            launchIntent(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            // Straight to this app's switch; older phones only have the list.
+            launchFirst(
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, packageUri()),
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
+            )
             promise.resolve(null)
         } catch (e: Exception) {
             promise.reject("ERR_SETTINGS", e)
@@ -210,29 +268,49 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun openOverlaySettings(promise: Promise) {
         try {
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:${reactApplicationContext.packageName}")
+            launchFirst(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri()),
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
             )
-            launchIntent(intent)
             promise.resolve(null)
         } catch (e: Exception) {
             promise.reject("ERR_SETTINGS", e)
         }
     }
 
-    // ---- Permission: Notifications (Android 13+) -------------------------
+    // ---- Restricted settings (Android 15+) ---------------------------------
 
-    private fun notificationsGranted(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                reactApplicationContext,
-                android.Manifest.permission.POST_NOTIFICATIONS
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        } else {
-            true
+    /**
+     * Android 15 and newer refuse usage access and display over other apps to
+     * apps that didn't come from a store, until the user picks "Allow
+     * restricted settings" in App info. Android doesn't tell an app whether
+     * that was done, only where the app came from.
+     */
+    private fun mayBeRestricted(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
+        return try {
+            val context = reactApplicationContext
+            context.packageManager.getInstallSourceInfo(context.packageName).packageSource !=
+                PackageInstaller.PACKAGE_SOURCE_STORE
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
         }
     }
+
+    @ReactMethod
+    fun openAppInfo(promise: Promise) {
+        try {
+            launchIntent(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()))
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject("ERR_SETTINGS", e)
+        }
+    }
+
+    // ---- Permission: Notifications -----------------------------------------
+
+    private fun notificationsGranted(): Boolean =
+        NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
 
     @ReactMethod
     fun hasNotificationPermission(promise: Promise) {
@@ -242,24 +320,36 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun requestNotificationPermission(promise: Promise) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val activity = reactApplicationContext.currentActivity
-                if (activity != null) {
-                    ActivityCompat.requestPermissions(
-                        activity,
-                        arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
-                        1001
-                    )
-                } else {
-                    // No activity — open the app's notification settings instead.
-                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, reactApplicationContext.packageName)
-                    launchIntent(intent)
-                }
+            val permission = android.Manifest.permission.POST_NOTIFICATIONS
+            val activity = reactApplicationContext.currentActivity
+            // After two refusals Android ignores the request without a word.
+            val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                activity != null &&
+                ContextCompat.checkSelfPermission(activity, permission) != PackageManager.PERMISSION_GRANTED &&
+                (!prefs().getBoolean(NOTIFICATIONS_ASKED_KEY, false) ||
+                    ActivityCompat.shouldShowRequestPermissionRationale(activity, permission))
+            if (canAsk) {
+                prefs().edit().putBoolean(NOTIFICATIONS_ASKED_KEY, true).apply()
+                ActivityCompat.requestPermissions(activity!!, arrayOf(permission), NOTIFICATIONS_REQUEST)
+            } else {
+                openNotificationSettings()
             }
             promise.resolve(null)
         } catch (e: Exception) {
             promise.reject("ERR_NOTIF", e)
+        }
+    }
+
+    private fun openNotificationSettings() {
+        val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            launchFirst(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, reactApplicationContext.packageName),
+                appInfo,
+            )
+        } else {
+            launchIntent(appInfo)
         }
     }
 
@@ -284,11 +374,10 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun requestIgnoreBatteryOptimization(promise: Promise) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val intent = Intent(
-                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:${reactApplicationContext.packageName}")
+                launchFirst(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri()),
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
                 )
-                launchIntent(intent)
             }
             promise.resolve(null)
         } catch (e: Exception) {
@@ -313,14 +402,27 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     @ReactMethod
     fun openHomeSettings(promise: Promise) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                launchIntent(Intent(Settings.ACTION_HOME_SETTINGS))
-            } else {
-                launchIntent(Intent(Settings.ACTION_SETTINGS))
+            if (!askForHomeRole()) {
+                launchFirst(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS))
             }
             promise.resolve(null)
         } catch (e: Exception) {
             promise.reject("ERR_SETTINGS", e)
+        }
+    }
+
+    /** Android 10+: one question on top of the launcher instead of a settings list. */
+    private fun askForHomeRole(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        val activity = reactApplicationContext.currentActivity ?: return false
+        val roles = activity.getSystemService(RoleManager::class.java) ?: return false
+        if (!roles.isRoleAvailable(RoleManager.ROLE_HOME) || roles.isRoleHeld(RoleManager.ROLE_HOME)) return false
+        return try {
+            homeRoleAskedAt = SystemClock.uptimeMillis()
+            activity.startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), HOME_ROLE_REQUEST)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
         }
     }
 
@@ -332,6 +434,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             putBoolean("usageStats", usageStatsGranted())
             putBoolean("focusRunning", LauncherConfig.focusUntil(prefs()) > System.currentTimeMillis())
             putBoolean("overlay", overlayGranted())
+            putBoolean("mayBeRestricted", mayBeRestricted())
             putBoolean("notifications", notificationsGranted())
             putBoolean("batteryOptIgnored", batteryOptIgnored())
             putBoolean("defaultLauncher", defaultLauncherGranted())

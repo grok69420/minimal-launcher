@@ -32,6 +32,9 @@ export const openUsageStatsSettings = () => AppBlockerModule.openUsageStatsSetti
 export const hasOverlayPermission = () => AppBlockerModule.hasOverlayPermission();
 export const openOverlaySettings = () => AppBlockerModule.openOverlaySettings();
 
+// App info, where Android 15+ keeps "Allow restricted settings".
+export const openAppInfo = () => AppBlockerModule.openAppInfo();
+
 export const hasNotificationPermission = () => AppBlockerModule.hasNotificationPermission();
 export const requestNotificationPermission = () => AppBlockerModule.requestNotificationPermission();
 

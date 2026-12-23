@@ -35,6 +35,12 @@ An Android home screen that keeps the phone calm: a big clock, a few apps by nam
 
 Blocking needs usage access and "display over other apps". Notification access, the accessibility helper and the grayscale grant are only needed for the features above that use them.
 
+Android 15 and newer refuse both blocking permissions ("App was denied access") to apps installed from a browser or file. After Android has refused once, open Settings > Apps > Minimal Launcher, tap ⋮ and choose "Allow restricted settings", then grant them again. The permission screens in the app show these steps. If your phone has no such option, a computer can lift the lock:
+
+```sh
+adb shell appops set com.minimallauncher ACCESS_RESTRICTED_SETTINGS allow
+```
+
 ## Installing
 
 There are two builds of the same app:
