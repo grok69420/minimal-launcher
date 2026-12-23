@@ -26,13 +26,44 @@ for try in 1 2 3 4 5 6; do
 done
 
 set -e
-adb install -r -g "$(find apks -name "app-$BT.apk")"
+apk=$(find apks -name "app-$BT.apk")
+# The permission tests answer Android's own questions, so nothing is granted for
+# them. Every other test grants what it needs.
+grant=-g
+if [ "$PART" = permissions ] || [[ "$TESTS" == *PermissionFlowTest* ]]; then grant=; fi
+# shellcheck disable=SC2086  # empty when nothing is granted
+adb install -r $grant "$apk"
 adb install -r "$(find apks -name "app-$BT-androidTest.apk")"
 adb logcat -c || true
 adb logcat -s AppBlockerService:I BlockScreenTest:I ScreenTourTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
 logs=$!
 # shellcheck disable=SC2086  # ARGS holds several words
 adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+
+blocker_running() {
+  adb shell dumpsys activity services com.minimallauncher | grep "isForeground=true" > /dev/null
+}
+wait_for_blocker() {
+  for _ in $(seq 30); do blocker_running && return; sleep 2; done
+  return 1
+}
+updated=ok
+if [ "$PART" = permissions ]; then
+  # Updating kills the app, so this can't be a test inside it. Nothing opens the
+  # launcher after the update: blocking has to come back by itself.
+  adb shell am start -W -n com.minimallauncher/.MainActivity
+  wait_for_blocker || updated="The blocker was not running before the update."
+  before=$(adb shell pidof com.minimallauncher || true)
+  adb shell input keyevent KEYCODE_HOME
+  adb install -r "$apk"
+  if [ "$updated" = ok ]; then
+    wait_for_blocker || updated="Blocking did not restart after an app update."
+  fi
+  after=$(adb shell pidof com.minimallauncher || true)
+  if [ "$updated" = ok ] && [ "$before" = "$after" ]; then updated="The update did not stop the app, so nothing was tested."; fi
+  echo "After an update: $updated (process $before, then $after)" | tee -a result.txt
+fi
+
 if [ -n "$TESTS" ]; then
   adb shell monkey -p com.minimallauncher -s 42 --throttle 60 --pct-syskeys 0 \
     --ignore-security-exceptions --ignore-crashes -v 8000 > monkey.txt 2>&1 || true
@@ -43,6 +74,7 @@ kill "$logs" || true
 adb pull /sdcard/Android/data/com.minimallauncher/files/qa qa || true
 
 failed=0
+if [ "$updated" != ok ]; then echo "::error::$updated"; failed=1; fi
 if grep "Process: com.minimallauncher" crash.txt; then echo "::error::The app crashed."; failed=1; fi
 if grep "com.minimallauncher" anr.txt; then echo "::error::The app froze."; failed=1; fi
 if grep -q "FAILURES!!!" result.txt || ! grep -q "OK (" result.txt; then failed=1; fi

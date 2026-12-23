@@ -1,10 +1,18 @@
 package com.minimallauncher.ui
 
+import android.app.Activity
+import android.app.Instrumentation.ActivityMonitor
+import android.app.Instrumentation.ActivityResult
+import android.app.NotificationManager
 import android.app.UiAutomation
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -17,7 +25,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Grants permissions the way a person does, through Android's own screens. */
+/**
+ * Grants permissions the way a person does, through Android's own screens.
+ * Needs a phone where notifications were never allowed or refused, so
+ * run_device_tests.sh installs the app without "-g" for this class.
+ */
 @RunWith(AndroidJUnit4::class)
 class PermissionFlowTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -26,6 +38,7 @@ class PermissionFlowTest {
     private val pkg = context.packageName
     private val prefs = context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE)
     private var shot = 0
+    private var monitor: ActivityMonitor? = null
 
     private fun shell(cmd: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(cmd)).bufferedReader().use { it.readText() }
@@ -54,20 +67,20 @@ class PermissionFlowTest {
     }
 
     /** Prefers what is on screen: the hidden app list has a "Settings" too. */
-    private fun find(vararg labels: String): AccessibilityNodeInfo? {
-        val matches = nodes().filter { node ->
-            val label = (node.contentDescription ?: node.text)?.toString()?.trim().orEmpty()
-            labels.any { label.startsWith(it, ignoreCase = true) }
-        }
-        return matches.firstOrNull { it.isVisibleToUser } ?: matches.firstOrNull()
-    }
+    private fun findAll(vararg labels: String) = nodes().filter { node ->
+        val label = (node.contentDescription ?: node.text)?.toString()?.trim().orEmpty()
+        labels.any { label.startsWith(it, ignoreCase = true) }
+    }.sortedByDescending { it.isVisibleToUser }
+
+    private fun find(vararg labels: String) = findAll(*labels).firstOrNull()
 
     /** Clicks the control with one of these labels, or the row around it. */
     private fun click(vararg labels: String) {
         waitUntil("No ${labels.joinToString(" or ")}") {
-            var node = find(*labels)
-            while (node != null && !node.isClickable) node = node.parent
-            node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            // Skips plain text: "Allowing … may reduce battery life" is above "Allow".
+            findAll(*labels).firstNotNullOfOrNull { match ->
+                generateSequence(match) { it.parent }.firstOrNull { it.isClickable }
+            }?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         }
         SystemClock.sleep(1_000)
         saveDeviceScreenshot(ui, context, "permissions", "%02d_%s".format(shot++, labels[0].filter(Char::isLetterOrDigit)))
@@ -82,13 +95,37 @@ class PermissionFlowTest {
         }
     }
 
+    /** Answers the app's own requests to open a screen; null lets Android open it. */
+    private fun intercept(answer: (Intent) -> ActivityResult?) {
+        monitor = object : ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): ActivityResult? = answer(intent)
+        }.also(instrumentation::addMonitor)
+    }
+
+    /** Behaves like a phone that doesn't have these screens. */
+    private fun without(missing: (Intent) -> Boolean) = intercept {
+        if (missing(it)) throw ActivityNotFoundException("Not on this phone: $it")
+        null
+    }
+
+    private fun waitForSettings(what: String) = waitUntil("$what did not open") {
+        ui.rootInActiveWindow?.packageName == "com.android.settings"
+    }
+
+    private fun batteryExempt() =
+        context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(pkg)
+
     private fun usageAccess() = shell("appops get $pkg GET_USAGE_STATS").contains("allow")
 
     private fun openPermissions() {
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $pkg/.MainActivity")
-        waitUntil("Home did not show", 30_000) { find("All apps") != null }
+        // The closed app list has the phone's own "Settings", so wait until the
+        // launcher's button is on screen before looking for it.
+        waitUntil("Home did not show", 30_000) {
+            find("All apps")?.isVisibleToUser == true && find("Settings")?.isVisibleToUser == true
+        }
         click("Settings")
         click("Permissions and setup")
     }
@@ -99,12 +136,15 @@ class PermissionFlowTest {
         // permissions behind both, and "default" then means allowed.
         shell("appops set $pkg GET_USAGE_STATS ignore")
         shell("appops set $pkg SYSTEM_ALERT_WINDOW ignore")
+        shell("dumpsys deviceidle whitelist -$pkg")
         prefs.edit().clear().commit()
         skipGuide(context)
     }
 
     @After
     fun restore() {
+        monitor?.let(instrumentation::removeMonitor)
+        shell("dumpsys deviceidle whitelist -$pkg")
         if (Build.VERSION.SDK_INT >= 35) shell("appops set $pkg ACCESS_RESTRICTED_SETTINGS allow")
         shell("appops set $pkg GET_USAGE_STATS allow")
         shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
@@ -154,5 +194,66 @@ class PermissionFlowTest {
         }
         backToLauncher()
         waitUntil("The answer should lead back here") { find("Grant Set as Default Launcher") != null }
+    }
+
+    /** Android ignores a third request, so the button has to open the settings. */
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun refusedNotificationsOpenTheirSettings() {
+        val allowed = { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }
+        assertTrue("Install the app without -g for this test", !allowed())
+        openPermissions()
+        repeat(2) {
+            click("Grant Notifications")
+            click("Don’t allow", "Don't allow")
+            backToLauncher()
+        }
+        click("Grant Notifications")
+        waitForSettings("Notification settings")
+        click("All Minimal Launcher notifications")
+        waitUntil("Notifications are still off") { allowed() }
+        backToLauncher()
+        waitUntil("The launcher missed the grant") { find("Notifications granted") != null }
+    }
+
+    @Test
+    fun batteryIsAllowedInOneDialog() {
+        openPermissions()
+        click("Grant Ignore Battery Optimization")
+        click("Allow")
+        waitUntil("The battery exemption was not given") { batteryExempt() }
+        backToLauncher()
+        waitUntil("The launcher missed the grant") { find("Ignore Battery Optimization granted") != null }
+    }
+
+    @Test
+    fun batteryListOpensWithoutTheDialog() {
+        without { it.action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS }
+        openPermissions()
+        click("Grant Ignore Battery Optimization")
+        waitForSettings("The battery list")
+    }
+
+    @Test
+    fun listsOpenWithoutThisAppsOwnPages() {
+        without { it.data?.scheme == "package" }
+        openPermissions()
+        click("Grant Usage Access")
+        waitForSettings("The usage access list")
+        backToLauncher()
+        click("Grant Display Over Other Apps")
+        waitForSettings("The overlay list")
+    }
+
+    /** Android closes the question at once after "don't ask again". */
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun homeSettingsOpenWhenAndroidWontAsk() {
+        intercept {
+            if (it.action == "android.app.role.action.REQUEST_ROLE") ActivityResult(Activity.RESULT_CANCELED, null) else null
+        }
+        openPermissions()
+        click("Grant Set as Default Launcher")
+        waitUntil("The home app settings did not open") { ui.rootInActiveWindow?.packageName != pkg && ui.rootInActiveWindow != null }
     }
 }
