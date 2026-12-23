@@ -80,15 +80,9 @@ jobs:
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
           # Reanimated's build then compares what its precompiled header contains.
           CCACHE_PCH_EXTSUM: true
-          CCACHE_LOGFILE: /tmp/cc.log
         # Expo builds reached versionCode 24; start well above so these install over them.
         run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PversionCode=$((1000 + GITHUB_RUN_NUMBER)) ${{ matrix.task }}
       - run: ccache --show-stats
-      # TEMPORARY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ccache-log-${{ matrix.type }}
-          path: /tmp/cc.log
       - name: Collect the APK
         run: |
           mkdir out
