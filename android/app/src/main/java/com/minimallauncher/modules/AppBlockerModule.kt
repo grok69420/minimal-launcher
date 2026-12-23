@@ -110,15 +110,15 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     // Prefer launching from the current activity; fall back to the app context
-    // with NEW_TASK so settings screens still open if no activity is attached.
+    // so settings screens still open if no activity is attached.
+    //
+    // Android's page for one app closes its whole task when that app is updated,
+    // but only once Settings runs again. A page left open in the launcher's task
+    // would then close the launcher on the next tap of Grant, so settings get
+    // their own task and always start fresh.
     private fun launchIntent(intent: Intent) {
-        val activity = reactApplicationContext.currentActivity
-        if (activity != null) {
-            activity.startActivity(intent)
-        } else {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            reactApplicationContext.startActivity(intent)
-        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        (reactApplicationContext.currentActivity ?: reactApplicationContext).startActivity(intent)
     }
 
     private fun packageUri(): Uri = Uri.parse("package:${reactApplicationContext.packageName}")
