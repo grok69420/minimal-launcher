@@ -23,9 +23,14 @@ BLOCKING = f"{SERVICE}.BlockScreenTest,{SERVICE}.FocusPromptTest,{SERVICE}.Helpe
 # so only the oldest and newest phone walk those tours.
 TOURS = {"large-text": "doubleSizeText", "small": "smallPhone", "landscape": "landscape"}
 TOUR_PHONES = (29, 35)
+# Has its own emulators, because it needs the app installed without permissions.
+# The oldest phone, the first that asks for notifications, and the first that
+# restricts usage access.
+PERMISSIONS = "com.minimallauncher.ui.PermissionFlowTest"
+PERMISSION_PHONES = (29, 33, 35)
 
 TESTS_DIR = "android/app/src/androidTest/java/com/minimallauncher"
-ALL = {"blocking", "screens"}
+ALL = {"blocking", "screens", "permissions"}
 # The first match counts. "one-phone" runs every part, on the newest phone only.
 RULES = [
     ("*.md", set()),
@@ -37,10 +42,13 @@ RULES = [
     (".github/*", set()),
     (f"{TESTS_DIR}/service/DeviceTestObservations.kt", ALL),
     (f"{TESTS_DIR}/service/*", {"blocking"}),
+    (f"{TESTS_DIR}/ui/PermissionFlowTest.kt", {"permissions"}),
     (f"{TESTS_DIR}/ui/*", {"screens"}),
+    ("android/app/src/main/java/com/minimallauncher/service/BootReceiver.kt", {"permissions"}),
     ("android/app/src/main/java/com/minimallauncher/service/*", {"blocking"}),
     # Double tap to lock is tested with the blocker.
     ("src/screens/HomeScreen.js", ALL),
+    ("src/screens/PermissionsScreen.js", {"screens", "permissions"}),
     ("src/screens/*", {"screens"}),
     ("src/components/*", {"screens"}),
 ]
@@ -55,11 +63,13 @@ def parts(api, groups):
         yield "blocking", f"-e class {BLOCKING}"
     if "screens" in groups:
         # Takes every test the other parts don't name, so new tests always run.
-        skipped = ",".join([BLOCKING] + [f"{TOUR}#{test}" for test in TOURS.values()])
+        skipped = ",".join([BLOCKING, PERMISSIONS] + [f"{TOUR}#{test}" for test in TOURS.values()])
         yield "rest", f"-e notClass {skipped}"
         if api in TOUR_PHONES:
             for name, test in TOURS.items():
                 yield name, f"-e class {TOUR}#{test}"
+    if "permissions" in groups and api in PERMISSION_PHONES:
+        yield "permissions", f"-e class {PERMISSIONS}"
 
 
 def plan(files, tests="", phones=None):
@@ -67,12 +77,11 @@ def plan(files, tests="", phones=None):
     if tests:
         return [{**phone, "part": "chosen", "args": f"-e class {tests}"} for phone in phones]
     groups = set().union(*map(groups_for, files)) if files else ALL
-    if groups == {"one-phone"}:
-        phones, groups = phones[-1:], ALL
+    newest = ALL if "one-phone" in groups else set()
     return [
         {**phone, "part": part, "args": args}
         for phone in phones
-        for part, args in parts(phone["api"], groups)
+        for part, args in parts(phone["api"], groups | newest if phone is phones[-1] else groups)
     ]
 
 

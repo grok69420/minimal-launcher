@@ -1,13 +1,21 @@
 package com.minimallauncher.ui
 
+import android.app.Activity
+import android.app.Instrumentation.ActivityMonitor
+import android.app.Instrumentation.ActivityResult
 import android.app.UiAutomation
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import androidx.core.app.NotificationManagerCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.minimallauncher.service.saveDeviceScreenshot
 import com.minimallauncher.service.skipGuide
@@ -17,7 +25,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Grants permissions the way a person does, through Android's own screens. */
+/**
+ * Grants permissions the way a person does, through Android's own screens.
+ * Needs a phone where notifications were never allowed or refused, so
+ * run_device_tests.sh installs the app without "-g" for this class.
+ */
 @RunWith(AndroidJUnit4::class)
 class PermissionFlowTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -26,6 +38,7 @@ class PermissionFlowTest {
     private val pkg = context.packageName
     private val prefs = context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE)
     private var shot = 0
+    private var monitor: ActivityMonitor? = null
 
     private fun shell(cmd: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(cmd)).bufferedReader().use { it.readText() }
@@ -82,6 +95,26 @@ class PermissionFlowTest {
         }
     }
 
+    /** Answers the app's own requests to open a screen; null lets Android open it. */
+    private fun intercept(answer: (Intent) -> ActivityResult?) {
+        monitor = object : ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): ActivityResult? = answer(intent)
+        }.also(instrumentation::addMonitor)
+    }
+
+    /** Behaves like a phone that doesn't have these screens. */
+    private fun without(missing: (Intent) -> Boolean) = intercept {
+        if (missing(it)) throw ActivityNotFoundException("Not on this phone: $it")
+        null
+    }
+
+    private fun waitForSettings(what: String) = waitUntil("$what did not open") {
+        ui.rootInActiveWindow?.packageName == "com.android.settings"
+    }
+
+    private fun batteryExempt() =
+        context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(pkg)
+
     private fun usageAccess() = shell("appops get $pkg GET_USAGE_STATS").contains("allow")
 
     private fun openPermissions() {
@@ -99,12 +132,15 @@ class PermissionFlowTest {
         // permissions behind both, and "default" then means allowed.
         shell("appops set $pkg GET_USAGE_STATS ignore")
         shell("appops set $pkg SYSTEM_ALERT_WINDOW ignore")
+        shell("dumpsys deviceidle whitelist -$pkg")
         prefs.edit().clear().commit()
         skipGuide(context)
     }
 
     @After
     fun restore() {
+        monitor?.let(instrumentation::removeMonitor)
+        shell("dumpsys deviceidle whitelist -$pkg")
         if (Build.VERSION.SDK_INT >= 35) shell("appops set $pkg ACCESS_RESTRICTED_SETTINGS allow")
         shell("appops set $pkg GET_USAGE_STATS allow")
         shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
@@ -154,5 +190,66 @@ class PermissionFlowTest {
         }
         backToLauncher()
         waitUntil("The answer should lead back here") { find("Grant Set as Default Launcher") != null }
+    }
+
+    /** Android ignores a third request, so the button has to open the settings. */
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun refusedNotificationsOpenTheirSettings() {
+        val allowed = { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+        assertTrue("Install the app without -g for this test", !allowed())
+        openPermissions()
+        repeat(2) {
+            click("Grant Notifications")
+            click("Don’t allow", "Don't allow")
+            backToLauncher()
+        }
+        click("Grant Notifications")
+        waitForSettings("Notification settings")
+        click("All Minimal Launcher notifications")
+        waitUntil("Notifications are still off") { allowed() }
+        backToLauncher()
+        waitUntil("The launcher missed the grant") { find("Notifications granted") != null }
+    }
+
+    @Test
+    fun batteryIsAllowedInOneDialog() {
+        openPermissions()
+        click("Grant Ignore Battery Optimization")
+        click("Allow")
+        waitUntil("The battery exemption was not given") { batteryExempt() }
+        backToLauncher()
+        waitUntil("The launcher missed the grant") { find("Ignore Battery Optimization granted") != null }
+    }
+
+    @Test
+    fun batteryListOpensWithoutTheDialog() {
+        without { it.action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS }
+        openPermissions()
+        click("Grant Ignore Battery Optimization")
+        waitForSettings("The battery list")
+    }
+
+    @Test
+    fun listsOpenWithoutThisAppsOwnPages() {
+        without { it.data?.scheme == "package" }
+        openPermissions()
+        click("Grant Usage Access")
+        waitForSettings("The usage access list")
+        backToLauncher()
+        click("Grant Display Over Other Apps")
+        waitForSettings("The overlay list")
+    }
+
+    /** Android closes the question at once after "don't ask again". */
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun homeSettingsOpenWhenAndroidWontAsk() {
+        intercept {
+            if (it.action == "android.app.role.action.REQUEST_ROLE") ActivityResult(Activity.RESULT_CANCELED, null) else null
+        }
+        openPermissions()
+        click("Grant Set as Default Launcher")
+        waitUntil("The home app settings did not open") { ui.rootInActiveWindow?.packageName != pkg && ui.rootInActiveWindow != null }
     }
 }
