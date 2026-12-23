@@ -121,7 +121,11 @@ class PermissionFlowTest {
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $pkg/.MainActivity")
-        waitUntil("Home did not show", 30_000) { find("All apps") != null }
+        // The closed app list has the phone's own "Settings", so wait until the
+        // launcher's button is on screen before looking for it.
+        waitUntil("Home did not show", 30_000) {
+            find("All apps")?.isVisibleToUser == true && find("Settings")?.isVisibleToUser == true
+        }
         click("Settings")
         click("Permissions and setup")
     }
