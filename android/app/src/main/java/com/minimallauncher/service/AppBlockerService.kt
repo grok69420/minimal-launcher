@@ -59,6 +59,8 @@ class AppBlockerService : Service() {
         private const val KIND_BLOCK = "block"
         private const val KIND_DELAY = "delay"
         private const val KIND_TIME_UP = "timeUp"
+        private const val KIND_DAILY = "daily"
+        private const val DAILY_REREAD_MS = 30_000L
     }
 
     private lateinit var handler: Handler
@@ -76,13 +78,17 @@ class AppBlockerService : Service() {
     private var overlayPackage: String? = null
     private var overlayKind: String? = null
 
+    /** The app in front, and how long it was used today if it has a daily limit. */
+    private class Foreground(val pkg: String?, val usedTodayMs: Long)
+
     private val pollRunnable = object : Runnable {
         override fun run() {
             if (!polling) return
             val round = pollRound
             usageHandler.post {
                 val foreground = try {
-                    Result.success(getForegroundPackage())
+                    val front = getForegroundPackage()
+                    Result.success(Foreground(front, front?.let { usedToday(it) } ?: 0L))
                 } catch (e: RuntimeException) {
                     Result.failure(e)
                 }
@@ -95,10 +101,11 @@ class AppBlockerService : Service() {
     // before that is dropped and never leaves two polls running side by side.
     private var pollRound = 0
 
-    private fun finishPoll(round: Int, foreground: Result<String?>) {
+    private fun finishPoll(round: Int, foreground: Result<Foreground>) {
         if (!polling || round != pollRound) return
         try {
-            checkAndBlock(foreground.getOrThrow())
+            val front = foreground.getOrThrow()
+            checkAndBlock(front.pkg, front.usedTodayMs)
         } catch (e: RuntimeException) {
             // One bad tick (e.g. overlay permission revoked mid-use) must
             // not stop blocking for good; try again on the next tick.
@@ -123,6 +130,8 @@ class AppBlockerService : Service() {
     private fun startPolling() {
         polling = true
         pollRound++
+        // Time with the screen off is not time in the app.
+        usageHandler.post { dailyRead = null }
         // Check at once (screen on, unlock, service restart): the user may be
         // opening a blocked app right now.
         handler.removeCallbacks(pollRunnable)
@@ -183,7 +192,7 @@ class AppBlockerService : Service() {
         "com.android.permissioncontroller",
     )
 
-    private fun checkAndBlock(foregroundPackage: String?) {
+    private fun checkAndBlock(foregroundPackage: String?, usedTodayMs: Long) {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         notifyFocusDone(prefs, now)
@@ -235,6 +244,11 @@ class AppBlockerService : Service() {
         }
 
         val rule = config.rules[foregroundPackage] ?: AppRule()
+        if (FocusRules.dailyLimitReached(rule.dailyMin, usedTodayMs)) {
+            removeTimerBar()
+            showDailyLimitOverlay(foregroundPackage, rule.dailyMin)
+            return
+        }
         if (rule.delaySec > 0 && delayPassed != foregroundPackage) {
             showDelayOverlay(foregroundPackage, rule.delaySec)
             return
@@ -380,6 +394,26 @@ class AppBlockerService : Service() {
             lastTop = top
         }
         return top
+    }
+
+    private class DailyRead(val pkg: String, val usedMs: Long, val at: Long)
+    private var dailyRead: DailyRead? = null
+
+    /**
+     * Time in [pkg] today, or 0 if it has no daily limit. Reads the day's
+     * events when the app comes to the front and every DAILY_REREAD_MS after;
+     * in between it adds the time since, because the app is still in front.
+     */
+    private fun usedToday(pkg: String): Long {
+        val rule = LauncherConfig.read(getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)).rules[pkg]
+        if (rule == null || rule.dailyMin <= 0) {
+            dailyRead = null
+            return 0L
+        }
+        val now = System.currentTimeMillis()
+        val read = dailyRead?.takeIf { it.pkg == pkg && now - it.at in 0 until DAILY_REREAD_MS }
+            ?: DailyRead(pkg, UsageToday.read(usageStatsManager, now)[pkg] ?: 0L, now).also { dailyRead = it }
+        return read.usedMs + now - read.at
     }
 
     private fun activityKey(event: UsageEvents.Event) = "${event.packageName}/${event.className}"
@@ -635,6 +669,19 @@ class AppBlockerService : Service() {
                 sessionLimitMs += 5 * 60_000L
                 removeOverlay()
             })
+        }
+    }
+
+    private fun showDailyLimitOverlay(pkg: String, limitMin: Int) {
+        if (overlayKind == KIND_DAILY && overlayPackage == pkg) return
+        val label = labelFor(pkg)
+        showPrompt(pkg, KIND_DAILY) { box ->
+            box.addView(promptText("That’s all for today.", 40f, true, 0))
+            box.addView(promptText(
+                "You’ve used your ${FocusRules.limitText(limitMin)} in $label. Your time starts over at midnight.", 18f, false, 16,
+            ))
+            box.addView(spacer(48))
+            box.addView(pillButton("Return Home", true) { goHomeAndClear() })
         }
     }
 

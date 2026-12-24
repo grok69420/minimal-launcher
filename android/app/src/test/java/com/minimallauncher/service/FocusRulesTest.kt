@@ -90,6 +90,20 @@ class FocusRulesTest {
         assertFalse(FocusRules.relaxesRules(emptyMap(), old))
     }
 
+    @Test
+    fun dailyLimitBlocksOnceUsedUpAndOnlyRelaxesWhenRaised() {
+        assertFalse(FocusRules.dailyLimitReached(0, 1_000_000_000))
+        assertFalse(FocusRules.dailyLimitReached(30, 30 * 60_000L - 1))
+        assertTrue(FocusRules.dailyLimitReached(30, 30 * 60_000L))
+        val old = mapOf("a" to AppRule(dailyMin = 30))
+        assertTrue(FocusRules.relaxesRules(old, mapOf("a" to AppRule(dailyMin = 45))))
+        assertTrue(FocusRules.relaxesRules(old, emptyMap()))
+        assertFalse(FocusRules.relaxesRules(old, mapOf("a" to AppRule(dailyMin = 15))))
+        assertEquals("45 min", FocusRules.limitText(45))
+        assertEquals("1 h", FocusRules.limitText(60))
+        assertEquals("1 h 30 min", FocusRules.limitText(90))
+    }
+
     private fun step(time: Long, kind: Int, pkg: String = "") = FocusRules.UsageStep(time, kind, pkg, "Main")
 
     @Test
@@ -104,6 +118,16 @@ class FocusRulesTest {
         )
         assertEquals(mapOf("early" to 10L, "a" to 40L, "b" to 20L), FocusRules.timeInFront(steps, 0, 100))
         assertEquals(emptyMap<String, Long>(), FocusRules.timeInFront(emptyList(), 0, 100))
+    }
+
+    @Test
+    fun timeBeforeThePeriodIsNotCounted() {
+        val steps = listOf(
+            step(10, FocusRules.RESUMED, "early"),
+            step(40, FocusRules.PAUSED, "early"),
+            step(60, FocusRules.RESUMED, "a"), // still open when the period starts at 100
+        )
+        assertEquals(mapOf("a" to 50L), FocusRules.timeInFront(steps, 100, 150))
     }
 
     // Sunday 1 Nov 2026, 12:00 in the machine's own time zone: free time.

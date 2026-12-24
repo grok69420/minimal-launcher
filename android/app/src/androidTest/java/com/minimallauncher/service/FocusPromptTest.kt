@@ -19,8 +19,8 @@ import org.junit.runner.RunWith
 
 /**
  * End-to-end check of the per-app rules: the "take a breath" pause before an
- * app opens, and the "time's up" prompt when an app's timer runs out. Uses
- * the phone's Back and Home buttons the way a user would.
+ * app opens, the "time's up" prompt when an app's timer runs out, and the
+ * block once its daily limit is used up. Uses the phone's Back and Home buttons the way a user would.
  */
 @RunWith(AndroidJUnit4::class)
 class FocusPromptTest {
@@ -133,5 +133,20 @@ class FocusPromptTest {
         SystemClock.sleep(1_000)
         shell("input keyevent KEYCODE_BACK")
         assertTrue("Back on time's up did not leave the app", waitFor(15_000) { leftTestApp() })
+    }
+
+    @Test
+    fun dailyLimitBlocksTheAppAndKeepsItBlocked() {
+        start("""{"daily":1}""")
+        SystemClock.sleep(1_000)
+        launchApp()
+        // May come sooner than a minute: earlier tests used the app today too.
+        assertTrue("Block screen did not appear after the 1 minute daily limit", waitFor(100_000) { topPackage() == appPkg && promptVisible() })
+        // Let the new prompt window take focus, as a person would.
+        SystemClock.sleep(1_000)
+        shell("input keyevent KEYCODE_BACK")
+        assertTrue("Back on the daily limit screen did not leave the app", waitFor(15_000) { leftTestApp() })
+        launchApp()
+        assertTrue("The app opened again after its daily limit", waitFor(20_000) { topPackage() == appPkg && promptVisible() })
     }
 }

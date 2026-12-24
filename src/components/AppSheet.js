@@ -40,6 +40,7 @@ export default function AppSheet({
   const [naming, setNaming] = useState(false);
   const [newFolder, setNewFolder] = useState('');
   const [pickTime, setPickTime] = useState(false);
+  const [pickLimit, setPickLimit] = useState(false);
   const [shortcuts, setShortcuts] = useState([]);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState('');
@@ -48,6 +49,7 @@ export default function AppSheet({
   useEffect(() => {
     setRenaming(false);
     setPickTime(false);
+    setPickLimit(false);
     setPickFolder(false);
     setNewFolder('');
     setNaming(false);
@@ -64,6 +66,9 @@ export default function AppSheet({
 
   if (!app) return null;
   const used = usedToday >= 60000 ? ` Used for ${duration(usedToday)} today.` : '';
+
+  const limit = (rule && rule.daily) || 0;
+  const limitReached = limit > 0 && usedToday >= limit * 60000;
 
   const startRename = () => {
     setName(app.appName);
@@ -138,6 +143,8 @@ export default function AppSheet({
           ? `Blocked for ${minutesLeft(tempUntil)} more min.${used}`
           : modeName
           ? `Blocked while ${modeName} is on. Change that in the blocklist.${used}`
+          : limitReached
+          ? `Daily limit used up. It starts over at midnight.${used}`
           : `Not blocked.${used}`
       }>
       {!blocked && !tempUntil && !modeName ? <SheetRow label="Open" onPress={onOpen} /> : null}
@@ -175,6 +182,28 @@ export default function AppSheet({
                 setPickTime(false);
                 onBlockFor(o.minutes);
               }}
+            />
+          ))
+        : null}
+      {onRuleChange && !blocked ? (
+        <SheetRow
+          label={RULES.daily.label}
+          onPress={() => setPickLimit(v => !v)}
+          accessibilityState={{expanded: pickLimit}}
+          right={<Text style={styles.value}>{ruleLabel('daily', limit)}</Text>}
+        />
+      ) : null}
+      {pickLimit && onRuleChange && !blocked
+        ? RULES.daily.steps.map(minutes => (
+            <SheetRow
+              key={minutes}
+              label={`    ${ruleLabel('daily', minutes)}`}
+              onPress={() => {
+                setPickLimit(false);
+                onRuleChange('daily', minutes);
+              }}
+              accessibilityState={{selected: minutes === limit}}
+              right={minutes === limit ? <Text style={styles.value}>✓</Text> : null}
             />
           ))
         : null}
