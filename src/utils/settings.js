@@ -1,3 +1,4 @@
+import {TITLE_FONT} from '../theme';
 import {getSetting, setSetting} from './nativeApi';
 import {DEFAULT_SCHEDULE, MODE_ORDER, normalizeSchedule} from './modes';
 
@@ -12,7 +13,6 @@ export const DEFAULT_SETTINGS = {
   hidden: [], // packages left out of the app list
   essentialOnly: false, // hide and block every app not in essentialApps
   essentialApps: [], // see utils/essentials.js
-  theme: 'modes',
   font: 'system',
   textScale: 1,
   modeSchedule: DEFAULT_SCHEDULE,
@@ -131,81 +131,18 @@ export const SWIPE_UP = [
   {value: 'web', label: 'Web search'},
 ];
 
-// 'modes' keeps each focus mode's own colour; the others use one colour all
-// day.
-export const THEMES = {
-  modes: {label: 'Change with the mode'},
-  orange: {
-    label: 'Orange',
-    colors: {
-      bg: '#FF5A1F',
-      fg: '#141414',
-      panel: '#141414',
-      panelFg: '#FF5A1F',
-    },
-  },
-  blue: {
-    label: 'Blue',
-    colors: {
-      bg: '#2B4BFF',
-      fg: '#FFFFFF',
-      panel: '#0E1A66',
-      panelFg: '#FFFFFF',
-    },
-  },
-  green: {
-    label: 'Green',
-    colors: {
-      bg: '#00C26E',
-      fg: '#141414',
-      panel: '#0B2A1C',
-      panelFg: '#5CF0AE',
-    },
-  },
-  pink: {
-    label: 'Pink',
-    colors: {
-      bg: '#FF4FA3',
-      fg: '#141414',
-      panel: '#2A0B1C',
-      panelFg: '#FF8CC4',
-    },
-  },
-  black: {
-    label: 'Black',
-    colors: {
-      bg: '#000000',
-      fg: '#FFFFFF',
-      panel: '#000000',
-      panelFg: '#FFFFFF',
-    },
-  },
-  paper: {
-    label: 'Paper',
-    colors: {
-      bg: '#F2EFE6',
-      fg: '#141414',
-      panel: '#141414',
-      panelFg: '#F2EFE6',
-    },
-  },
-};
-export const THEME_ORDER = ['modes', 'orange', 'blue', 'green', 'pink', 'black', 'paper'];
-
-export function themedMode(mode, theme) {
-  const t = THEMES[theme];
-  return t && t.colors ? {...mode, ...t.colors} : mode;
-}
-
-// Font families every Android phone ships.
+// Marcellus comes with the app; every Android phone ships the others. The
+// default's key is 'system' because saved settings hold that for everyone who
+// never chose a font.
 export const FONTS = {
-  system: {label: 'System', family: undefined},
+  system: {label: 'Royal', family: TITLE_FONT},
+  plain: {label: 'Plain', family: 'sans-serif'},
   light: {label: 'Light', family: 'sans-serif-light'},
   condensed: {label: 'Condensed', family: 'sans-serif-condensed'},
   serif: {label: 'Serif', family: 'serif'},
   mono: {label: 'Mono', family: 'monospace'},
 };
-export const FONT_ORDER = ['system', 'light', 'condensed', 'serif', 'mono'];
+export const FONT_ORDER = ['system', 'plain', 'light', 'condensed', 'serif', 'mono'];
 
 export const TEXT_SCALES = [
   {value: 0.85, label: 'Small'},
@@ -216,8 +153,8 @@ export const TEXT_SCALES = [
 
 // Text style for a base size, with the user's font and size.
 export function textStyle(settings, size) {
-  const family = (FONTS[settings.font] || FONTS.system).family;
-  const style = {fontSize: Math.round(size * (settings.textScale || 1))};
-  if (family) style.fontFamily = family;
-  return style;
+  return {
+    fontSize: Math.round(size * (settings.textScale || 1)),
+    fontFamily: (FONTS[settings.font] || FONTS.system).family,
+  };
 }

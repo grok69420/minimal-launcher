@@ -1,38 +1,10 @@
-// Focus modes. Each mode recolours the whole home screen. The mode follows
-// the schedule below unless the user picks one by hand.
+// Focus modes. The mode follows the schedule below unless the user picks one
+// by hand.
 export const MODES = {
-  focus: {
-    key: 'focus',
-    name: 'Focus',
-    bg: '#FF5A1F',
-    fg: '#141414',
-    panel: '#141414',
-    panelFg: '#FF5A1F',
-  },
-  evening: {
-    key: 'evening',
-    name: 'Evening',
-    bg: '#2B4BFF',
-    fg: '#FFFFFF',
-    panel: '#0E1A66',
-    panelFg: '#FFFFFF',
-  },
-  sleep: {
-    key: 'sleep',
-    name: 'Sleep',
-    bg: '#1E1030',
-    fg: '#D9CFFF',
-    panel: '#0F0819',
-    panelFg: '#D9CFFF',
-  },
-  free: {
-    key: 'free',
-    name: 'Free time',
-    bg: '#F2EFE6',
-    fg: '#141414',
-    panel: '#141414',
-    panelFg: '#F2EFE6',
-  },
+  focus: {key: 'focus', name: 'Focus'},
+  evening: {key: 'evening', name: 'Evening'},
+  sleep: {key: 'sleep', name: 'Sleep'},
+  free: {key: 'free', name: 'Free time'},
 };
 
 export const MODE_ORDER = ['focus', 'evening', 'sleep', 'free'];

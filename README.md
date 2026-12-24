@@ -5,11 +5,11 @@ An Android home screen that keeps the phone calm: a big clock, a few apps by nam
 ## Features
 
 **Home and apps**
-- Focus modes (Focus, Evening, Sleep, Free time) on a schedule, each with its own colour and, if you want, its own blocklist.
+- Focus modes (Focus, Evening, Sleep, Free time) on a schedule, each with its own blocklist if you want.
 - Gestures: swipe up for all apps, app search or web search (your choice), swipe right for the phone, swipe left for the camera, tap the clock for alarms, and double-tap to lock (needs the focus helper).
 - Choose up to 7 home screen apps, and which clock, phone and camera apps to use.
 - Rename and hide apps, folders, app shortcuts, and work-profile apps.
-- Colours, font and text size.
+- One colour scheme (emerald, ivory and gold, in `src/theme.js`), with a choice of font and text size.
 
 **Blocking**
 - Blocklist with an optional PIN, and a full-screen block screen that says when a block ends. A forgotten PIN can be removed after 24 hours.

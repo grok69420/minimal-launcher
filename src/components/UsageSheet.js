@@ -3,12 +3,11 @@ import {View, Text, StyleSheet} from 'react-native';
 import BottomSheet, {SheetRow} from './BottomSheet';
 import {getUsageToday, hasUsageStatsPermission} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
-import {useSheetStyles} from '../utils/sheetTheme';
+import {colors} from '../theme';
 import {duration, usageRows} from '../utils/usage';
 
 // Time spent in each app since midnight, longest first.
 export default function UsageSheet({visible, apps, navigate, onClose}) {
-  const styles = useSheetStyles(makeStyles);
   const [allowed, setAllowed] = useState(true);
   const [usage, setUsage] = useState(null);
   useEffect(() => {
@@ -48,15 +47,8 @@ export default function UsageSheet({visible, apps, navigate, onClose}) {
   );
 }
 
-const makeStyles = c =>
-  StyleSheet.create({
-    row: {
-      minHeight: 48,
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderBottomWidth: 1,
-      borderBottomColor: c.line,
-    },
-    name: {color: c.ink, fontSize: 16, flex: 1, paddingVertical: 8, marginRight: 12},
-    time: {color: c.ink, fontSize: 15, fontWeight: '700'},
-  });
+const styles = StyleSheet.create({
+  row: {minHeight: 56, flexDirection: 'row', alignItems: 'center'},
+  name: {color: colors.text, fontSize: 16, flex: 1, paddingVertical: 8, marginRight: 16},
+  time: {color: colors.dim, fontSize: 15},
+});

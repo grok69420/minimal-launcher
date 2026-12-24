@@ -3,11 +3,10 @@ import {View, Text, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet from './BottomSheet';
 import {timeOfDay} from '../utils/modes';
-import {useSheetStyles} from '../utils/sheetTheme';
+import {button, buttonText, colors} from '../theme';
 
 // Notifications the filter hid, newest first.
 export default function NotificationsSheet({visible, items, appName, onClear, onClose, h12 = false}) {
-  const styles = useSheetStyles(makeStyles);
   return (
     <BottomSheet
       visible={visible}
@@ -38,18 +37,11 @@ export default function NotificationsSheet({visible, items, appName, onClear, on
   );
 }
 
-const makeStyles = c => StyleSheet.create({
-  item: {paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line},
-  app: {color: c.dim, fontSize: 12, fontWeight: '700', letterSpacing: 0.5},
-  title: {color: c.ink, fontSize: 16, fontWeight: '600', marginTop: 2},
-  text: {color: c.ink, fontSize: 14, marginTop: 2},
-  clear: {
-    marginTop: 16,
-    minHeight: 52,
-    borderRadius: 999,
-    backgroundColor: c.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clearText: {color: c.paper, fontSize: 16, fontWeight: '700'},
+const styles = StyleSheet.create({
+  item: {paddingVertical: 14},
+  app: {color: colors.dim, fontSize: 13},
+  title: {color: colors.text, fontSize: 16, marginTop: 4},
+  text: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 4},
+  clear: {...button, marginTop: 20},
+  clearText: buttonText,
 });

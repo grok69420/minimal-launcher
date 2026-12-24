@@ -43,7 +43,7 @@ class FocusPromptTest {
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit()
             .putStringSet("blockedApps", emptySet())
             .putBoolean("blockingEnabled", true)
-            .putString("setting.launcher", """{"theme":"orange","appRules":{"$appPkg":$rule}}""")
+            .putString("setting.launcher", """{"appRules":{"$appPkg":$rule}}""")
             .commit()
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
     }
@@ -62,15 +62,15 @@ class FocusPromptTest {
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    /** Share of screen pixels in the prompts' orange (#FF5A1F). */
-    private fun orangeShare(): Double {
+    /** Share of screen pixels in the prompts' background colour (Palette.BG). */
+    private fun promptColourShare(): Double {
         val shot = ui.takeScreenshot() ?: return 0.0
         var hits = 0
         var total = 0
         for (y in 0 until shot.height step 16) for (x in 0 until shot.width step 16) {
             val c = shot.getPixel(x, y)
             val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
-            if (Math.abs(r - 0xFF) <= 6 && Math.abs(g - 0x5A) <= 6 && Math.abs(b - 0x1F) <= 6) hits++
+            if (Math.abs(r - 0x0B) <= 6 && Math.abs(g - 0x1F) <= 6 && Math.abs(b - 0x19) <= 6) hits++
             total++
         }
         shot.recycle()
@@ -78,8 +78,8 @@ class FocusPromptTest {
     }
 
     private fun promptVisible(): Boolean {
-        val share = orangeShare()
-        Log.i(TAG, "orange share=${"%.2f".format(share)}")
+        val share = promptColourShare()
+        Log.i(TAG, "colour share=${"%.2f".format(share)}")
         return share > 0.4
     }
 
@@ -96,8 +96,8 @@ class FocusPromptTest {
 
     private fun leftTestApp(): Boolean {
         val top = topPackage() ?: return false
-        // Not by colour: in Focus hours the launcher's home screen is the
-        // same orange as the prompt.
+        // Not by colour: the launcher's home screen is the same colour as the
+        // prompt.
         return top != appPkg && overlayWindow(shell("dumpsys window windows"), pkg) == null
     }
 

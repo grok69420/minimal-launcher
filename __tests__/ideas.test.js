@@ -11,8 +11,7 @@ import PinScreen, {resetLabel} from '../src/screens/PinScreen';
 import SettingsScreen from '../src/screens/SettingsScreen';
 import {blockedIn, needsPin, setModeBlock} from '../src/utils/blocks';
 import {MODES, currentMode, pickMode, timeText} from '../src/utils/modes';
-import {DEFAULT_SETTINGS, parseSettings, themedMode} from '../src/utils/settings';
-import {LIGHT_SHEET, sheetColors} from '../src/utils/sheetTheme';
+import {DEFAULT_SETTINGS, parseSettings} from '../src/utils/settings';
 import {duration, usageRows} from '../src/utils/usage';
 import * as api from '../src/utils/nativeApi';
 
@@ -206,28 +205,8 @@ test('times follow the chosen clock', async () => {
       settings={withSettings({clock12: true})}
     />,
   );
-  expect(texts(tree)).toEqual(expect.arrayContaining(['Focus · until 6:00 PM', '3', '05']));
+  expect(texts(tree)).toEqual(expect.arrayContaining(['Focus · until 6:00 PM', '3:05']));
   expect(texts(tree).some(t => t.startsWith('PM · '))).toBe(true);
-});
-
-const luminance = hex => {
-  const [r, g, b] = [1, 3, 5]
-    .map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
-
-test('sheets turn dark in Sleep mode and stay readable', () => {
-  expect(sheetColors(MODES.focus)).toBe(LIGHT_SHEET);
-  ['modes', 'paper', 'blue', 'green', 'black'].forEach(theme => {
-    const c = sheetColors(themedMode(MODES.sleep, theme));
-    expect(luminance(c.paper)).toBeLessThan(0.1);
-    ['ink', 'dim', 'error'].forEach(k => expect(contrast(c[k], c.paper)).toBeGreaterThan(4.5));
-  });
 });
 
 test('time today is listed longest first', () => {

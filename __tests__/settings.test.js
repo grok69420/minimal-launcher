@@ -7,7 +7,6 @@ import {
   DEFAULT_SETTINGS,
   parseSettings,
   withNames,
-  themedMode,
   textStyle,
 } from '../src/utils/settings';
 import {swipeDirection} from '../src/screens/HomeScreen';
@@ -83,19 +82,12 @@ test('renamed apps use the new name and sort by it', () => {
   expect(withNames(apps, {b: 'Aardvark'}).map(a => a.appName)).toEqual(['Aardvark', 'Alpha']);
 });
 
-test('a single-colour theme replaces the mode colours but keeps the mode', () => {
-  const m = themedMode(MODES.sleep, 'black');
-  expect(m.name).toBe('Sleep');
-  expect(m.bg).toBe('#000000');
-  expect(themedMode(MODES.sleep, 'modes')).toBe(MODES.sleep);
-});
-
 test('text style applies the font and size', () => {
   expect(textStyle({font: 'serif', textScale: 1.3}, 20)).toEqual({
     fontSize: 26,
     fontFamily: 'serif',
   });
-  expect(textStyle(DEFAULT_SETTINGS, 20)).toEqual({fontSize: 20});
+  expect(textStyle(DEFAULT_SETTINGS, 20)).toEqual({fontSize: 20, fontFamily: 'Marcellus'});
 });
 
 test('swipes are read by their main direction', () => {
@@ -137,32 +129,32 @@ test('home shows chosen apps by their new names, and the clock opens the clock a
   act(() => tree.unmount());
 });
 
-test('settings lists every option with its current value', async () => {
+test('settings opens on a short list, and each page shows its options', async () => {
   let tree;
   act(() => {
-    tree = renderer.create(
-      <SettingsScreen navigate={jest.fn()} mode={MODES.evening} settings={DEFAULT_SETTINGS} />,
-    );
+    tree = renderer.create(<SettingsScreen navigate={jest.fn()} settings={DEFAULT_SETTINGS} />);
   });
   await flush();
-  const t = texts(tree);
-  expect(t).toEqual(
-    expect.arrayContaining([
-      'Swipe up',
-      'All apps',
-      'Home screen apps',
-      'Automatic',
-      'Clock app',
-      'System default',
-      'Hidden apps',
-      'Colours',
-      'Change with the mode',
-      'Font',
-      'Text size',
-      'Mode schedule',
-      'Default',
-    ]),
+  const press = label =>
+    act(() =>
+      tree.root.findAll(n => n.type === PressScale && n.props.accessibilityLabel === label)[0].props.onPress(),
+    );
+  const pages = {
+    Blocking: ['Mode schedule', 'Strict mode', 'Essential apps only'],
+    'Home screen': ['Home screen apps', 'Automatic', 'Swipe up', 'All apps', 'Clock app', 'System default', 'Hidden apps'],
+    Look: ['Font', 'Royal', 'Text size', 'Default', '12-hour clock', 'Screen rotation'],
+    Distractions: ['Time today', 'Grayscale'],
+  };
+  expect(texts(tree)).toEqual(
+    expect.arrayContaining(['Blocklist', ...Object.keys(pages), 'Permissions and setup', 'Setup guide']),
   );
+  Object.entries(pages).forEach(([page, rows]) => {
+    press(page);
+    expect(texts(tree)).toEqual(expect.arrayContaining(rows));
+    expect(texts(tree)).not.toContain('Setup guide');
+    press('Back to settings');
+  });
+  expect(texts(tree)).toContain('Setup guide');
   act(() => tree.unmount());
 });
 

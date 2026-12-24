@@ -11,6 +11,7 @@ import {
   AppState,
 } from 'react-native';
 import PressScale from '../components/PressScale';
+import ScreenHeader from '../components/ScreenHeader';
 import AppPickerSheet from '../components/AppPickerSheet';
 import {
   isBlockingEnabled,
@@ -23,18 +24,19 @@ import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {reportTo} from '../utils/report';
 import {explainStrict} from '../utils/rules';
-import {panelColors, radius} from '../theme';
+import {colors, field, GUTTER, radius, TITLE_FONT, TITLE_MAX_SCALE} from '../theme';
 import {MODES, MODE_ORDER} from '../utils/modes';
 import {setModeBlock} from '../utils/blocks';
 import {isLeftOut, pickable, suggestEssentials} from '../utils/essentials';
 import {DEFAULT_SETTINGS} from '../utils/settings';
 
 const noop = () => {};
+const SWITCH_TRACK = {true: colors.line, false: colors.line};
 // The first list is blocked all the time; each mode can add its own.
 const LISTS = [['always', 'Always'], ...MODE_ORDER.map(key => [key, MODES[key].name])];
 
 // The whole row switches it; TalkBack uses the switch.
-const BlockRow = memo(function BlockRow({pkg, name, isBlocked, onToggle, colors, styles}) {
+const BlockRow = memo(function BlockRow({pkg, name, isBlocked, onToggle}) {
   const toggle = () => onToggle(pkg);
   return (
     <Pressable accessible={false} onPress={toggle} style={styles.row}>
@@ -45,8 +47,8 @@ const BlockRow = memo(function BlockRow({pkg, name, isBlocked, onToggle, colors,
         accessibilityLabel={`Block ${name}`}
         value={isBlocked}
         onValueChange={toggle}
-        trackColor={{true: colors.switchOn, false: colors.border}}
-        thumbColor={isBlocked ? colors.accent : colors.thumbOff}
+        trackColor={SWITCH_TRACK}
+        thumbColor={isBlocked ? colors.gold : colors.off}
       />
     </Pressable>
   );
@@ -55,12 +57,9 @@ const BlockRow = memo(function BlockRow({pkg, name, isBlocked, onToggle, colors,
 export default function BlockedAppsScreen({
   navigate,
   onBack = () => navigate('home'),
-  mode = MODES.focus,
   settings = DEFAULT_SETTINGS,
   updateSettings = noop,
 }) {
-  const colors = useMemo(() => panelColors(mode), [mode]);
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [search, setSearch] = useState('');
   const [list, setList] = useState('always');
   const byMode = list !== 'always';
@@ -251,8 +250,8 @@ export default function BlockedAppsScreen({
           accessibilityLabel="Blocking enabled"
           value={enabled}
           onValueChange={toggleEnabled}
-          trackColor={{true: colors.switchOn, false: colors.border}}
-          thumbColor={enabled ? colors.accent : colors.thumbOff}
+          trackColor={SWITCH_TRACK}
+          thumbColor={enabled ? colors.gold : colors.off}
         />
       </Pressable>
 
@@ -272,8 +271,8 @@ export default function BlockedAppsScreen({
           accessibilityLabel="Essential apps only"
           value={essentialOnly}
           onValueChange={toggleEssentials}
-          trackColor={{true: colors.switchOn, false: colors.border}}
-          thumbColor={essentialOnly ? colors.accent : colors.thumbOff}
+          trackColor={SWITCH_TRACK}
+          thumbColor={essentialOnly ? colors.gold : colors.off}
         />
       </Pressable>
       {essentialOnly ? (
@@ -301,7 +300,12 @@ export default function BlockedAppsScreen({
         <Text style={styles.chevron}>›</Text>
       </PressScale>
 
-      <Text style={styles.listsTitle} accessibilityRole="header">When to block</Text>
+      <Text
+        style={styles.listsTitle}
+        maxFontSizeMultiplier={TITLE_MAX_SCALE}
+        accessibilityRole="header">
+        When to block
+      </Text>
       <View style={styles.lists}>
         {LISTS.map(([key, name]) => {
           const on = key === list;
@@ -334,7 +338,7 @@ export default function BlockedAppsScreen({
       <TextInput
         style={styles.search}
         placeholder="Search apps"
-        placeholderTextColor={colors.textDim}
+        placeholderTextColor={colors.dim}
         accessibilityLabel="Search apps"
         value={search}
         onChangeText={setSearch}
@@ -346,17 +350,7 @@ export default function BlockedAppsScreen({
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <PressScale
-          onPress={onBack}
-          style={styles.backBtn}
-          hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
-          accessibilityRole="button"
-          accessibilityLabel="Back">
-          <Text style={styles.backText} allowFontScaling={false}>‹</Text>
-        </PressScale>
-        <Text style={styles.title} accessibilityRole="header">Blocklist</Text>
-      </View>
+      <ScreenHeader title="Blocklist" onBack={onBack} />
 
       {loading ? (
         <Text style={styles.loading}>Loading…</Text>
@@ -381,8 +375,6 @@ export default function BlockedAppsScreen({
                 name={item.appName}
                 isBlocked={item.isBlocked}
                 onToggle={onToggle}
-                colors={colors}
-                styles={styles}
               />
             );
           }}
@@ -408,112 +400,69 @@ export default function BlockedAppsScreen({
   );
 }
 
-const makeStyles = colors => StyleSheet.create({
-  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 16},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    gap: 4,
-    marginBottom: 16,
-  },
-  // Same header as Settings: a 48dp back target and a large title.
-  backBtn: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-  backText: {color: colors.text, fontSize: 34, lineHeight: 36},
-  title: {color: colors.text, fontSize: 28, fontWeight: '700', flexShrink: 1},
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: colors.bg},
   permBanner: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.gold,
     borderRadius: radius.md,
-    marginHorizontal: 16,
-    marginBottom: 14,
-    padding: 14,
+    marginHorizontal: GUTTER,
+    marginBottom: 16,
+    padding: 18,
   },
-  permTitle: {color: colors.onAccent, fontWeight: '700', marginBottom: 4, fontSize: 14},
-  permBody: {color: colors.onAccent, fontSize: 13, lineHeight: 18},
+  permTitle: {color: colors.onGold, fontWeight: '600', marginBottom: 4, fontSize: 16},
+  permBody: {color: colors.onGold, fontSize: 14, lineHeight: 20},
   card: {
+    minHeight: 60,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginHorizontal: 16,
-    borderRadius: radius.md,
-    padding: 16,
-    marginBottom: 12,
+    paddingHorizontal: GUTTER,
+    paddingVertical: 14,
   },
-  cardTextWrap: {flex: 1, marginRight: 12},
-  cardLabel: {color: colors.text, fontSize: 16, fontWeight: '600'},
-  cardSub: {color: colors.textDim, fontSize: 13, marginTop: 3},
-  chevron: {color: colors.textDim, fontSize: 24, fontWeight: '300'},
+  cardTextWrap: {flex: 1, marginRight: 20},
+  cardLabel: {color: colors.text, fontSize: 17},
+  cardSub: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 4},
+  chevron: {color: colors.dim, fontSize: 24},
   listsTitle: {
     color: colors.text,
-    fontSize: 16,
-    fontWeight: '600',
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 10,
+    fontFamily: TITLE_FONT,
+    fontSize: 24,
+    marginHorizontal: GUTTER,
+    marginTop: 36,
+    marginBottom: 12,
   },
-  lists: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginHorizontal: 16, marginBottom: 12},
+  // Plain words with a gold line under the chosen one.
+  lists: {flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, marginHorizontal: GUTTER, marginBottom: 16},
   listChip: {
+    minWidth: 44,
     minHeight: 48,
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'transparent',
   },
-  listChipOn: {backgroundColor: colors.accent, borderColor: colors.accent},
-  listText: {color: colors.text, fontSize: 14, fontWeight: '700'},
-  listTextOn: {color: colors.onAccent},
+  listChipOn: {borderBottomColor: colors.gold},
+  listText: {color: colors.dim, fontSize: 15},
+  listTextOn: {color: colors.gold},
   listsNote: {
-    color: colors.textDim,
+    color: colors.dim,
     fontSize: 14,
-    lineHeight: 19,
-    marginHorizontal: 16,
-    marginBottom: 12,
+    lineHeight: 20,
+    marginHorizontal: GUTTER,
+    marginBottom: 16,
   },
-  defaultsBtn: {
-    minHeight: 48,
-    justifyContent: 'center',
-    borderColor: colors.accent,
-    borderWidth: 2,
-    borderRadius: radius.md,
-    marginHorizontal: 16,
-    padding: 12,
-    marginBottom: 12,
-    alignItems: 'center',
-  },
-  defaultsBtnText: {color: colors.accent, fontSize: 14, fontWeight: '700'},
-  search: {
-    minHeight: 48,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    marginHorizontal: 16,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    color: colors.text,
-  },
-  loading: {color: colors.textDim, textAlign: 'center', marginTop: 48},
-  listContent: {paddingBottom: 40},
-  sectionHeader: {
-    color: colors.textDim,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 8,
-  },
+  defaultsBtn: {minHeight: 48, justifyContent: 'center', marginHorizontal: GUTTER, marginBottom: 12},
+  defaultsBtnText: {color: colors.gold, fontSize: 16},
+  search: {...field, marginHorizontal: GUTTER},
+  loading: {color: colors.dim, fontSize: 16, textAlign: 'center', marginTop: 48},
+  listContent: {paddingBottom: 48},
+  sectionHeader: {color: colors.dim, fontSize: 14, paddingHorizontal: GUTTER, paddingTop: 28, paddingBottom: 8},
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    minHeight: 52,
+    paddingHorizontal: GUTTER,
+    minHeight: 60,
   },
-  appName: {color: colors.text, fontSize: 17, flex: 1, marginRight: 12},
-  blockedText: {fontWeight: '700'},
+  appName: {color: colors.text, fontSize: 18, flex: 1, marginRight: 20},
+  blockedText: {color: colors.gold},
 });

@@ -40,7 +40,7 @@ test('home shows the mode, the stacked clock and unblocked favourites only', asy
   });
   await flush();
   const t = texts(tree);
-  expect(t).toEqual(expect.arrayContaining(['Focus · until 18:00', '09', '05', '1 blocked']));
+  expect(t).toEqual(expect.arrayContaining(['Focus · until 18:00', '09:05']));
   expect(t).toEqual(expect.arrayContaining(['Phone', 'Notes']));
   expect(t).not.toContain('Social');
   act(() => tree.unmount());
@@ -52,9 +52,9 @@ test('drawer marks blocked apps and filters by search', async () => {
     tree = renderer.create(<AppDrawerScreen navigate={jest.fn()} mode={MODES.evening} />);
   });
   await flush();
-  expect(texts(tree)).toEqual(expect.arrayContaining(['Social', 'Blocked', '3 apps']));
+  expect(texts(tree)).toEqual(expect.arrayContaining(['Social', 'Blocked', 'Phone']));
   act(() => tree.root.findByType(TextInput).props.onChangeText('no'));
-  expect(texts(tree)).toEqual(expect.arrayContaining(['Notes', '1 app']));
+  expect(texts(tree)).toEqual(expect.arrayContaining(['Notes']));
   expect(texts(tree)).not.toContain('Phone');
   act(() => tree.unmount());
 });

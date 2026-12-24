@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useState} from 'react';
 import {
   View,
   Text,
@@ -6,11 +6,12 @@ import {
   StyleSheet,
 } from 'react-native';
 import PressScale from '../components/PressScale';
+import ScreenHeader from '../components/ScreenHeader';
 import AppPickerSheet from '../components/AppPickerSheet';
 import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import FadeInView from '../components/FadeInView';
 import {reportTo} from '../utils/report';
-import {panelColors, radius} from '../theme';
+import {colors, GUTTER, radius} from '../theme';
 import {MODES} from '../utils/modes';
 import {blockedIn} from '../utils/blocks';
 import {isLeftOut} from '../utils/essentials';
@@ -87,9 +88,7 @@ export function needsUnlockHelp(permissions, tried) {
 
 // The steps that lift the lock. The option in App info only exists after
 // Android has refused once, so the first step can't be skipped.
-export function UnlockHelp({mode}) {
-  const colors = useMemo(() => panelColors(mode), [mode]);
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+export function UnlockHelp() {
   return (
     <View style={styles.testCard}>
       <Text style={styles.cardTitle}>If Android says “App was denied access”</Text>
@@ -114,16 +113,14 @@ export function UnlockHelp({mode}) {
 }
 
 // One permission with its Grant button; the first-run guide shows them too.
-export function PermissionCard({permission: p, granted, mode, onGrant}) {
-  const colors = useMemo(() => panelColors(mode), [mode]);
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+export function PermissionCard({permission: p, granted, onGrant}) {
   return (
     <View style={styles.card}>
       <View style={styles.cardBody}>
         <View style={styles.cardTitleRow}>
           <Text style={styles.cardTitle}>{p.title}</Text>
           {p.required && !granted ? (
-            <Text style={styles.requiredTag}>REQUIRED</Text>
+            <Text style={styles.requiredTag}>Required</Text>
           ) : null}
         </View>
         <Text style={styles.cardDesc}>{p.desc}</Text>
@@ -152,8 +149,6 @@ export function PermissionCard({permission: p, granted, mode, onGrant}) {
 }
 
 export default function PermissionsScreen({navigate, onBack = () => navigate('home'), testStep, setTestStep, focusUntil, mode = MODES.focus, settings = DEFAULT_SETTINGS}) {
-  const colors = useMemo(() => panelColors(mode), [mode]);
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const {permissions, state} = useBlockingStatus(focusUntil);
   const [testApps, setTestApps] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -200,24 +195,13 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <PressScale
-          onPress={onBack}
-          style={styles.backBtn}
-          hitSlop={{top: 12, bottom: 12, left: 12, right: 12}}
-          accessibilityRole="button"
-          accessibilityLabel="Back">
-          <Text style={styles.backText} allowFontScaling={false}>‹</Text>
-        </PressScale>
-        <Text style={styles.title} accessibilityRole="header">Permissions</Text>
-      </View>
+      <ScreenHeader title="Permissions" onBack={onBack} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}>
         <FadeInView>
-          <View
-            style={[styles.statusBanner, active ? styles.bannerOk : styles.bannerWarn]}>
+          <View style={!active && styles.statusBanner}>
             <Text style={[styles.statusText, !active && styles.statusWarn]} accessibilityLiveRegion="polite">
               {BLOCKING_STATUS[state]}
             </Text>
@@ -256,13 +240,12 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
             </PressScale>
           ) : null}
 
-          {needsUnlockHelp(permissions, tried) ? <UnlockHelp mode={mode} /> : null}
+          {needsUnlockHelp(permissions, tried) ? <UnlockHelp /> : null}
           {PERMISSIONS.map(p => (
             <PermissionCard
               key={p.key}
               permission={p}
               granted={!!permissions[p.key]}
-              mode={mode}
               onGrant={key => setTried(old => [...old, key])}
             />
           ))}
@@ -284,81 +267,31 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
   );
 }
 
-const makeStyles = colors => StyleSheet.create({
-  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 16},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    gap: 4,
-    marginBottom: 14,
-  },
-  // Same header as Settings: a 48dp back target and a large title.
-  backBtn: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-  backText: {color: colors.text, fontSize: 34, lineHeight: 36},
-  title: {color: colors.text, fontSize: 28, fontWeight: '700', flexShrink: 1},
-  scroll: {paddingHorizontal: 16, paddingBottom: 40},
-  statusBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.md,
-    padding: 14,
-    marginBottom: 18,
-    borderWidth: 1,
-  },
-  bannerOk: {backgroundColor: colors.card, borderColor: colors.border},
-  bannerWarn: {backgroundColor: colors.accent, borderColor: colors.accent},
-  statusText: {color: colors.text, fontSize: 16, fontWeight: '700', flex: 1},
-  statusWarn: {color: colors.onAccent},
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginBottom: 12,
-  },
-  testCard: {backgroundColor: colors.card, borderRadius: radius.md, padding: 16, marginBottom: 12},
-  testMessage: {color: colors.text, marginBottom: 12, lineHeight: 19},
-  testActions: {flexDirection: 'row', gap: 10, marginTop: 12},
-  cardBody: {flex: 1, marginRight: 12},
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: colors.bg},
+  scroll: {paddingHorizontal: GUTTER, paddingBottom: 48},
+  statusText: {color: colors.gold, fontSize: 17, marginBottom: 20},
+  statusBanner: {backgroundColor: colors.gold, borderRadius: radius.md, padding: 18, marginBottom: 20},
+  statusWarn: {color: colors.onGold, fontWeight: '600', marginBottom: 0},
+  card: {flexDirection: 'row', alignItems: 'center', paddingVertical: 18},
+  testCard: {backgroundColor: colors.raised, borderRadius: radius.md, padding: 20, marginBottom: 16},
+  testMessage: {color: colors.text, fontSize: 15, marginBottom: 16, lineHeight: 22},
+  testActions: {flexDirection: 'row', gap: 12, marginTop: 16},
+  cardBody: {flex: 1, marginRight: 20},
   cardTitleRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
-  cardTitle: {color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1},
-  requiredTag: {
-    color: colors.text,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    marginLeft: 8,
-    marginTop: 1,
-  },
-  cardDesc: {color: colors.textDim, fontSize: 14, lineHeight: 19, marginTop: 4},
+  cardTitle: {color: colors.text, fontSize: 17, flexShrink: 1, marginRight: 10},
+  requiredTag: {color: colors.gold, fontSize: 13},
+  cardDesc: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 6},
   grantBtn: {
     minHeight: 48,
     justifyContent: 'center',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.gold,
     borderRadius: radius.pill,
-    paddingHorizontal: 18,
+    paddingHorizontal: 22,
     paddingVertical: 9,
   },
-  grantBtnText: {color: colors.onAccent, fontSize: 14, fontWeight: '700'},
-  grantedPill: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grantedText: {color: colors.text, fontSize: 16, fontWeight: '900'},
-  footnote: {
-    color: colors.textDim,
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 16,
-    lineHeight: 17,
-  },
+  grantBtnText: {color: colors.onGold, fontSize: 15, fontWeight: '600'},
+  grantedPill: {width: 32, height: 32, alignItems: 'center', justifyContent: 'center'},
+  grantedText: {color: colors.gold, fontSize: 20},
+  footnote: {color: colors.dim, fontSize: 13, marginTop: 20, lineHeight: 19},
 });

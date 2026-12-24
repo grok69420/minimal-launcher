@@ -90,13 +90,6 @@ class FocusRulesTest {
         assertFalse(FocusRules.relaxesRules(emptyMap(), old))
     }
 
-    @Test
-    fun promptsUseTheHomeScreenColours() {
-        assertEquals("#1E1030", Palette.of("modes", "sleep").bg)
-        assertEquals("#000000", Palette.of("black", "focus").bg)
-        assertEquals("#FF5A1F", Palette.of("unknown", "unknown").bg)
-    }
-
     private fun step(time: Long, kind: Int, pkg: String = "") = FocusRules.UsageStep(time, kind, pkg, "Main")
 
     @Test

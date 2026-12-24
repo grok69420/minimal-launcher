@@ -21,8 +21,6 @@ class LauncherConfig(
     val notifFilter: String = "off",
     val notifAllowed: Set<String> = emptySet(),
     val modeSchedule: List<Map<String, FocusRules.ScheduleSlot?>> = FocusRules.defaultSchedule,
-    /** "modes", or a colour in Palette. */
-    val theme: String = "modes",
     /** Apps also blocked while a mode is on, by mode. */
     val modeBlocks: Map<String, Set<String>> = emptyMap(),
     /** A mode picked by hand, and when it ends (0: when the user picks another). */
@@ -118,7 +116,6 @@ class LauncherConfig(
                     grayApps = strings(json, "grayApps"),
                     notifFilter = json.optString("notifFilter", "off"),
                     notifAllowed = strings(json, "notifAllowed"),
-                    theme = json.optString("theme", "modes"),
                     modeBlocks = json.optJSONObject("modeBlocks")?.let { obj ->
                         MODES.associateWith { strings(obj, it) }.filterValues { it.isNotEmpty() }
                     } ?: emptyMap(),

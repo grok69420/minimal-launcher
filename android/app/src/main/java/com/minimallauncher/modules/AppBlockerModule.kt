@@ -33,6 +33,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.UiThreadUtil
+import com.minimallauncher.R
 import com.minimallauncher.service.AppBlockerService
 import com.minimallauncher.service.FocusAccessibilityService
 import com.minimallauncher.service.FocusRules
@@ -810,6 +811,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
                 var picked = -1
                 TimePickerDialog(
                     activity,
+                    R.style.AppTimeDialog,
                     { _, h, m -> picked = h * 60 + m },
                     minute / 60,
                     minute % 60,
