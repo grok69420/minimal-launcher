@@ -23,11 +23,11 @@ header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-be
 h1{font:700 40px/1 var(--display);letter-spacing:.5px;margin:0;text-wrap:balance}
 h1 small{display:block;font:500 15px/1.4 var(--body);color:var(--muted);letter-spacing:0;margin-top:6px}
 h2{font:600 22px/1.1 var(--display);letter-spacing:.4px;margin:0 0 10px;text-transform:uppercase}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;background:var(--panel);display:flex;gap:6px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:4px 18px}
+.chip{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:18px;align-items:start}
-@media (max-width:880px){.main{grid-template-columns:1fr}}
+@media (max-width:880px){.main{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
 .mapcard{padding:0;overflow:hidden;position:relative}
 svg#map{display:block;width:100%;height:auto;background:var(--sea-2)}
@@ -53,15 +53,15 @@ td.n,th.n{font-family:var(--mono);text-align:right;white-space:nowrap}
 .read div{border:1px solid var(--line);border-radius:8px;padding:8px}
 .read b{display:block;font:500 12px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 .read span{font:500 14px var(--mono)}
-.landfall{border-left:4px solid var(--warn);padding:10px 12px;background:#1a2a3a;border-radius:0 8px 8px 0}
-.landfall strong{font:600 20px/1.2 var(--display);letter-spacing:.3px;display:block}
+.landfall strong{font:600 20px/1.2 var(--display);letter-spacing:.3px;display:block;margin-bottom:6px}
 .pill{display:inline-block;font:500 11.5px var(--body);padding:1px 8px;border-radius:999px;border:1px solid}
-.p-core{color:var(--warn);border-color:var(--warn)} .p-near{color:var(--imd);border-color:var(--imd)} .p-far{color:var(--muted);border-color:var(--line)}
-.p-ok{color:var(--ok);border-color:var(--ok)}
+.p-core{color:var(--warn);border-color:var(--warn)} .p-near{color:var(--imd);border-color:var(--imd)}
+.far{color:var(--muted)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-@media (max-width:880px){.grid2{grid-template-columns:1fr}}
+@media (max-width:880px){.grid2{grid-template-columns:minmax(0,1fr)}}
 .note{color:var(--muted);font-size:13.5px;max-width:70ch}
 .note li{margin:4px 0}
+summary{cursor:pointer;margin-top:18px;font-weight:600}
 .empty{padding:40px 20px;text-align:center}
 .svglabel{font:500 13px var(--body);fill:var(--ink);paint-order:stroke;stroke:#0d2236;stroke-width:3px}
 .svgsmall{font:400 11px var(--mono);fill:var(--muted)}
@@ -96,7 +96,7 @@ td.n,th.n{font-family:var(--mono);text-align:right;white-space:nowrap}
       <span><i class="dot" style="background:rgba(244,241,230,.35)"></i>Agency spread band</span>
     </div>
   </div>
-  <div style="display:grid;gap:18px">
+  <div style="display:grid;gap:18px;grid-template-columns:minmax(0,1fr)">
     <div class="card controls">
       <div class="clock" id="clock"></div>
       <div class="timebar">
@@ -137,7 +137,7 @@ td.n,th.n{font-family:var(--mono);text-align:right;white-space:nowrap}
   <div class="card">
     <h2>Data status</h2>
     <div class="tblwrap"><table><tbody id="status"></tbody></table></div>
-    <h2 style="margin-top:18px">How this is built</h2>
+    <details><summary>How this is built</summary>
     <ul class="note">
       <li>Every hour a GitHub Actions job downloads the latest IMD (RSMC New Delhi) advisory and JTWC North Indian Ocean warnings and parses the positions and forecasts.</li>
       <li>Both forecasts are put on a 6-hour clock by straight-line interpolation and averaged with equal weight. No accuracy-based weights are applied.</li>
@@ -146,7 +146,7 @@ td.n,th.n{font-family:var(--mono);text-align:right;white-space:nowrap}
       <li>Landfall is the first crossing of the Natural Earth 1:10m coastline. Place coordinates are approximate.</li>
       <li>If a source is down, the last good data is kept and marked in Data status.</li>
       <li>For warnings and decisions use IMD and state disaster management bulletins.</li>
-    </ul>
+    </ul></details>
   </div>
 </section>
 </template>
@@ -163,7 +163,7 @@ function interp(tr,t){if(!tr||!tr.length)return null;const ts=tr.map(p=>pt(p.tim
   for(let i=0;i<tr.length-1;i++)if(t>=ts[i]&&t<=ts[i+1]){const f=ts[i+1]>ts[i]?(t-ts[i])/(ts[i+1]-ts[i]):0;return{lat:tr[i].lat+f*(tr[i+1].lat-tr[i].lat),lon:tr[i].lon+f*(tr[i+1].lon-tr[i].lon),i,f}}
   return{lat:tr[tr.length-1].lat,lon:tr[tr.length-1].lon}}
 const pos=p=>p?`${p.lat.toFixed(1)}°N ${p.lon.toFixed(1)}°E`:'no data';
-const band3=km=>km<30?'<span class="pill p-core">near core</span>':km<=100?'<span class="pill p-near">strong winds, heavy rain</span>':'<span class="pill p-far">rain bands</span>';
+const band3=km=>km<30?'<span class="pill p-core">near core</span>':km<=100?'<span class="pill p-near">strong winds, heavy rain</span>':'<span class="far">rain bands</span>';
 const SHORT={Bheemunipatnam:'Bheemili'};
 // label side per place: [anchor, dx, dy] in screen px (default: left of the dot)
 const LBL={Kalingapatnam:['start',8,14],Bheemunipatnam:['start',8,6],Puri:['start',8,-6],Paradip:['start',8,-4],Digha:['start',8,-4],'Port Blair':['start',8,-4]};
@@ -257,7 +257,7 @@ function draw(){
     $('rImd').textContent=pos(pi);$('rJt').textContent=pos(pj);$('rCons').textContent=consOK?pos(pc):'needs both agencies';
     $('rSep').textContent=(pi&&pj)?`IMD and JTWC centres are ${Math.round(hav([pi.lat,pi.lon],[pj.lat,pj.lon]))} km apart at this time.`:'Only one agency has a position at this time.';
     $('near').innerHTML=nearRows.filter(n=>near[n]).map(n=>{const c=near[n],now=pc?Math.round(hav(pl[n],[pc.lat,pc.lon]))+' km':'–';
-      return `<tr><td>${SHORT[n]||n}${watch.includes(n)?'':' <span class="pill p-far">nearest</span>'}</td><td class="n">${now}</td><td class="n">${c.km} km</td><td>${fmt(round30(pt(c.time)))}</td><td>${band3(c.km)}</td></tr>`}).join('');
+      return `<tr><td>${SHORT[n]||n}${watch.includes(n)?'':' <span class="far">nearest</span>'}</td><td class="n">${now}</td><td class="n">${c.km} km</td><td>${fmt(round30(pt(c.time)))}</td><td>${band3(c.km)}</td></tr>`}).join('');
   }
   function setView(north){const v=north?VN:VA;Z=north?zN:zA;svg.setAttribute('viewBox',v.join(' '));$('vAll').setAttribute('aria-pressed',!north);$('vNorth').setAttribute('aria-pressed',north);
     labels.forEach(t=>{t.setAttribute('x',+t.dataset.qx+t.dataset.dx*Z);t.setAttribute('y',+t.dataset.qy+t.dataset.dy*Z);t.style.fontSize=13*Z+'px';t.style.strokeWidth=3*Z+'px';t.style.display=(!north&&t.dataset.small==='1')?'none':''});
@@ -279,7 +279,7 @@ function draw(){
   $('cons').innerHTML=consOK?cons.map(c=>`<tr><td>${fmt(pt(c.time))}</td><td class="n">${c.imd[0].toFixed(1)}, ${c.imd[1].toFixed(1)}</td><td class="n">${c.jtwc[0].toFixed(1)}, ${c.jtwc[1].toFixed(1)}</td><td class="n"><b>${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}</b></td><td class="n">${c.sep_km} km</td></tr>`).join(''):'<tr><td colspan="5">Only one agency has a forecast, so there is no consensus yet.</td></tr>';
   const jtAt=tm=>{const f=jt.find(p=>p.time===tm);return f&&f.kt!=null?f.kt:'–'};
   $('inten').innerHTML=(imd.length?imd:jt).map(p=>`<tr><td>${fmt(pt(p.time))}</td><td class="n">${p.kmh?p.kmh.join('–'):'–'}</td><td>${p.cls||'–'}</td><td class="n">${jtAt(p.time)}</td></tr>`).join('');
-  const sRow=(n,o,src)=>{const ok=o&&o.ok;const prev=o&&o.using_previous;return `<tr><td>${n}</td><td>${ok?'<span class="pill p-ok">updated</span>':prev?'<span class="pill p-near">kept previous</span>':'<span class="pill p-core">failed</span>'}</td><td class="note">${src||''}${o&&o.error?'<br>'+o.error:''}</td></tr>`};
+  const sRow=(n,o,src)=>{const ok=o&&o.ok;const prev=o&&o.using_previous;return `<tr><td>${n}</td><td>${ok?'Updated':prev?'<span class="pill p-near">Kept previous</span>':'<span class="pill p-core">Failed</span>'}</td><td class="note">${src||''}${o&&o.error?'<br>'+o.error:''}</td></tr>`};
   $('status').innerHTML=`<tr><td>Last check</td><td colspan="2">${S?fmt(pt(S.checked)):'–'}</td></tr>`+
     sRow('IMD',S&&S.imd,st.imd&&st.imd.url&&!st.imd.url.startsWith('fixture')?`<a href="${st.imd.url}">latest advisory</a>`:'')+
     sRow('JTWC',S&&S.jtwc,st.jtwc?`Warning ${st.jtwc.warning}, issued ${fmtU(pt(st.jtwc.issued))}${st.jtwc.url&&!st.jtwc.url.startsWith('fixture')?` · <a href="${st.jtwc.url}">text</a>`:''}`:'');
