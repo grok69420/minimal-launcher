@@ -50,12 +50,12 @@ export default function ModeSheet({
               <View style={styles.text}>
                 <Text style={[styles.name, selected && styles.nameOn]}>
                   {m.name}
-                  {key === scheduled ? '  ·  now by schedule' : ''}
                 </Text>
                 <Text style={styles.schedule}>
                   {slot
                     ? `${timeText(slot[0], h12)}–${timeText(slot[1], h12)}${slot[0] > slot[1] ? ' next day' : ''}`
                     : key === 'free' ? 'Outside scheduled hours' : 'No start scheduled today'}
+                  {key === scheduled ? ' · now by schedule' : ''}
                 </Text>
               </View>
               {selected ? <Text style={styles.check}>✓</Text> : null}

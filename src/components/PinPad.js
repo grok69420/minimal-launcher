@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {haptic} from '../utils/nativeApi';
-import {colors, TITLE_FONT} from '../theme';
+import {colors, TITLE_FONT, TITLE_MAX_SCALE} from '../theme';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 const PIN_LENGTH = 4;
@@ -70,7 +70,9 @@ export default function PinPad({
   return (
     <View style={[styles.wrap, wide && styles.wrapWide]}>
       <View style={[styles.head, wide && styles.headWide]}>
-        <Text style={styles.title} accessibilityRole="header">{title}</Text>
+        <Text style={styles.title} maxFontSizeMultiplier={TITLE_MAX_SCALE} accessibilityRole="header">
+          {title}
+        </Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
         <Animated.View
@@ -150,5 +152,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   key: {width: 80, alignItems: 'center', justifyContent: 'center'},
-  keyText: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 30},
+  // Not the title font: its zero looks like the empty dots above.
+  keyText: {color: colors.text, fontSize: 28, fontWeight: '300'},
 });

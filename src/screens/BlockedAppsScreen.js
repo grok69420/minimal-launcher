@@ -24,7 +24,7 @@ import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {reportTo} from '../utils/report';
 import {explainStrict} from '../utils/rules';
-import {colors, field, GUTTER, radius, TITLE_FONT} from '../theme';
+import {colors, field, GUTTER, radius, TITLE_FONT, TITLE_MAX_SCALE} from '../theme';
 import {MODES, MODE_ORDER} from '../utils/modes';
 import {setModeBlock} from '../utils/blocks';
 import {isLeftOut, pickable, suggestEssentials} from '../utils/essentials';
@@ -300,7 +300,12 @@ export default function BlockedAppsScreen({
         <Text style={styles.chevron}>›</Text>
       </PressScale>
 
-      <Text style={styles.listsTitle} accessibilityRole="header">When to block</Text>
+      <Text
+        style={styles.listsTitle}
+        maxFontSizeMultiplier={TITLE_MAX_SCALE}
+        accessibilityRole="header">
+        When to block
+      </Text>
       <View style={styles.lists}>
         {LISTS.map(([key, name]) => {
           const on = key === list;
@@ -427,7 +432,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   // Plain words with a gold line under the chosen one.
-  lists: {flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, marginHorizontal: GUTTER, marginBottom: 16},
+  lists: {flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, marginHorizontal: GUTTER, marginBottom: 16},
   listChip: {
     minWidth: 44,
     minHeight: 48,
@@ -436,7 +441,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   listChipOn: {borderBottomColor: colors.gold},
-  listText: {color: colors.dim, fontSize: 16},
+  listText: {color: colors.dim, fontSize: 15},
   listTextOn: {color: colors.gold},
   listsNote: {
     color: colors.dim,

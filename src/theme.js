@@ -18,6 +18,8 @@ export const colors = {
 
 // Marcellus, in android/app/src/main/assets/fonts. It has one weight.
 export const TITLE_FONT = 'Marcellus';
+// Titles are large already: with double-size text, long words would break.
+export const TITLE_MAX_SCALE = 1.3;
 
 // The space between a screen's edge and its content.
 export const GUTTER = 28;

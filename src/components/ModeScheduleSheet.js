@@ -77,13 +77,16 @@ export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = fals
         {WEEKDAYS.map((name, index) => (
           <PressScale
             key={name}
-            hitSlop={{left: 3, right: 3}}
             style={[styles.day, index === day && styles.selectedDay]}
             accessibilityRole="button"
             accessibilityLabel={name}
             accessibilityState={{selected: index === day}}
             onPress={() => { setDay(index); setError(null); }}>
-            <Text style={[styles.dayText, index === day && styles.selectedDayText]}>{name.slice(0, 3)}</Text>
+            <Text
+              style={[styles.dayText, index === day && styles.selectedDayText]}
+              maxFontSizeMultiplier={1.2}>
+              {name.slice(0, 3)}
+            </Text>
           </PressScale>
         ))}
       </View>
@@ -138,8 +141,8 @@ export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = fals
 }
 
 const styles = StyleSheet.create({
-  days: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 20},
-  day: {minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill},
+  days: {flexDirection: 'row', marginVertical: 20, marginHorizontal: -6},
+  day: {flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill},
   selectedDay: {backgroundColor: colors.gold},
   selectedDayText: {color: colors.onGold},
   dayText: {color: colors.text, fontSize: 14},

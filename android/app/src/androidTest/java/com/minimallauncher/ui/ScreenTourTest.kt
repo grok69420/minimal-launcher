@@ -288,7 +288,8 @@ class ScreenTourTest {
         openSettings("Blocklist"); expect("Blocking enabled"); shoot("blocklist")
         if (tap("Blocklist: Sleep", scroll = true)) {
             shoot("blocklist_sleep"); tap("Blocklist: Always", scroll = true)
-            repeat(3) { swipe(0.3, 0.8) }
+            // Back to the top, however far down the lists were.
+            repeat(6) { swipe(0.3, 0.8) }
         }
         if (tap("Set up PIN lock", scroll = true)) {
             expect("1"); expect("0"); expect("Cancel"); shoot("pin")
@@ -315,7 +316,7 @@ class ScreenTourTest {
                 expect("Return Home")
             } else problems.add("block screen did not show")
             home(); tap("Settings"); tap("Permissions and setup", scroll = true)
-            expect("Did you see"); shoot("permissions_check"); tap("Yes")
+            expect("Did you see"); shoot("permissions_check"); tap("Yes", scroll = true)
         }
 
         // The pause screen shown before an app with a delay rule opens.

@@ -1,6 +1,7 @@
 package com.minimallauncher
 
 import android.app.Application
+import androidx.appcompat.app.AppCompatDelegate
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -24,6 +25,9 @@ class MainApplication : Application(), ReactApplication {
 
     override fun onCreate() {
         super.onCreate()
+        // The app is always dark, whatever the phone is set to. Otherwise the
+        // navigation bar and system pop-ups would be light on a light phone.
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         loadReactNative(this)
     }
 }

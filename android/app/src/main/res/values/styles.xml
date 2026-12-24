@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Dark, edge-to-edge launcher theme. Prevents the white flash on launch. -->
     <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
@@ -8,6 +8,28 @@
         <item name="android:navigationBarColor">@color/launcher_bg</item>
         <item name="colorAccent">@color/launcher_accent</item>
         <item name="android:windowLightStatusBar">false</item>
+        <!-- No grey strip behind the navigation buttons. -->
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+        <item name="alertDialogTheme">@style/AppDialog</item>
+    </style>
+
+    <!-- System pop-ups in the app's colours. -->
+    <style name="AppDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="colorAccent">@color/launcher_accent</item>
+        <item name="colorBackgroundFloating">@color/launcher_raised</item>
+        <item name="android:colorBackgroundFloating">@color/launcher_raised</item>
+        <item name="android:textColorPrimary">@color/launcher_text</item>
+    </style>
+
+    <style name="AppTimeDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/launcher_accent</item>
+        <item name="android:colorBackgroundFloating">@color/launcher_raised</item>
+        <item name="android:timePickerStyle">@style/AppTimePicker</item>
+    </style>
+
+    <style name="AppTimePicker" parent="android:Widget.Material.TimePicker">
+        <item name="android:headerBackground">@color/launcher_bg</item>
+        <item name="android:numbersBackgroundColor">@color/launcher_bg</item>
     </style>
 
 </resources>

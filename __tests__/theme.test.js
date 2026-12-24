@@ -39,4 +39,6 @@ test('the block screen and the window behind the app use the same colours', () =
   const xml = fs.readFileSync(path.join(main, 'res/values/colors.xml'), 'utf8');
   expect(xml).toContain(`<color name="launcher_bg">${bg}</color>`);
   expect(xml).toContain(`<color name="launcher_accent">${gold}</color>`);
+  expect(xml).toContain(`<color name="launcher_raised">${colors.raised}</color>`);
+  expect(xml).toContain(`<color name="launcher_text">${text}</color>`);
 });

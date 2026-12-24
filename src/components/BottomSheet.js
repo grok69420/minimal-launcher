@@ -17,7 +17,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {PANEL_CLOSE, PANEL_SPRING} from '../utils/motion';
 import {useSwipeDownToClose} from '../utils/gestures';
-import {colors, GUTTER, radius, TITLE_FONT} from '../theme';
+import {colors, GUTTER, radius, TITLE_FONT, TITLE_MAX_SCALE} from '../theme';
 
 // Bottom sheet used for blocking and mode choice, instead of system pop-up
 // dialogs. The backdrop fades while the sheet slides, both on the UI thread,
@@ -75,7 +75,10 @@ export default function BottomSheet({visible, onClose, title, subtitle, children
   const heading = (
     <>
       {shownContent.title ? (
-        <Text style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
+        <Text
+          style={[styles.title, short && styles.titleShort]}
+          maxFontSizeMultiplier={TITLE_MAX_SCALE}
+          accessibilityRole="header">
           {shownContent.title}
         </Text>
       ) : null}
