@@ -18,6 +18,9 @@ on:
       - .github/scripts/plan_device_tests.py
       - '!**/__tests__/**'
       - '!android/app/src/test/**'
+      # The app's icon is not on any screen of the app.
+      - '!android/app/src/main/res/mipmap-*/**'
+      - '!android/app/src/main/res/drawable/ic_launcher*'
       - '!**/*.md'
   # Builds without testing. New pull requests can only reuse build work that
   # was saved on the main branch.
@@ -98,7 +101,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-x86_64-${{ hashFiles('package-lock.json') }}
+          key: ccache-x86_64-2-${{ hashFiles('package-lock.json') }}
           restore-keys: ccache-x86_64-
       - run: sudo apt-get install -y --no-install-recommends ccache
       # Results of the other build steps, saved again when native code changes.
@@ -112,6 +115,12 @@ jobs:
         env:
           CCACHE_COMPILERCHECK: content
           CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          # Without these, only the app's own C++ goes through ccache, not the
+          # much larger Reanimated and Worklets.
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          # Reanimated's build then compares what its precompiled header contains.
+          CCACHE_PCH_EXTSUM: true
         run: ./gradlew --no-daemon --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -PreactNativeArchitectures=x86_64 assemble$BTCAP :app:assembleAndroidTest -PtestBuildType=$BT -x lintVital$BTCAP
       - run: ccache --show-stats
       - uses: actions/upload-artifact@v4

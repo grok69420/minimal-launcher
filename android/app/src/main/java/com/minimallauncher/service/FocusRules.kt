@@ -71,7 +71,8 @@ object FocusRules {
 
     private fun laterLimit(was: Int, now: Int): Boolean = was > 0 && (now == 0 || now > was)
 
-    fun dailyLimitReached(limitMin: Int, usedMs: Long): Boolean = limitMin > 0 && usedMs >= limitMin * 60_000L
+    fun dailyLimitReached(limitMin: Int, usedMs: Long, minuteMs: Long = 60_000L): Boolean =
+        limitMin > 0 && usedMs >= limitMin * minuteMs
 
     /** A daily limit in words, like duration() in src/utils/usage.js: 45 min, 1 h 30 min. */
     fun limitText(minutes: Int): String = when {
