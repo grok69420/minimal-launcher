@@ -19,8 +19,8 @@ import org.junit.runner.RunWith
 
 /**
  * End-to-end check of the per-app rules: the "take a breath" pause before an
- * app opens, and the "time's up" prompt when an app's timer runs out. Uses
- * the phone's Back and Home buttons the way a user would.
+ * app opens, the "time's up" prompt when an app's timer runs out, and the
+ * block once its daily limit is used up. Uses the phone's Back and Home buttons the way a user would.
  */
 @RunWith(AndroidJUnit4::class)
 class FocusPromptTest {
@@ -59,7 +59,7 @@ class FocusPromptTest {
     @After
     fun tearDown() {
         context.stopService(Intent(context, AppBlockerService::class.java))
-        AppBlockerService.timerMinuteMs = 60_000L
+        AppBlockerService.minuteMs = 60_000L
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
@@ -125,7 +125,7 @@ class FocusPromptTest {
     @Test
     fun timesUpPromptAppearsWhenTimerEnds() {
         // A "minute" of 20 seconds: the wait is not what is tested.
-        AppBlockerService.timerMinuteMs = 20_000L
+        AppBlockerService.minuteMs = 20_000L
         start("""{"timer":1}""")
         SystemClock.sleep(1_000)
         launchApp()
@@ -136,5 +136,21 @@ class FocusPromptTest {
         SystemClock.sleep(1_000)
         shell("input keyevent KEYCODE_BACK")
         assertTrue("Back on time's up did not leave the app", waitFor(15_000) { leftTestApp() })
+    }
+
+    @Test
+    fun dailyLimitBlocksTheAppAndKeepsItBlocked() {
+        AppBlockerService.minuteMs = 20_000L
+        start("""{"daily":1}""")
+        SystemClock.sleep(1_000)
+        launchApp()
+        // May come sooner than that: earlier tests used the app today too.
+        assertTrue("Block screen did not appear after the daily limit", waitFor(60_000) { topPackage() == appPkg && promptVisible() })
+        // Let the new prompt window take focus, as a person would.
+        SystemClock.sleep(1_000)
+        shell("input keyevent KEYCODE_BACK")
+        assertTrue("Back on the daily limit screen did not leave the app", waitFor(15_000) { leftTestApp() })
+        launchApp()
+        assertTrue("The app opened again after its daily limit", waitFor(20_000) { topPackage() == appPkg && promptVisible() })
     }
 }

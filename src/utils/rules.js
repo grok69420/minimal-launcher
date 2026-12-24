@@ -1,11 +1,15 @@
 import {Alert} from 'react-native';
+import {duration} from './usage';
 
 // Per-app rules, saved in settings.appRules and read by the blocker service.
 export const RULES = {
   delay: {label: 'Pause before opening', steps: [0, 5, 10, 20], unit: 's'},
   timer: {label: 'Time reminder', steps: [0, 5, 10, 15, 30], unit: 'min'},
   exitBlock: {label: 'Block after I leave', steps: [0, 5, 15, 30, 60], unit: 'min'},
+  daily: {label: 'Daily limit', steps: [0, 15, 30, 45, 60, 90, 120, 180], unit: 'min'},
 };
+// The rules a tap steps through. The daily limit has too many steps for that,
+// so it gets a list.
 export const RULE_ORDER = ['delay', 'timer', 'exitBlock'];
 
 export const BLOCK_FOR = [
@@ -15,7 +19,10 @@ export const BLOCK_FOR = [
   {minutes: 120, label: '2 hours'},
 ];
 
-export const ruleLabel = (key, value) => (value ? `${value} ${RULES[key].unit}` : 'Off');
+export const ruleLabel = (key, value) => {
+  if (!value) return 'Off';
+  return key === 'daily' ? duration(value * 60000) : `${value} ${RULES[key].unit}`;
+};
 
 // The next step after value, wrapping round to Off.
 export function nextStep(key, value) {

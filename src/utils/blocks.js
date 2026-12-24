@@ -1,5 +1,5 @@
 import {currentMode} from './modes';
-import {RULE_ORDER} from './rules';
+import {RULES} from './rules';
 
 // The apps blocked while a mode is on: the main list plus that mode's own.
 export const blockedIn = (blocked, settings, modeKey) =>
@@ -13,11 +13,11 @@ export function setModeBlock(modeBlocks, modeKey, pkg, on) {
 const dropsAny = (old = [], next = []) => old.some(p => !next.includes(p));
 
 function weakerRule(was, now = {}) {
-  return RULE_ORDER.some(key => {
+  return Object.keys(RULES).some(key => {
     const a = was[key] || 0;
     const b = now[key] || 0;
-    // A time reminder gets weaker as it moves later; the others as they shrink.
-    return key === 'timer' ? a > 0 && (b === 0 || b > a) : b < a;
+    // Time reminders and daily limits get weaker as they grow; the others as they shrink.
+    return key === 'timer' || key === 'daily' ? a > 0 && (b === 0 || b > a) : b < a;
   });
 }
 

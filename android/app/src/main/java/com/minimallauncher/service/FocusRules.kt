@@ -10,6 +10,8 @@ data class AppRule(
     val timerMin: Int = 0,
     /** Minutes the app stays blocked after the user leaves it. */
     val exitBlockMin: Int = 0,
+    /** Minutes the app may be used per day; it is blocked from then until midnight. */
+    val dailyMin: Int = 0,
 )
 
 /** Blocking rules that don't touch Android, so they are unit tested. */
@@ -58,12 +60,25 @@ object FocusRules {
     /** True if going from old to new would unblock or relax anything. */
     fun relaxes(old: Set<String>, new: Set<String>): Boolean = !new.containsAll(old)
 
-    /** True if any app's rule gets weaker: a shorter pause, a later (or no) time reminder, a shorter block. */
+    /** True if any app's rule gets weaker: a shorter pause, a later (or no) time reminder or daily limit, a shorter block. */
     fun relaxesRules(old: Map<String, AppRule>, new: Map<String, AppRule>): Boolean = old.any { (pkg, was) ->
         val now = new[pkg] ?: AppRule()
         now.delaySec < was.delaySec ||
             now.exitBlockMin < was.exitBlockMin ||
-            (was.timerMin > 0 && (now.timerMin == 0 || now.timerMin > was.timerMin))
+            laterLimit(was.timerMin, now.timerMin) ||
+            laterLimit(was.dailyMin, now.dailyMin)
+    }
+
+    private fun laterLimit(was: Int, now: Int): Boolean = was > 0 && (now == 0 || now > was)
+
+    fun dailyLimitReached(limitMin: Int, usedMs: Long, minuteMs: Long = 60_000L): Boolean =
+        limitMin > 0 && usedMs >= limitMin * minuteMs
+
+    /** A daily limit in words, like duration() in src/utils/usage.js: 45 min, 1 h 30 min. */
+    fun limitText(minutes: Int): String = when {
+        minutes < 60 -> "$minutes min"
+        minutes % 60 == 0 -> "${minutes / 60} h"
+        else -> "${minutes / 60} h ${minutes % 60} min"
     }
 
     /** True if new settings would let an app through that essential apps only blocks now. */
@@ -85,12 +100,16 @@ object FocusRules {
     /**
      * Time each app was in front between [from] and [until]. Only one app
      * counts at a time, so overlapping or missing events never count twice.
+     * [steps] may start before [from]; that time isn't counted.
      */
     fun timeInFront(steps: List<UsageStep>, from: Long, until: Long): Map<String, Long> {
         val out = HashMap<String, Long>()
         var open: UsageStep? = null
         fun close(at: Long) {
-            open?.let { out[it.pkg] = (out[it.pkg] ?: 0L) + maxOf(0L, at - it.time) }
+            open?.let {
+                val spent = at - maxOf(from, it.time)
+                if (spent > 0) out[it.pkg] = (out[it.pkg] ?: 0L) + spent
+            }
             open = null
         }
         steps.forEachIndexed { i, step ->

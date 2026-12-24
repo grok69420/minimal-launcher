@@ -3,6 +3,7 @@ import {Alert, Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import App from '../App';
 import AppPickerSheet from '../src/components/AppPickerSheet';
+import AppSheet from '../src/components/AppSheet';
 import BottomSheet, {SheetRow} from '../src/components/BottomSheet';
 import PressScale from '../src/components/PressScale';
 import GuideScreen from '../src/screens/GuideScreen';
@@ -104,7 +105,28 @@ test('the PIN is asked for only when blocking gets weaker', () => {
   expect(asks({appRules: {x: {delay: 10, timer: 10}}})).toBe(true);
   expect(asks({pickedMode: pickMode('free', at(10))})).toBe(true);
   expect(asks({appRules: {x: {delay: 20, timer: 5}, y: {delay: 5}}})).toBe(false);
+  const limited = withSettings({appRules: {x: {daily: 30}}});
+  expect(needsPin(limited, {appRules: {x: {daily: 45}}}, at(10))).toBe(true);
+  expect(needsPin(limited, {appRules: {}}, at(10))).toBe(true);
+  expect(needsPin(limited, {appRules: {x: {daily: 15}}}, at(10))).toBe(false);
   expect(asks({font: 'mono', blockSites: true})).toBe(false);
+});
+
+test('the app sheet sets a daily limit and says when it is used up', async () => {
+  const onRuleChange = jest.fn();
+  const app = {packageName: 'a.notes', appName: 'Notes'};
+  const sheet = usedToday => (
+    <AppSheet app={app} rule={{daily: 30}} usedToday={usedToday} onRuleChange={onRuleChange} onClose={jest.fn()} />
+  );
+  const row = label => tree.root.findAllByType(SheetRow).find(r => r.props.label.trim() === label);
+  await mount(sheet(29 * 60000));
+  expect(texts(tree).join()).toContain('Not blocked');
+  expect(row('1 h 30 min')).toBeUndefined();
+  act(() => row('Daily limit').props.onPress());
+  act(() => row('1 h 30 min').props.onPress());
+  expect(onRuleChange).toHaveBeenCalledWith('daily', 90);
+  act(() => tree.update(sheet(30 * 60000)));
+  expect(texts(tree).join()).toContain('Daily limit used up');
 });
 
 test('turning strict mode off in Settings waits for the PIN', async () => {
