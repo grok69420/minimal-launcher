@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.abhi.startuplaw.data.Link
+import com.abhi.startuplaw.data.StatusKind
 import com.abhi.startuplaw.ui.theme.Ice
 import com.abhi.startuplaw.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
@@ -156,6 +157,15 @@ fun Pill(text: String, color: Color = Ice.Cyan, modifier: Modifier = Modifier, f
     ) {
         Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = if (filled) Ice.OnCyan else color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/**
+ * A case's status as a pill, only when the rule no longer stands as decided (narrowed, overruled, pending).
+ * Good law is the normal state, so it gets no pill: a list then shows its exceptions at a glance.
+ */
+@Composable
+fun StatusPill(kind: StatusKind, modifier: Modifier = Modifier) {
+    if (kind != StatusKind.GOOD) Pill(kind.label, statusColor(kind.label), modifier)
 }
 
 /** Selectable filter chip (48dp touch target). */

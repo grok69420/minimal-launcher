@@ -2,8 +2,6 @@ package com.abhi.startuplaw.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,10 +34,10 @@ import com.abhi.startuplaw.ui.components.SplitRow
 import com.abhi.startuplaw.ui.components.FilterPill
 import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Hud
-import com.abhi.startuplaw.ui.components.Pill
 import com.abhi.startuplaw.ui.components.Screen
 import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.components.SourceLinks
+import com.abhi.startuplaw.ui.components.StatusPill
 import com.abhi.startuplaw.ui.components.statusColor
 import com.abhi.startuplaw.ui.theme.Ice
 
@@ -59,7 +57,7 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
     var kindKey by rememberSaveable { mutableStateOf<String?>(null) }
     val kind = kindKey?.let { StatusKind.of(it) }
     val list = lib.casesSorted.filter { (module == null || it.module == module) && (kind == null || it.kind == kind) }
-    Screen(title = "Cases & precedents", hud = "${lib.cases.size} judgments · newest first", onBack = null) {
+    Screen(title = "Cases & precedents", hud = "${lib.cases.size} judgments · no tag means good law", onBack = null) {
         item(key = "filter") { ModuleFilter(lib, module, { module = it }, lib.cases.map { it.module }.toSet()) }
         item(key = "status") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -74,7 +72,7 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
         items(list, key = { it.id }, contentType = { "case" }) { c ->
             FrostCard(Modifier.animateItem().fillMaxWidth().testTag("case_${c.id}"), onClick = { go("case/${c.id}") }) {
                 SplitRow({ Hud("${c.year} · ${c.court}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = it) }) {
-                    Pill(c.kind.label, statusColor(c.kind.label))
+                    StatusPill(c.kind)
                 }
                 if (Freshness.isStalePending(c)) {
                     Spacer(Modifier.height(6.dp))
@@ -89,7 +87,6 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CaseScreen(lib: Library, id: String, back: () -> Unit) {
     val c = lib.caseById[id]
@@ -98,7 +95,8 @@ fun CaseScreen(lib: Library, id: String, back: () -> Unit) {
         item(key = "head") {
             Column(Modifier.padding(top = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(c.kind.label, statusColor(c.kind.label))
+                    if (c.kind == StatusKind.GOOD) Hud(c.kind.label, color = Ice.Mint, style = MaterialTheme.typography.labelSmall)
+                    else StatusPill(c.kind)
                     Spacer(Modifier.width(8.dp))
                     Hud(lib.moduleTitle(c.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                 }
@@ -112,7 +110,7 @@ fun CaseScreen(lib: Library, id: String, back: () -> Unit) {
         item(key = "held") { FrostCard(Modifier.fillMaxWidth(), accent = Ice.Cyan) { Block("Held", c.held, Ice.Cyan) } }
         item(key = "why") { FrostCard(Modifier.fillMaxWidth(), accent = Ice.Mint) { Block("Why it matters for founders", c.why, Ice.Mint) } }
         if (c.tags.isNotEmpty()) item(key = "tags") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { c.tags.forEach { Pill(it, Ice.Aurora) } }
+            Text(c.tags.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = Ice.Dim)
         }
         if (c.status.isNotBlank() && c.status != c.kind.label) item(key = "status") {
             FrostCard(Modifier.fillMaxWidth()) { Block("Status", c.status, statusColor(c.kind.label)) }

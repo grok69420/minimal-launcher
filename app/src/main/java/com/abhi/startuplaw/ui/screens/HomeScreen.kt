@@ -73,8 +73,7 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
                     }
                     Spacer(Modifier.height(8.dp))
                     Bar(learned / lib.lessons.size.coerceAtLeast(1).toFloat(), Ice.Cyan)
-                    Spacer(Modifier.height(10.dp))
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text(next.title, style = MaterialTheme.typography.headlineSmall, color = Ice.Frost)
                     Spacer(Modifier.height(6.dp))
                     Text(next.plain.ifBlank { next.summary }, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -148,15 +147,19 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
 
 @Composable
 fun StatusChip(online: Boolean, syncing: Boolean, onClick: () -> Unit) {
-    val c = when { syncing -> Ice.Cyan; online -> Ice.Mint; else -> Ice.Amber }
+    // Online is the normal state, so it is plain text; syncing and offline get the badge.
+    val normal = online && !syncing
+    val c = when { syncing -> Ice.Cyan; online -> Ice.Dim; else -> Ice.Amber }
     Row(
-        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).border(1.dp, c.copy(alpha = 0.5f), RoundedCornerShape(50))
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50)).border(1.dp, if (normal) Color.Transparent else c.copy(alpha = 0.5f), RoundedCornerShape(50))
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = if (online) "Online. Open sync settings" else "Offline. Open sync settings" }
             .testTag("status_chip").padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(c))
-        Spacer(Modifier.width(8.dp))
+        if (!normal) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(c))
+            Spacer(Modifier.width(8.dp))
+        }
         Hud(when { syncing -> "Syncing"; online -> "Online"; else -> "Offline" }, color = c, style = MaterialTheme.typography.labelSmall)
     }
 }
