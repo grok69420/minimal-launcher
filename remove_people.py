@@ -546,11 +546,20 @@ def _poly(p):
     return np.round(p.reshape(-1, 2)).astype(np.int16)
 
 
+def yolo_class():
+    """Ultralytics' YOLO with its usage statistics (sent to Google Analytics) switched off."""
+    from ultralytics.utils import SETTINGS
+    if SETTINGS.get("sync", True):
+        SETTINGS.update(sync=False)
+    from ultralytics import YOLO
+    return YOLO
+
+
 def scan(video, det_weights, imgsz, conf, n_est, stages=None, batch=None, seg_weights=None):
     """One streaming pass: colour-change score per frame (for scene cuts) + person boxes
     (+ person outlines when a segmentation model is given). Returns (scores, boxes, outlines
     or None)."""
-    from ultralytics import YOLO
+    YOLO = yolo_class()
     model = None
     if seg_weights:
         try:
@@ -1099,7 +1108,7 @@ class ReID:
     MIN_FACE_PX = 28
 
     def __init__(self, emb_weights="yolo11s-cls.pt", use_face=True):
-        from ultralytics import YOLO
+        YOLO = yolo_class()
         self.emb = YOLO(emb_weights)
         self.face = None
         if use_face:
@@ -3104,7 +3113,7 @@ _DET = {}
 
 def _detector(weights):
     if weights not in _DET:
-        from ultralytics import YOLO
+        YOLO = yolo_class()
         if len(_DET) >= 3:  # a few small models stay loaded (detector, outline model)
             _DET.pop(next(iter(_DET)))
         _DET[weights] = YOLO(weights)

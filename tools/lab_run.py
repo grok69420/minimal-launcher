@@ -1,13 +1,13 @@
 """Developer tool: finds where best quality and speed meet. Runs the same clips through several
 painter settings, measures time, left-over people and how far each result is from the slowest,
-best one (the film painter on every frame, normal attention), then uploads a short report and
-pictures and prints ONE link to paste to Claude. Only results of the built-in stock clips are
-uploaded (the link is public); with your own clips everything stays in /content/lab.
+best one (the film painter on every frame, normal attention), then prints a short report to copy to
+Claude. Nothing is uploaded: the report and pictures stay in /content/lab.
 python tools/lab_run.py [seconds_per_clip] [clip_url ...]"""
 import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -20,7 +20,6 @@ sys.path.insert(0, HERE)
 import remove_people as rp  # noqa: E402
 
 SECS = float(sys.argv[1]) if len(sys.argv) > 1 else 10
-OWN_CLIPS = bool(sys.argv[2:])  # maybe private: never uploaded
 CLIPS = sys.argv[2:] or [  # free Mixkit stock clips (Mixkit licence), several people each
     "https://assets.mixkit.co/videos/4640/4640-1080.mp4",
     "https://assets.mixkit.co/videos/46874/46874-1080.mp4",
@@ -128,17 +127,6 @@ for ci, url in enumerate(CLIPS):
             pics.append(f"/content/film_{tag}.jpg")
 
 
-def upload(path):
-    if OWN_CLIPS:
-        return f"(not uploaded: {path})"
-    try:
-        r = subprocess.run(["curl", "-s", "-F", "reqtype=fileupload", "-F", f"fileToUpload=@{path}",
-                            "https://catbox.moe/user/api.php"], capture_output=True, text=True, timeout=300)
-        return r.stdout.strip() if r.stdout.startswith("http") else f"(upload failed: {r.stdout[:80]})"
-    except Exception as e:
-        return f"(upload failed: {e})"
-
-
 gpu = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True,
                      text=True).stdout.strip()
 lines = [f"# Keep One Person lab report ({time.strftime('%Y-%m-%d %H:%M')} UTC, {gpu}, {SECS:.0f} s per clip)",
@@ -151,11 +139,8 @@ for r in rows:
     lines.append(f"{r['clip']} | {r['run']} | {r['total_min']} | {r['paint_s']} | {r['psnr_vs_ref_painted']} | "
                  f"{r['psnr_vs_orig_rest']} | {r['pictures_with_extra_person_pct']} | {r['extra_people']} | "
                  f"{r['sage']} | {r['compiled']}")
-lines += ["", "## pictures (original | result)"] + [f"- {os.path.basename(p)}: {upload(p)}" for p in pics]
+lines += ["", "## pictures (original | result)"] + [f"- {shutil.copy(p, LAB)}" for p in pics]
 lines += ["", "## raw", "```", json.dumps(rows, indent=1), "```"]
 rep = "\n".join(lines)
 open(f"{LAB}/report.md", "w").write(rep)
-print("\n" + rep[:4000])
-link = upload(f"{LAB}/report.md")
-what = "YOUR OWN CLIPS - NOTHING UPLOADED, REPORT IS ABOVE" if OWN_CLIPS else f"PASTE THIS LINK TO CLAUDE:  {link}"
-print("\n" + "=" * 70 + f"\n  {what}\n" + "=" * 70, flush=True)
+print("\n" + "=" * 70 + "\n  COPY EVERYTHING BELOW THIS LINE TO CLAUDE\n" + "=" * 70 + "\n" + rep, flush=True)

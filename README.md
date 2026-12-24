@@ -8,9 +8,11 @@ The sound stays as it was. Runs in Google Colab (an A100 GPU with Colab Pro is r
 
 **Start:** open
 [Keep_One_Person.ipynb in Colab](https://colab.research.google.com/github/grok69420/minimal-launcher/blob/keep-one-person/Keep_One_Person.ipynb)
-and press the ▶ play button, sign in with the username and password printed above the app, then upload
-your video. (The app has a public link, so it asks for a password. It only opens files from its own
-Google Drive folders, or files you put directly into Colab's `/content` folder.) The notebook always downloads the latest version of the program
+and press the ▶ play button, then upload your video. The app is private: it opens inside your own
+Colab tab and has no public link. (If it does not work there, tick `PUBLIC_LINK`; the gradio.live link
+then asks for the password printed above the app.) It only opens files from its own Google Drive
+folders, or files you put directly into Colab's `/content` folder, and sends no usage statistics.
+The notebook always downloads the latest version of the program
 from this branch.
 
 ## Google Drive
