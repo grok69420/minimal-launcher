@@ -104,6 +104,7 @@ class LauncherConfig(
                             delaySec = r.optInt("delay", 0),
                             timerMin = r.optInt("timer", 0),
                             exitBlockMin = r.optInt("exitBlock", 0),
+                            dailyMin = r.optInt("daily", 0),
                         )
                     }
                 }

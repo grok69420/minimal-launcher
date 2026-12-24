@@ -5,7 +5,6 @@ import android.app.AppOpsManager
 import android.app.SearchManager
 import android.app.TimePickerDialog
 import android.app.role.RoleManager
-import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -40,6 +39,7 @@ import com.minimallauncher.service.FocusRules
 import com.minimallauncher.service.Grayscale
 import com.minimallauncher.service.NotificationFilterService
 import com.minimallauncher.service.LauncherConfig
+import com.minimallauncher.service.UsageToday
 import com.minimallauncher.security.PinSecurity
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -579,32 +579,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         try {
             val map = Arguments.createMap()
             if (usageStatsGranted()) {
-                val now = System.currentTimeMillis()
-                val midnight = java.util.Calendar.getInstance().apply {
-                    timeInMillis = now
-                    set(java.util.Calendar.HOUR_OF_DAY, 0)
-                    set(java.util.Calendar.MINUTE, 0)
-                    set(java.util.Calendar.SECOND, 0)
-                    set(java.util.Calendar.MILLISECOND, 0)
-                }.timeInMillis
                 val manager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-                val events = manager.queryEvents(midnight, now)
-                val event = UsageEvents.Event()
-                val steps = mutableListOf<FocusRules.UsageStep>()
-                while (events.hasNextEvent()) {
-                    events.getNextEvent(event)
-                    val kind = when (event.eventType) {
-                        UsageEvents.Event.ACTIVITY_RESUMED -> FocusRules.RESUMED
-                        UsageEvents.Event.ACTIVITY_PAUSED -> FocusRules.PAUSED
-                        UsageEvents.Event.SCREEN_NON_INTERACTIVE,
-                        UsageEvents.Event.DEVICE_SHUTDOWN -> FocusRules.OFF
-                        else -> continue
-                    }
-                    steps.add(
-                        FocusRules.UsageStep(event.timeStamp, kind, event.packageName.orEmpty(), event.className.orEmpty()),
-                    )
-                }
-                FocusRules.timeInFront(steps, midnight, now).forEach { (pkg, ms) -> map.putDouble(pkg, ms.toDouble()) }
+                UsageToday.read(manager, System.currentTimeMillis()).forEach { (pkg, ms) -> map.putDouble(pkg, ms.toDouble()) }
             }
             promise.resolve(map)
         } catch (e: Exception) {

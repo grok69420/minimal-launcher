@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = {
   textScale: 1,
   modeSchedule: DEFAULT_SCHEDULE,
   focusMinutes: 25,
-  appRules: {}, // package -> {delay, timer, exitBlock}; see utils/rules.js
+  appRules: {}, // package -> {delay, timer, exitBlock, daily}; see utils/rules.js
   strictModes: [], // modes during which blocking can't be loosened
   doubleTapLock: false,
   blockShorts: false, // YouTube Shorts and Instagram Reels

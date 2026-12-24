@@ -7,6 +7,8 @@ test('rule values step round to Off', () => {
   expect(nextStep('timer', undefined)).toBe(5);
   expect(ruleLabel('timer', 15)).toBe('15 min');
   expect(ruleLabel('delay', 0)).toBe('Off');
+  expect(ruleLabel('daily', 0)).toBe('Off');
+  expect(ruleLabel('daily', 90)).toBe('1 h 30 min');
 });
 
 test('empty rules are dropped so the service sees no rule', () => {

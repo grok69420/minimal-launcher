@@ -16,6 +16,7 @@ An Android home screen that keeps the phone calm: a big clock, a few apps by nam
 - First-run setup guide, time spent per app today, and an optional 12-hour clock.
 - Essential apps only: pick the apps you need, and every other app is hidden and blocked, including ones you install later. Phone, clock and Android settings always stay.
 - Block an app for 5 minutes to 2 hours, or for a while after you leave it.
+- Daily limit per app, from 15 minutes to 3 hours: once it's used up, the app is blocked until midnight.
 - Pause before opening: a short "take a breath" screen.
 - Time reminder: a thin bar fills at the top, then a "time's up" screen appears.
 - Block every app in a folder.
