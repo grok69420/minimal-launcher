@@ -59,6 +59,7 @@ class FocusPromptTest {
     @After
     fun tearDown() {
         context.stopService(Intent(context, AppBlockerService::class.java))
+        AppBlockerService.timerMinuteMs = 60_000L
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
@@ -123,12 +124,14 @@ class FocusPromptTest {
 
     @Test
     fun timesUpPromptAppearsWhenTimerEnds() {
+        // A "minute" of 20 seconds: the wait is not what is tested.
+        AppBlockerService.timerMinuteMs = 20_000L
         start("""{"timer":1}""")
         SystemClock.sleep(1_000)
         launchApp()
         SystemClock.sleep(10_000)
         assertFalse("Time's up showed before the timer ran out", promptVisible())
-        assertTrue("Time's up screen did not appear after the 1 minute timer", waitFor(80_000) { topPackage() == appPkg && promptVisible() })
+        assertTrue("Time's up screen did not appear after the timer", waitFor(50_000) { topPackage() == appPkg && promptVisible() })
         // Let the new prompt window take focus, as a person would.
         SystemClock.sleep(1_000)
         shell("input keyevent KEYCODE_BACK")

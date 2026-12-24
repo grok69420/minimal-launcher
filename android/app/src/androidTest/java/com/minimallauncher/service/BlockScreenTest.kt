@@ -259,8 +259,12 @@ class BlockScreenTest {
             }
             topPackage() == settingsPkg
         })
-        // Longer than emulators take to report an opened app (about 22 s).
-        val covered = waitFor(25_000) { overlaySection() != null }
+        // Emulators can take about 22 s to report an opened app. Once the blocker
+        // has seen Settings in front, it has also decided whether to cover it.
+        checkDevice("The blocker did not notice Settings", waitFor(40_000) {
+            AppBlockerService.lastChecked == settingsPkg
+        })
+        val covered = waitFor(2_000) { overlaySection() != null }
         checkDevice("Block screen covered Android's settings", !covered && topPackage() == settingsPkg)
     }
 }

@@ -44,6 +44,15 @@ class AppBlockerService : Service() {
         var isRunning = false
             private set
 
+        /** Length of a minute of an app's timer. Device tests shorten it. */
+        @Volatile
+        internal var timerMinuteMs = 60_000L
+
+        /** The app in front when the blocker last looked, for device tests. */
+        @Volatile
+        internal var lastChecked: String? = null
+            private set
+
         private const val CHANNEL_ID = "launcher_blocker"
         private const val NOTIFICATION_ID = 1
         private const val POLL_INTERVAL_MS = 400L
@@ -99,6 +108,7 @@ class AppBlockerService : Service() {
         if (!polling || round != pollRound) return
         try {
             checkAndBlock(foreground.getOrThrow())
+            lastChecked = foreground.getOrThrow()
         } catch (e: RuntimeException) {
             // One bad tick (e.g. overlay permission revoked mid-use) must
             // not stop blocking for good; try again on the next tick.
@@ -242,7 +252,7 @@ class AppBlockerService : Service() {
         if (rule.timerMin > 0) {
             if (sessionLimitMs == 0L) {
                 sessionStart = now
-                sessionLimitMs = rule.timerMin * 60_000L
+                sessionLimitMs = rule.timerMin * timerMinuteMs
             }
             val elapsed = now - sessionStart
             if (elapsed >= sessionLimitMs) {
@@ -749,6 +759,7 @@ class AppBlockerService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        lastChecked = null
         stopPolling()
         usageThread.quitSafely()
         if (receiverRegistered) {

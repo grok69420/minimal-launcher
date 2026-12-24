@@ -31,7 +31,12 @@ PERMISSION_PHONES = (29, 33, 35)
 
 TESTS_DIR = "android/app/src/androidTest/java/com/minimallauncher"
 ALL = {"blocking", "screens", "permissions"}
-# The first match counts. "one-phone" runs every part, on the newest phone only.
+# The first match counts. Besides the names in ALL:
+# "one-phone": every part, on the newest phone only.
+# "layout": the screens, on the oldest and newest phone only.
+# "colours": the screens at normal size, on the newest phone only. That the
+# colours match and can be read is checked by __tests__/theme.test.js.
+# "block-colours": the block screen, on the newest phone only.
 RULES = [
     ("*.md", set()),
     ("*/__tests__/*", set()),
@@ -40,6 +45,15 @@ RULES = [
     (".github/scripts/run_device_tests.sh", {"one-phone"}),
     (".github/scripts/plan_device_tests.py", {"one-phone"}),
     (".github/*", set()),
+    # The app's icon is not on any screen of the app.
+    ("assets/logo/*", set()),
+    ("android/app/src/main/res/mipmap-*", set()),
+    ("android/app/src/main/res/drawable/ic_launcher*", set()),
+    ("android/app/src/main/res/values/colors.xml", {"colours"}),
+    ("android/app/src/main/java/com/minimallauncher/service/Palette.kt", {"block-colours"}),
+    # Colours, but also sizes and spacing.
+    ("src/theme.js", {"layout"}),
+    ("src/utils/homeLayout.js", {"layout"}),
     (f"{TESTS_DIR}/service/DeviceTestObservations.kt", ALL),
     (f"{TESTS_DIR}/service/*", {"blocking"}),
     (f"{TESTS_DIR}/ui/PermissionFlowTest.kt", {"permissions"}),
@@ -48,9 +62,9 @@ RULES = [
     ("android/app/src/main/java/com/minimallauncher/service/*", {"blocking"}),
     # Double tap to lock is tested with the blocker.
     ("src/screens/HomeScreen.js", ALL),
-    ("src/screens/PermissionsScreen.js", {"screens", "permissions"}),
-    ("src/screens/*", {"screens"}),
-    ("src/components/*", {"screens"}),
+    ("src/screens/PermissionsScreen.js", {"layout", "permissions"}),
+    ("src/screens/*", {"layout"}),
+    ("src/components/*", {"layout"}),
 ]
 
 
@@ -58,14 +72,17 @@ def groups_for(path):
     return next((groups for pattern, groups in RULES if fnmatch(path, pattern)), ALL)
 
 
-def parts(api, groups):
-    if "blocking" in groups:
+def parts(api, newest, groups):
+    if newest and "one-phone" in groups:
+        groups = ALL
+    if "blocking" in groups or newest and "block-colours" in groups:
         yield "blocking", f"-e class {BLOCKING}"
-    if "screens" in groups:
+    screens = "screens" in groups or api in TOUR_PHONES and "layout" in groups
+    if screens or newest and "colours" in groups:
         # Takes every test the other parts don't name, so new tests always run.
         skipped = ",".join([BLOCKING, PERMISSIONS] + [f"{TOUR}#{test}" for test in TOURS.values()])
         yield "rest", f"-e notClass {skipped}"
-        if api in TOUR_PHONES:
+        if screens and api in TOUR_PHONES:
             for name, test in TOURS.items():
                 yield name, f"-e class {TOUR}#{test}"
     if "permissions" in groups and api in PERMISSION_PHONES:
@@ -77,11 +94,10 @@ def plan(files, tests="", phones=None):
     if tests:
         return [{**phone, "part": "chosen", "args": f"-e class {tests}"} for phone in phones]
     groups = set().union(*map(groups_for, files)) if files else ALL
-    newest = ALL if "one-phone" in groups else set()
     return [
         {**phone, "part": part, "args": args}
         for phone in phones
-        for part, args in parts(phone["api"], groups | newest if phone is phones[-1] else groups)
+        for part, args in parts(phone["api"], phone is phones[-1], groups)
     ]
 
 
