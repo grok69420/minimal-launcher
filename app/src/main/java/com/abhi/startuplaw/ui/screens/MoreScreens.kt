@@ -94,7 +94,7 @@ fun UpdatesScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: ()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Hud(u.date, color = if (fresh) Ice.Amber else Ice.Dim, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.width(8.dp))
-                    Pill(u.kind, Ice.Aurora)
+                    Hud(u.kind, color = Ice.Aurora, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.weight(1f))
                     if (fresh) Pill("New", Ice.Amber, filled = true)
                 }
@@ -148,7 +148,7 @@ private fun HitCard(lib: Library, h: Hit, go: (String) -> Unit, modifier: Modifi
         if (t != null && lookup != null) lookup.open(t.term, t, "") else go(routeFor(h.kind, h.id))
     }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Pill(h.kind.label, Ice.Aurora)
+            Hud(h.kind.label, color = Ice.Aurora, style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.width(8.dp))
             Hud(lib.moduleTitle(h.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
         }

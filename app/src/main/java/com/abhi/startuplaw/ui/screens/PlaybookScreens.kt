@@ -58,7 +58,6 @@ import com.abhi.startuplaw.data.Freshness
 import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.IceButton
 import com.abhi.startuplaw.ui.components.Icon
-import com.abhi.startuplaw.ui.components.Pill
 import com.abhi.startuplaw.ui.components.Screen
 import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.components.SourceLinks
@@ -98,7 +97,7 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
                     Spacer(Modifier.height(6.dp))
                     Text(s.lesson, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(10.dp))
-                    Pill(s.outcome, statusColor(s.outcome))
+                    Hud(s.outcome, color = statusColor(s.outcome), style = MaterialTheme.typography.labelSmall)
                 }
             }
         } else {
@@ -163,7 +162,7 @@ fun StoryScreen(vm: AppViewModel, lib: Library, id: String, back: () -> Unit) {
         item(key = "head") {
             Column(Modifier.padding(top = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(s.outcome, statusColor(s.outcome))
+                    Hud(s.outcome, color = statusColor(s.outcome), style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.width(8.dp))
                     Hud(s.kind, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                 }
@@ -211,7 +210,7 @@ private fun GapCard(lib: Library, g: Gap, expanded: Boolean, toggle: () -> Unit)
     val c = statusColor(g.status)
     FrostCard(Modifier.fillMaxWidth().testTag("gap_${g.id}"), onClick = toggle, accent = if (expanded) c else null, expanded = expanded) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Pill(g.status, c) }
+            Hud(g.status, Modifier.weight(1f), color = c, style = MaterialTheme.typography.labelSmall)
             ExpandMark(expanded)
         }
         Spacer(Modifier.height(6.dp))

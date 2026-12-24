@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.abhi.startuplaw.AppViewModel
 import com.abhi.startuplaw.data.Library
+import com.abhi.startuplaw.data.kind
 import com.abhi.startuplaw.data.QuizQ
 import com.abhi.startuplaw.ui.components.LawText
 import androidx.compose.foundation.clickable
@@ -50,11 +51,10 @@ import com.abhi.startuplaw.data.Freshness
 import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.IceButton
 import com.abhi.startuplaw.ui.components.Icon
-import com.abhi.startuplaw.ui.components.Pill
+import com.abhi.startuplaw.ui.components.StatusPill
 import com.abhi.startuplaw.ui.components.Screen
 import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.components.SourceLinks
-import com.abhi.startuplaw.ui.components.statusColor
 import com.abhi.startuplaw.ui.theme.Ice
 
 @Composable
@@ -98,7 +98,7 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
                             Hud("${c.court} · ${c.year}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                         }
                     }) {
-                        Pill(c.status, statusColor(c.status))
+                        StatusPill(c.kind)
                     }
                 }
             }
