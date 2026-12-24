@@ -34,6 +34,7 @@ import com.abhi.startuplaw.ui.components.SplitRow
 import com.abhi.startuplaw.ui.components.FilterPill
 import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Hud
+import com.abhi.startuplaw.ui.components.Pill
 import com.abhi.startuplaw.ui.components.Screen
 import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.components.SourceLinks
