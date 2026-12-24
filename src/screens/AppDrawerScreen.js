@@ -26,6 +26,7 @@ import {openApp, appKey} from '../utils/apps';
 import {isLeftOut} from '../utils/essentials';
 import AppSheet from '../components/AppSheet';
 import FolderSheet from '../components/FolderSheet';
+import SkeletonRows from '../components/SkeletonRows';
 import {
   folderOf,
   moveToFolder,
@@ -405,9 +406,7 @@ export default function AppDrawerScreen({
           }}
         />
       </View>
-      {loading || settings.essentialOnly ? (
-        <Text style={styles.count}>{loading ? 'Loading apps' : 'Essentials only'}</Text>
-      ) : null}
+      {settings.essentialOnly ? <Text style={styles.count}>Essentials only</Text> : null}
       <FlatList
         ref={listRef}
         requireToFail={swipe}
@@ -423,7 +422,9 @@ export default function AppDrawerScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          loading ? null : (
+          loading ? (
+            <SkeletonRows inset={0} />
+          ) : (
             <Text style={styles.empty}>
               {q ? `No apps match “${search.trim()}”` : 'No apps to show'}
             </Text>

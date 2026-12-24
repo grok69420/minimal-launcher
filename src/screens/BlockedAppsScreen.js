@@ -22,6 +22,7 @@ import {
 } from '../utils/nativeApi';
 import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
+import SkeletonRows from '../components/SkeletonRows';
 import {reportTo} from '../utils/report';
 import {explainStrict} from '../utils/rules';
 import {colors, field, GUTTER, radius, TITLE_FONT, TITLE_MAX_SCALE} from '../theme';
@@ -353,13 +354,13 @@ export default function BlockedAppsScreen({
       <ScreenHeader title="Blocklist" onBack={onBack} />
 
       {loading ? (
-        <Text style={styles.loading}>Loading…</Text>
+        <SkeletonRows />
       ) : (
         <FlatList
           data={listData}
           ListHeaderComponent={ListHeader}
           ListEmptyComponent={
-            <Text style={styles.loading}>
+            <Text style={styles.empty}>
               {q ? `No apps match “${search.trim()}”` : 'No apps to show'}
             </Text>
           }
@@ -453,7 +454,7 @@ const styles = StyleSheet.create({
   defaultsBtn: {minHeight: 48, justifyContent: 'center', marginHorizontal: GUTTER, marginBottom: 12},
   defaultsBtnText: {color: colors.gold, fontSize: 16},
   search: {...field, marginHorizontal: GUTTER},
-  loading: {color: colors.dim, fontSize: 16, textAlign: 'center', marginTop: 48},
+  empty: {color: colors.dim, fontSize: 16, textAlign: 'center', marginTop: 48},
   listContent: {paddingBottom: 48},
   sectionHeader: {color: colors.dim, fontSize: 14, paddingHorizontal: GUTTER, paddingTop: 28, paddingBottom: 8},
   row: {
