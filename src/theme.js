@@ -1,18 +1,18 @@
-// The one colour scheme: deep aubergine, warm ivory and a little antique gold.
+// The one colour scheme: deep emerald, warm ivory and a little antique gold.
 // Gold marks what is chosen or asks for a tap; everything else is ivory.
 // Palette.kt holds the same colours for the block screen, and colors.xml for
 // the window behind the app.
 export const colors = {
-  bg: '#1B1024',
+  bg: '#0B1F19',
   // Sheets, cards and text fields.
-  raised: '#281A33',
-  line: '#44334F',
+  raised: '#14302A',
+  line: '#2F4D43',
   text: '#F4EDE1',
-  dim: '#BDB1BF',
+  dim: '#AEBCB3',
   gold: '#CDAE6E',
-  onGold: '#1B1024',
+  onGold: '#0B1F19',
   // Switches that are off, field outlines, the dots beside an app.
-  off: '#8D7E94',
+  off: '#76907F',
   error: '#F0A79B',
 };
 

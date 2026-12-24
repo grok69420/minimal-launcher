@@ -86,7 +86,7 @@ class BlockScreenTest {
         for (y in 0 until shot.height step 16) for (x in 0 until shot.width step 16) {
             val c = shot.getPixel(x, y)
             val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
-            if (Math.abs(r - 0x1B) <= 4 && Math.abs(g - 0x10) <= 4 && Math.abs(b - 0x24) <= 4) hits++
+            if (Math.abs(r - 0x0B) <= 4 && Math.abs(g - 0x1F) <= 4 && Math.abs(b - 0x19) <= 4) hits++
             total++
         }
         shot.recycle()

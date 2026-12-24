@@ -1,6 +1,6 @@
 <resources>
-    <color name="launcher_bg">#1B1024</color>
-    <color name="launcher_raised">#281A33</color>
+    <color name="launcher_bg">#0B1F19</color>
+    <color name="launcher_raised">#14302A</color>
     <color name="launcher_text">#F4EDE1</color>
     <color name="launcher_accent">#CDAE6E</color>
     <color name="ic_launcher_background">#FF5A1F</color>
