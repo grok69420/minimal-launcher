@@ -5,6 +5,7 @@ Google Drive > Keep One Person > Finished  finished videos appear here
 
 Steps: 1 your video (+ photos) -> 2 who to keep (skipped when photos work) -> 3 check
 scenes -> working (live view) -> done. Unfinished videos can be continued later."""
+import hmac
 import os
 import secrets
 import subprocess
@@ -13,6 +14,10 @@ import threading
 import time
 import traceback
 import urllib.request
+
+# no usage statistics to anyone (has to be set before these packages are imported)
+os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"
+os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
 import cv2
 import gradio as gr
@@ -110,25 +115,55 @@ def auto_preset(seconds):
     return "Best" if seconds <= 180 else "Balanced"
 
 
-def launch_options(password=""):
-    """Settings for demo.launch(). The app has a public gradio.live link, so it always asks for a
-    password, and only the app's own folders are served - never the rest of Google Drive.
-    An empty password gives a new random one for this run."""
+class SignIn:
+    """Checks the user name and password; after 5 wrong tries sign-in pauses for a minute, then
+    twice as long after each further wrong try (at most 15 minutes)."""
+    FREE, PAUSE, LONGEST = 5, 60, 900
+
+    def __init__(self, password):
+        self._pw, self._wrong, self._until, self._lock = password, 0, 0.0, threading.Lock()
+
+    def __call__(self, user, password):
+        with self._lock:
+            if time.monotonic() < self._until:
+                return False
+            ok = hmac.compare_digest(user.encode(), APP_USER.encode())
+            ok &= hmac.compare_digest(password.encode(), self._pw.encode())
+            if ok:
+                self._wrong = 0
+                return True
+            self._wrong += 1
+            if self._wrong >= self.FREE:
+                wait = min(self.PAUSE * 2 ** min(self._wrong - self.FREE, 10), self.LONGEST)
+                self._until = time.monotonic() + wait
+                print(f"\u26a0\ufe0f {self._wrong} wrong sign-ins - sign-in is paused for {wait} s. "
+                      "If this was not you, stop the app and start it again.", flush=True)
+            return False
+
+
+def launch_options(password="", public_link=False):
+    """Settings for demo.launch(). Normally there is no public link: the app is only reachable
+    through Colab, by the Google account that runs the notebook. With public_link=True it also
+    gets a gradio.live link, and then it always asks for a password (an empty one gives a new
+    random one for this run). Only the app's own folders are served, never the rest of Drive."""
+    opts = dict(share=False, server_name="127.0.0.1", debug=True, css=CSS,
+                allowed_paths=[CACHE, DRIVE_ROOT, LEGACY_JOBS])
+    if not public_link:
+        print("\U0001f512 Private: only you can open the app, in this Colab tab. No public link.", flush=True)
+        return opts
     pw = (password or os.environ.get("KOP_PASSWORD") or "").strip()
     if pw and len(pw) < MIN_PASSWORD:
         print(f"\u26a0\ufe0f Your password is shorter than {MIN_PASSWORD} characters, so a safe one was "
               "made for this run.", flush=True)
         pw = ""
+    shown = "and your own password"
     if not pw:
         pw = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(10))
-        print(f"\U0001f511 To open the app, sign in with   username: {APP_USER}   password: {pw}",
-              flush=True)
-    else:
-        print(f"\U0001f511 To open the app, sign in with   username: {APP_USER}   and your own password",
-              flush=True)
-    return dict(share=True, debug=True, css=CSS, auth=(APP_USER, pw),
-                auth_message="The username and password are shown in Colab, just above the app.",
-                allowed_paths=[CACHE, DRIVE_ROOT, LEGACY_JOBS])
+        shown = f"password: {pw}"
+    print(f"\U0001f511 To open the app, sign in with   username: {APP_USER}   {shown}", flush=True)
+    opts.update(share=True, auth=SignIn(pw),
+                auth_message="The username and password are shown in Colab, just above the app.")
+    return opts
 
 
 def fb_dir():
