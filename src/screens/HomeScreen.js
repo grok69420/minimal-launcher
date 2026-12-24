@@ -18,7 +18,8 @@ import {clockParts, pickedNow, scheduledEnd, timeOfDay} from '../utils/modes';
 import {blockedIn} from '../utils/blocks';
 import {pickFavourites} from '../utils/favourites';
 import {isLeftOut} from '../utils/essentials';
-import {homeLayout} from '../utils/homeLayout';
+import {homeLayout, PAD_SIDE} from '../utils/homeLayout';
+import {colors, radius} from '../theme';
 import {useSharedValue, withSpring} from 'react-native-reanimated';
 import {scheduleOnRN} from 'react-native-worklets';
 import {GestureDetector, usePanGesture} from 'react-native-gesture-handler';
@@ -215,8 +216,7 @@ export default function HomeScreen({
   const clockStyle = {
     fontSize: layout.clockSize,
     lineHeight: layout.clockLine,
-    // Big digits carry a side bearing: pull them back to the text edge.
-    marginLeft: -Math.round(layout.clockSize * 0.03),
+    marginTop: layout.clockTop,
   };
   const hidden = new Set(settings.hidden);
   const favs = chosen
@@ -226,22 +226,12 @@ export default function HomeScreen({
         blocked,
         layout.favCount,
       );
-  const fg = {color: mode.fg};
-  const favFont = textStyle(settings, 30);
-  const dateFont = textStyle(settings, 16);
-  const family = favFont.fontFamily ? {fontFamily: favFont.fontFamily} : null;
-  // Short status beside the mode. Problems get the card below the clock
-  // instead, so the top row never runs off the screen.
-  const topStatus =
-    blockingState === 'active'
-      ? settings.essentialOnly
-        ? 'Essentials only'
-        : blocked.size
-        ? `${blocked.size} blocked`
-        : 'Blocking on'
-      : blockingState === 'paused'
-      ? 'Paused'
-      : null;
+  const favFont = textStyle(settings, 27);
+  const dateSize = {fontSize: Math.round(16 * (settings.textScale || 1))};
+  const family = {fontFamily: favFont.fontFamily};
+  // Shown beside the mode only while blocking is paused. Problems get the card
+  // below the clock, and when blocking works there is nothing to say.
+  const topStatus = blockingState === 'paused' ? 'Blocking paused' : null;
   const warnTitle = blockingCheckPending
     ? 'Blocking check not finished'
     : BLOCKING_STATUS[blockingState];
@@ -254,16 +244,16 @@ export default function HomeScreen({
         accessibilityRole="button"
         accessibilityLabel={`Focus mode: ${mode.name}. Change mode`}
         hitSlop={6}
-        style={[styles.chip, {borderColor: mode.fg}]}>
-        <View style={[styles.dot, {backgroundColor: mode.fg}]} />
-        <Text style={[styles.chipText, fg]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+        style={styles.chip}>
+        <View style={styles.dot} />
+        <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {mode.name}
           {ends ? ` · until ${ends}` : ''}
         </Text>
       </PressScale>
       {topStatus ? (
         <Text
-          style={[styles.meta, fg]}
+          style={styles.meta}
           numberOfLines={1}
           maxFontSizeMultiplier={1.2}
           adjustsFontSizeToFit
@@ -281,25 +271,15 @@ export default function HomeScreen({
       accessibilityLabel={`${timeNow}, ${dateStr}`}
       accessibilityHint="Opens the clock app"
       style={styles.clockBox}>
-      {layout.wide ? (
-        <Text
-          style={[styles.clock, clockStyle, family, fg]}
-          numberOfLines={1}
-          allowFontScaling={false}>
-          {hh}:{mm}
-        </Text>
-      ) : (
-        <>
-          <Text style={[styles.clock, clockStyle, family, fg]} allowFontScaling={false}>
-            {hh}
-          </Text>
-          <Text style={[styles.clock, clockStyle, family, fg]} allowFontScaling={false}>
-            {mm}
-          </Text>
-        </>
-      )}
       <Text
-        style={[styles.date, dateFont, fg]}
+        style={[styles.clock, clockStyle, family]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        allowFontScaling={false}>
+        {hh}:{mm}
+      </Text>
+      <Text
+        style={[styles.date, dateSize]}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.6}>
@@ -313,24 +293,24 @@ export default function HomeScreen({
       onPress={() => navigate('permissions')}
       accessibilityRole="button"
       accessibilityLabel={`${warnTitle}. ${warnAction}`}
-      style={[styles.warn, {backgroundColor: mode.fg}]}>
+      style={styles.warn}>
       <View style={styles.warnBody}>
         <Text
-          style={[styles.warnTitle, {color: mode.bg}]}
+          style={styles.warnTitle}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}>
           {warnTitle}
         </Text>
         <Text
-          style={[styles.warnText, {color: mode.bg}]}
+          style={styles.warnText}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}>
           {warnAction}
         </Text>
       </View>
-      <Text style={[styles.warnArrow, {color: mode.bg}]}>›</Text>
+      <Text style={styles.warnArrow}>›</Text>
     </PressScale>
   ) : null;
 
@@ -341,8 +321,8 @@ export default function HomeScreen({
           key={a.packageName}
           onPress={() => openApp(a).catch(reportTo('home.launch'))}
           accessibilityRole="button"
-          style={styles.fav}>
-          <Text style={[styles.favText, favFont, fg]} numberOfLines={1}>
+          style={[styles.fav, {minHeight: layout.favRow}]}>
+          <Text style={[styles.favText, favFont]} numberOfLines={1}>
             {a.appName}
           </Text>
         </PressScale>
@@ -354,7 +334,6 @@ export default function HomeScreen({
     <View style={styles.bottomRow} pointerEvents="box-none">
       {[
         ['drawer', 'All apps'],
-        ['blocked', 'Blocklist'],
         ['settings', 'Settings'],
       ].map(([to, label]) => (
         <PressScale
@@ -363,7 +342,7 @@ export default function HomeScreen({
           accessibilityRole="button"
           style={styles.link}>
           <Text
-            style={[styles.linkText, fg]}
+            style={styles.linkText}
             numberOfLines={1}
             maxFontSizeMultiplier={1.2}
             adjustsFontSizeToFit
@@ -381,7 +360,7 @@ export default function HomeScreen({
       onLayout={onFrame}
       style={[
         styles.container,
-        {backgroundColor: mode.bg, paddingTop: layout.padTop, paddingBottom: layout.padBottom},
+        {paddingTop: layout.padTop, paddingBottom: layout.padBottom},
       ]}>
       <Pressable
         style={StyleSheet.absoluteFill}
@@ -441,7 +420,8 @@ export default function HomeScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 28,
+    backgroundColor: colors.bg,
+    paddingHorizontal: PAD_SIDE,
   },
   topBar: {
     flexDirection: 'row',
@@ -453,57 +433,36 @@ const styles = StyleSheet.create({
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    flexShrink: 0,
-    maxWidth: '100%',
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 2,
-  },
-  dot: {width: 8, height: 8, borderRadius: 4, marginRight: 8},
-  chipText: {fontSize: 14, fontWeight: '600', flexShrink: 1},
-  meta: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    opacity: 0.88,
     flexShrink: 1,
-    textAlign: 'right',
   },
-  clockBox: {alignSelf: 'flex-start', marginTop: 12},
-  clock: {
-    fontWeight: '700',
-    letterSpacing: -8,
-    includeFontPadding: false,
-  },
-  date: {fontSize: 16, fontWeight: '500', marginTop: 14},
+  dot: {width: 7, height: 7, borderRadius: 4, marginRight: 12, backgroundColor: colors.gold},
+  chipText: {color: colors.dim, fontSize: 15, flexShrink: 1},
+  meta: {color: colors.gold, fontSize: 15, flexShrink: 1, textAlign: 'right'},
+  clockBox: {alignSelf: 'flex-start', maxWidth: '100%'},
+  clock: {color: colors.text, includeFontPadding: false},
+  date: {color: colors.dim, fontSize: 16, marginTop: 10},
   warn: {
-    marginTop: 20,
-    borderRadius: 16,
-    paddingLeft: 18,
-    paddingRight: 14,
-    paddingVertical: 12,
+    marginTop: 24,
+    borderRadius: radius.md,
+    backgroundColor: colors.raised,
+    paddingLeft: 20,
+    paddingRight: 16,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   warnBody: {flex: 1},
-  warnTitle: {fontSize: 15, fontWeight: '700'},
-  warnText: {fontSize: 13, fontWeight: '500', marginTop: 2, opacity: 0.88},
-  warnArrow: {fontSize: 28, lineHeight: 30, fontWeight: '500'},
+  warnTitle: {color: colors.text, fontSize: 16},
+  warnText: {color: colors.gold, fontSize: 14, marginTop: 2},
+  warnArrow: {color: colors.gold, fontSize: 28, lineHeight: 30},
   spacer: {flex: 1},
   columns: {flex: 1, flexDirection: 'row', gap: 32},
   column: {flex: 1, justifyContent: 'flex-end'},
-  fav: {minHeight: 48, justifyContent: 'center'},
-  favText: {fontSize: 30, fontWeight: '500'},
-  bottomRow: {flexDirection: 'row', justifyContent: 'space-between', gap: 16, marginTop: 12},
+  fav: {justifyContent: 'center', alignSelf: 'flex-start', minWidth: 120, maxWidth: '100%'},
+  favText: {color: colors.text},
+  bottomRow: {flexDirection: 'row', justifyContent: 'space-between', gap: 16, marginTop: 24},
   // Links share the row and shrink a little with very large system text.
   link: {minHeight: 48, justifyContent: 'center', flexShrink: 1},
-  linkText: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
+  linkText: {color: colors.gold, fontSize: 15},
 });

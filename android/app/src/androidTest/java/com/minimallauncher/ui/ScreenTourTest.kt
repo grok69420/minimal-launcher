@@ -222,6 +222,10 @@ class ScreenTourTest {
         SystemClock.sleep(1_000)
     }
 
+    private fun openSettings(entry: String) {
+        home(); tap("Settings"); tap(entry, scroll = true)
+    }
+
     private fun walk(name: String) {
         tour = name
         SystemClock.sleep(1_500)
@@ -234,11 +238,9 @@ class ScreenTourTest {
             tap("Focus mode:"); tap("Stop the timer early", scroll = true)
             back()
         }
-        // Sleep mode turns the sheets dark.
         if (tap("Focus mode:")) { tap("Sleep", scroll = true); shoot("home_sleep") }
-        if (tap("Focus mode:")) { shoot("modes_dark"); tap("Evening", scroll = true) }
 
-        home(); tap("Settings")
+        home(); tap("Settings"); expect("Blocklist"); shoot("settings")
         if (tap("Setup guide", scroll = true)) {
             expect("Start"); shoot("guide_1"); tap("Start")
             expect("Continue"); expect("Skip setup"); shoot("guide_2"); tap("Continue")
@@ -247,10 +249,16 @@ class ScreenTourTest {
             shoot("guide_3"); back()
             expect("Let it block"); tap("Continue"); tap("Continue")
             expect("Finish"); shoot("guide_4"); tap("Finish")
-            expect("Swipe up")
+            expect("Blocklist")
         }
+        openSettings("Distractions"); shoot("settings_distractions")
         if (tap("Time today", scroll = true)) { shoot("time_today"); back() }
-        if (tap("12-hour clock", scroll = true)) { home(); shoot("home_12h"); tap("Settings"); tap("12-hour clock", scroll = true) }
+        openSettings("Look"); shoot("settings_look")
+        if (tap("12-hour clock", scroll = true)) {
+            home(); shoot("home_12h"); openSettings("Look"); tap("12-hour clock", scroll = true)
+        }
+        // Back leaves the page for the list of settings.
+        back(); expect("Blocklist")
 
         home(); tap("All apps"); expect("Search apps"); shoot("apps")
         if (tap("Options for")) {
@@ -261,7 +269,7 @@ class ScreenTourTest {
         home(); tap("All apps")
         if (tap("Search apps")) { shell("input text zzzz"); shoot("search_none") }
 
-        home(); tap("Settings"); expect("Swipe up"); shoot("settings")
+        openSettings("Home screen"); expect("Home screen apps"); shoot("settings_home")
         if (tap("Hidden apps", scroll = true)) {
             shoot("picker"); expect("Done")
             // Scrolling back up inside the list must not close the sheet.
@@ -269,9 +277,7 @@ class ScreenTourTest {
             expect("Done"); shoot("picker_scrolled")
             back()
         }
-        if (tap("Colours", scroll = true)) { shoot("colours"); tap("Paper", scroll = true) }
-        shoot("settings_paper")
-        if (tap("Colours", scroll = true)) tap("Change with the mode", scroll = true)
+        openSettings("Blocking"); shoot("settings_blocking")
         if (tap("Mode schedule", scroll = true)) {
             shoot("schedule")
             if (tap("Sleep end time", scroll = true)) { expect("OK"); shoot("schedule_time"); tap("OK") }
@@ -279,7 +285,7 @@ class ScreenTourTest {
         }
         tap("Strict mode", scroll = true); shoot("strict"); back()
 
-        home(); tap("Blocklist"); expect("Blocking enabled"); shoot("blocklist")
+        openSettings("Blocklist"); expect("Blocking enabled"); shoot("blocklist")
         if (tap("Blocklist: Sleep", scroll = true)) {
             shoot("blocklist_sleep"); tap("Blocklist: Always", scroll = true)
             repeat(3) { swipe(0.3, 0.8) }
@@ -291,7 +297,7 @@ class ScreenTourTest {
         }
         // With a PIN set, the schedule asks for it, and it can be reset.
         prefs.edit().putString("pinHash", "none").commit()
-        home(); tap("Blocklist"); expect("Enter your PIN"); expect("Forgot PIN?"); shoot("pin_verify")
+        openSettings("Blocklist"); expect("Enter your PIN"); expect("Forgot PIN?"); shoot("pin_verify")
         if (tap("Forgot PIN?")) { expect("Start the wait"); shoot("pin_forgot"); tap("Start the wait"); expect("Can be removed in") }
         prefs.edit().remove("pinHash").remove("pinReset").commit()
 

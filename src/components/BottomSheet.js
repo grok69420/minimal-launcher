@@ -17,7 +17,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {PANEL_CLOSE, PANEL_SPRING} from '../utils/motion';
 import {useSwipeDownToClose} from '../utils/gestures';
-import {useSheetStyles} from '../utils/sheetTheme';
+import {colors, GUTTER, radius, TITLE_FONT} from '../theme';
 
 // Bottom sheet used for blocking and mode choice, instead of system pop-up
 // dialogs. The backdrop fades while the sheet slides, both on the UI thread,
@@ -26,7 +26,6 @@ import {useSheetStyles} from '../utils/sheetTheme';
 // that scrolls instead. tall fills the height, so a text field right under
 // the title stays above the keyboard, which covers the lower half.
 export default function BottomSheet({visible, onClose, title, subtitle, children, scroll = true, tall = false}) {
-  const styles = useSheetStyles(makeStyles);
   const {height} = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // Callers clear their data as they close the sheet. Keep showing what was
@@ -144,7 +143,6 @@ const SheetScroll = createContext({});
 // A long list inside a sheet. It tells the sheet how far it is scrolled, so
 // swiping down scrolls back up first and only closes the sheet from the top.
 export function SheetList(props) {
-  const styles = useSheetStyles(makeStyles);
   const sheet = useContext(SheetScroll);
   return (
     <FlatList
@@ -158,7 +156,6 @@ export function SheetList(props) {
 }
 
 export function SheetRow({label, onPress, right, accessibilityState}) {
-  const styles = useSheetStyles(makeStyles);
   return (
     <PressScale
       onPress={onPress}
@@ -172,7 +169,6 @@ export function SheetRow({label, onPress, right, accessibilityState}) {
 }
 
 export function Toggle({on}) {
-  const styles = useSheetStyles(makeStyles);
   return (
     <View style={[styles.track, on ? styles.trackOn : styles.trackOff]}>
       <View style={styles.knob} />
@@ -180,42 +176,41 @@ export function Toggle({on}) {
   );
 }
 
-const makeStyles = c => StyleSheet.create({
+const styles = StyleSheet.create({
   root: {flex: 1, justifyContent: 'flex-end'},
-  backdrop: {backgroundColor: 'rgba(0,0,0,0.45)'},
+  backdrop: {backgroundColor: 'rgba(0,0,0,0.6)'},
   dismiss: {flex: 1},
   sheet: {
     // On a landscape or large screen the sheet stays a readable width.
     width: '100%',
     maxWidth: 560,
     alignSelf: 'center',
-    backgroundColor: c.paper,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 24,
+    backgroundColor: colors.raised,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    paddingHorizontal: GUTTER,
     paddingTop: 12,
   },
   handle: {
     alignSelf: 'center',
-    width: 40,
+    width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: c.handle,
-    marginBottom: 18,
+    backgroundColor: colors.line,
+    marginBottom: 24,
   },
   scroll: {flexGrow: 0, flexShrink: 1},
-  title: {color: c.ink, fontSize: 28, fontWeight: '700'},
-  titleShort: {fontSize: 20},
-  subtitle: {color: c.dim, fontSize: 14, marginTop: 4, marginBottom: 8},
+  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 30},
+  titleShort: {fontSize: 22},
+  subtitle: {color: colors.dim, fontSize: 15, lineHeight: 21, marginTop: 8, marginBottom: 12},
   row: {
-    minHeight: 56,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
-    borderBottomColor: c.line,
+    gap: 16,
   },
-  rowLabel: {color: c.ink, fontSize: 16, fontWeight: '500', flex: 1, paddingVertical: 8},
+  rowLabel: {color: colors.text, fontSize: 17, flex: 1, paddingVertical: 8},
   track: {
     width: 48,
     height: 28,
@@ -223,7 +218,7 @@ const makeStyles = c => StyleSheet.create({
     paddingHorizontal: 3,
     justifyContent: 'center',
   },
-  trackOn: {backgroundColor: c.ink, alignItems: 'flex-end'},
-  trackOff: {backgroundColor: c.off, alignItems: 'flex-start'},
-  knob: {width: 22, height: 22, borderRadius: 11, backgroundColor: c.paper},
+  trackOn: {backgroundColor: colors.gold, alignItems: 'flex-end'},
+  trackOff: {backgroundColor: colors.off, alignItems: 'flex-start'},
+  knob: {width: 22, height: 22, borderRadius: 11, backgroundColor: colors.raised},
 });

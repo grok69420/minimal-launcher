@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {BackHandler, View, Text, ScrollView, StyleSheet, useWindowDimensions} from 'react-native';
 import PressScale from '../components/PressScale';
 import AppPickerSheet from '../components/AppPickerSheet';
@@ -7,12 +7,12 @@ import useBlockingStatus from '../utils/useBlockingStatus';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
 import {reportTo} from '../utils/report';
-import {panelColors, radius} from '../theme';
+import {button, buttonText, colors, GUTTER, radius, TITLE_FONT} from '../theme';
 
 const STEPS = [
   {
     title: 'A quieter phone',
-    text: 'Home shows the time and a few apps. Its colour follows your day: focus, evening, sleep and free time.\n\nThree short steps set up blocking. You can change everything later in Settings.',
+    text: 'Home shows the time and a few apps, and follows your day: focus, evening, sleep and free time.\n\nThree short steps set up blocking. You can change everything later in Settings.',
     next: 'Start',
   },
   {
@@ -34,9 +34,7 @@ const STEPS = [
 ];
 
 // Shown once on a new install, and again from Settings.
-export default function GuideScreen({mode, onDone}) {
-  const colors = useMemo(() => panelColors(mode), [mode]);
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+export default function GuideScreen({onDone}) {
   const {permissions} = useBlockingStatus();
   const [at, setAt] = useState(0);
   const [apps, setApps] = useState([]);
@@ -111,13 +109,12 @@ export default function GuideScreen({mode, onDone}) {
                 key={p.key}
                 permission={p}
                 granted={!!permissions[p.key]}
-                mode={mode}
                 onGrant={key => setTried(old => [...old, key])}
               />
             ))
           : null}
         {step.permissions?.includes('usageStats') && needsUnlockHelp(permissions, tried) ? (
-          <UnlockHelp mode={mode} />
+          <UnlockHelp />
         ) : null}
         {step.apps ? (
           <>
@@ -162,37 +159,30 @@ export default function GuideScreen({mode, onDone}) {
   );
 }
 
-const makeStyles = colors =>
-  StyleSheet.create({
-    container: {flex: 1, backgroundColor: colors.bg, paddingHorizontal: 28, paddingBottom: 8},
-    body: {flexGrow: 1, paddingTop: 40, paddingBottom: 24},
-    bodyWide: {paddingTop: 12},
-    count: {color: colors.textDim, fontSize: 14, fontWeight: '700'},
-    title: {color: colors.text, fontSize: 40, fontWeight: '700', marginTop: 8},
-    titleWide: {fontSize: 28},
-    text: {color: colors.text, fontSize: 17, lineHeight: 25, marginTop: 14, marginBottom: 20},
-    names: {color: colors.text, fontSize: 20, lineHeight: 30, fontWeight: '700', marginBottom: 20},
-    choose: {
-      minHeight: 48,
-      alignSelf: 'flex-start',
-      justifyContent: 'center',
-      borderWidth: 2,
-      borderColor: colors.accent,
-      borderRadius: radius.pill,
-      paddingHorizontal: 20,
-    },
-    chooseText: {color: colors.text, fontSize: 16, fontWeight: '700'},
-    next: {
-      minHeight: 56,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      backgroundColor: colors.accent,
-    },
-    actions: {paddingTop: 8},
-    actionsWide: {flexDirection: 'row-reverse', alignItems: 'center', gap: 16},
-    nextWide: {flex: 1},
-    nextText: {color: colors.onAccent, fontSize: 17, fontWeight: '700'},
-    skip: {minHeight: 48, alignItems: 'center', justifyContent: 'center'},
-    skipText: {color: colors.textDim, fontSize: 15, fontWeight: '600'},
-  });
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: colors.bg, paddingHorizontal: GUTTER, paddingBottom: 12},
+  body: {flexGrow: 1, paddingTop: 48, paddingBottom: 24},
+  bodyWide: {paddingTop: 12},
+  count: {color: colors.gold, fontSize: 15},
+  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 40, marginTop: 12},
+  titleWide: {fontSize: 30},
+  text: {color: colors.dim, fontSize: 17, lineHeight: 26, marginTop: 18, marginBottom: 28},
+  names: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 22, lineHeight: 34, marginBottom: 28},
+  choose: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.gold,
+    borderRadius: radius.pill,
+    paddingHorizontal: 24,
+  },
+  chooseText: {color: colors.gold, fontSize: 16},
+  next: button,
+  actions: {paddingTop: 12},
+  actionsWide: {flexDirection: 'row-reverse', alignItems: 'center', gap: 16},
+  nextWide: {flex: 1},
+  nextText: buttonText,
+  skip: {minHeight: 52, alignItems: 'center', justifyContent: 'center'},
+  skipText: {color: colors.dim, fontSize: 15},
+});

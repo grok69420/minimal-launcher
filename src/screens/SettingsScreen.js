@@ -1,6 +1,8 @@
 import React, {useState, useEffect, useMemo} from 'react';
-import {View, Text, ScrollView, StyleSheet, AppState, Alert} from 'react-native';
+import {View, Text, ScrollView, StyleSheet, AppState, Alert, BackHandler} from 'react-native';
 import PressScale from '../components/PressScale';
+import ScreenHeader from '../components/ScreenHeader';
+import {colors, GUTTER} from '../theme';
 import {
   getInstalledApps,
   HELPER_FEATURES,
@@ -20,8 +22,6 @@ import {
   DEFAULT_SETTINGS,
   MAX_HOME_APPS,
   SWIPE_UP,
-  THEMES,
-  THEME_ORDER,
   FONTS,
   FONT_ORDER,
   TEXT_SCALES,
@@ -37,16 +37,33 @@ import NotificationsSheet from '../components/NotificationsSheet';
 import {STRICT_CHOICES, strictChoice} from '../utils/rules';
 
 const noop = () => {};
+
+// Settings opens on a short list; each entry with a page opens its options.
+const PAGES = {
+  blocking: {title: 'Blocking', hint: 'Schedule, strict mode, essential apps'},
+  home: {title: 'Home screen', hint: 'Apps, gestures, hidden apps'},
+  look: {title: 'Look', hint: 'Font, text size, clock, rotation'},
+  calm: {title: 'Distractions', hint: 'Time today, grayscale'},
+};
 const labelOf = (options, value) => (options.find(o => o.value === value) || {}).label;
 
 export default function SettingsScreen({
   navigate,
-  mode,
   settings = DEFAULT_SETTINGS,
   updateSettings = noop,
 }) {
   const [apps, setApps] = useState([]);
   const [open, setOpen] = useState(null);
+  const [page, setPage] = useState(null);
+  // Back leaves a page for the list; from the list the app takes it.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!page) return false;
+      setPage(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [page]);
   const [helperOn, setHelperOn] = useState(false);
 
   const [notifAccess, setNotifAccess] = useState(false);
@@ -96,16 +113,10 @@ export default function SettingsScreen({
     return a ? a.appName : 'System default';
   };
 
-  const themes = THEME_ORDER.map(k => ({value: k, label: THEMES[k].label}));
   const fonts = FONT_ORDER.map(k => ({value: k, label: FONTS[k].label}));
 
   const choices = {
     swipeUp: {title: 'Swipe up opens', options: SWIPE_UP},
-    theme: {
-      title: 'Colours',
-      subtitle: 'Change with the mode, or keep one colour all day.',
-      options: themes,
-    },
     font: {title: 'Font', options: fonts},
     textScale: {title: 'Text size', options: TEXT_SCALES},
     rotation: {
@@ -143,8 +154,6 @@ export default function SettingsScreen({
     },
   };
 
-  const fg = {color: mode.panelFg};
-
   const pick = (key, value) => {
     if (key === 'notifFilter') {
       const patch = {notifFilter: value};
@@ -174,117 +183,128 @@ export default function SettingsScreen({
   const choice = open && choices[open];
   const role = open && roles[open];
 
-  return (
-    <View style={[styles.container, {backgroundColor: mode.panel}]}>
-      <View style={styles.header}>
-        <PressScale
-          onPress={() => navigate('home')}
-          accessibilityRole="button"
-          accessibilityLabel="Back to home"
-          style={styles.back}>
-          <Text style={[styles.backText, fg]} allowFontScaling={false}>‹</Text>
-        </PressScale>
-        <Text style={[styles.title, fg]} accessibilityRole="header">Settings</Text>
-      </View>
-      <ScrollView contentContainerStyle={styles.body}>
-        <SettingSection fg={mode.panelFg} title="Gestures" />
+  const pages = {
+    blocking: (
+      <>
+        <SettingRow label="Mode schedule" onPress={() => setOpen('schedule')} />
         <SettingRow
-          fg={mode.panelFg}
-          label="Swipe up"
-          value={labelOf(SWIPE_UP, settings.swipeUp)}
-          onPress={() => setOpen('swipeUp')}
+          label="Strict mode"
+          value={labelOf(STRICT_CHOICES, strictChoice(settings.strictModes))}
+          onPress={() => setOpen('strict')}
         />
-        <Text style={[styles.note, fg]}>
-          Swipe right for the phone, swipe left for the camera, and tap the clock for alarms.
-        </Text>
-
+        <SettingRow
+          label="Essential apps only"
+          value={settings.essentialOnly ? 'On' : 'Off'}
+          onPress={() => navigate('blocked')}
+        />
         {HELPER_FEATURES ? (
           <>
             <SettingRow
-              fg={mode.panelFg}
-              label="Double-tap to lock"
-              value={settings.doubleTapLock ? 'On' : 'Off'}
-              onPress={() => toggleHelper('doubleTapLock')}
-            />
-
-            <SettingSection fg={mode.panelFg} title="Focus helper" />
-            <SettingRow
-              fg={mode.panelFg}
               label="Block short videos"
               value={settings.blockShorts ? 'On' : 'Off'}
               onPress={() => toggleHelper('blockShorts')}
             />
             <SettingRow
-              fg={mode.panelFg}
               label="Block websites of blocked apps"
               value={settings.blockSites ? 'On' : 'Off'}
               onPress={() => toggleHelper('blockSites')}
             />
             <SettingRow
-              fg={mode.panelFg}
               label="Accessibility helper"
               value={helperOn ? 'On' : 'Off, tap to turn on'}
               onPress={() => askAccessibility('settings.a11y')}
             />
-            <Text style={[styles.note, {color: mode.panelFg}]}>
-              Double-tap to lock and these two blockers need the helper. Short videos: YouTube Shorts
-              and Instagram Reels. Websites: Chrome, Firefox, Brave, Edge, Samsung Internet and
-              DuckDuckGo.
+            <Text style={styles.note}>
+              The two blockers above need the helper. Short videos: YouTube Shorts and Instagram
+              Reels. Websites: Chrome, Firefox, Brave, Edge, Samsung Internet and DuckDuckGo.
             </Text>
           </>
         ) : (
-          <Text style={[styles.note, {color: mode.panelFg}]}>
-            Double-tap to lock, short-video and website blocking, and the notification filter are
-            in the full build. Play Protect blocks browser installs of apps that use accessibility
-            or notification access, so this build leaves them out.
+          <Text style={styles.note}>
+            Short-video and website blocking, double-tap to lock and the notification filter are in
+            the full build. Play Protect blocks browser installs of apps that use accessibility or
+            notification access, so this build leaves them out.
           </Text>
         )}
-
-        <SettingSection fg={mode.panelFg} title="Apps" />
+      </>
+    ),
+    home: (
+      <>
         <SettingRow
-          fg={mode.panelFg}
           label="Home screen apps"
           value={settings.homeApps ? `${settings.homeApps.length} chosen` : 'Automatic'}
           onPress={() => setOpen('homeApps')}
         />
         {settings.homeApps ? (
+          <SettingRow label="Pick home apps automatically" onPress={() => pick('homeApps', null)} />
+        ) : null}
+        <SettingRow
+          label="Hidden apps"
+          value={String(settings.hidden.length)}
+          onPress={() => setOpen('hidden')}
+        />
+        <SettingRow
+          label="Swipe up"
+          value={labelOf(SWIPE_UP, settings.swipeUp)}
+          onPress={() => setOpen('swipeUp')}
+        />
+        {HELPER_FEATURES ? (
           <SettingRow
-            fg={mode.panelFg}
-            label="Pick home apps automatically"
-            onPress={() => pick('homeApps', null)}
+            label="Double-tap to lock"
+            value={settings.doubleTapLock ? 'On' : 'Off'}
+            onPress={() => toggleHelper('doubleTapLock')}
           />
         ) : null}
         <SettingRow
-          fg={mode.panelFg}
           label="Clock app"
           value={appName(settings.clockApp)}
           onPress={() => setOpen('clockApp')}
         />
         <SettingRow
-          fg={mode.panelFg}
           label="Phone app"
           value={appName(settings.phoneApp)}
           onPress={() => setOpen('phoneApp')}
         />
         <SettingRow
-          fg={mode.panelFg}
           label="Camera app"
           value={appName(settings.cameraApp)}
           onPress={() => setOpen('cameraApp')}
         />
+        <Text style={styles.note}>
+          Swipe right for the phone, swipe left for the camera, and tap the clock for alarms.
+        </Text>
+      </>
+    ),
+    look: (
+      <>
         <SettingRow
-          fg={mode.panelFg}
-          label="Hidden apps"
-          value={String(settings.hidden.length)}
-          onPress={() => setOpen('hidden')}
+          label="Font"
+          value={labelOf(fonts, settings.font)}
+          onPress={() => setOpen('font')}
         />
-
-        <SettingSection fg={mode.panelFg} title="Distractions" />
-        <SettingRow fg={mode.panelFg} label="Time today" onPress={() => setOpen('usage')} />
+        <SettingRow
+          label="Text size"
+          value={labelOf(TEXT_SCALES, settings.textScale)}
+          onPress={() => setOpen('textScale')}
+        />
+        <SettingRow
+          label="12-hour clock"
+          value={settings.clock12 ? 'On' : 'Off'}
+          onPress={() => updateSettings({clock12: !settings.clock12})}
+        />
+        <SettingRow
+          label="Screen rotation"
+          value={labelOf(ROTATION, settings.rotation)}
+          onPress={() => setOpen('rotation')}
+        />
+      </>
+    ),
+    calm: (
+      <>
+        <SettingRow label="Time today" onPress={() => setOpen('usage')} />
         {HELPER_FEATURES ? (
           <>
             <SettingRow
-              fg={mode.panelFg}
               label="Notification filter"
               value={labelOf(NOTIF_FILTERS, settings.notifFilter)}
               onPress={() => setOpen('notifFilter')}
@@ -292,103 +312,84 @@ export default function SettingsScreen({
             {settings.notifFilter !== 'off' ? (
               <>
                 <SettingRow
-                  fg={mode.panelFg}
                   label="Apps that can notify"
                   value={String(settings.notifAllowed.length)}
                   onPress={() => setOpen('notifAllowed')}
                 />
                 <SettingRow
-                  fg={mode.panelFg}
                   label="Hidden notifications"
                   value={String(hiddenNotifs.length)}
                   onPress={() => setOpen('hiddenNotifs')}
                 />
                 {!notifAccess ? (
                   <SettingRow
-                    fg={mode.panelFg}
                     label="Notification access"
                     value="Off, tap to turn on"
                     onPress={() => askNotificationAccess('settings.notif')}
                   />
                 ) : null}
-          </>
-        ) : null}
+              </>
+            ) : null}
           </>
         ) : null}
         <SettingRow
-          fg={mode.panelFg}
           label="Grayscale"
           value={labelOf(GRAYSCALE, settings.grayscale)}
           onPress={() => setOpen('grayscale')}
         />
         {settings.grayscale === 'apps' ? (
           <SettingRow
-            fg={mode.panelFg}
             label="Grayscale apps"
             value={String(settings.grayApps.length)}
             onPress={() => setOpen('grayApps')}
           />
         ) : null}
         {settings.grayscale !== 'off' && !grayAllowed ? (
-          <Text style={[styles.note, {color: mode.panelFg}]} selectable>
+          <Text style={styles.note} selectable>
             Grayscale needs a one-time step on a computer. With USB debugging on, run:{'\n'}
             {GRAYSCALE_ADB}
           </Text>
         ) : null}
+      </>
+    ),
+  };
+  const pageRow = key => (
+    <SettingRow label={PAGES[key].title} hint={PAGES[key].hint} onPress={() => setPage(key)} />
+  );
 
-        <SettingSection fg={mode.panelFg} title="Look" />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Colours"
-          value={labelOf(themes, settings.theme)}
-          onPress={() => setOpen('theme')}
-        />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Font"
-          value={labelOf(fonts, settings.font)}
-          onPress={() => setOpen('font')}
-        />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Text size"
-          value={labelOf(TEXT_SCALES, settings.textScale)}
-          onPress={() => setOpen('textScale')}
-        />
-        <SettingRow
-          fg={mode.panelFg}
-          label="12-hour clock"
-          value={settings.clock12 ? 'On' : 'Off'}
-          onPress={() => updateSettings({clock12: !settings.clock12})}
-        />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Screen rotation"
-          value={labelOf(ROTATION, settings.rotation)}
-          onPress={() => setOpen('rotation')}
-        />
-
-        <SettingSection fg={mode.panelFg} title="Blocking" />
-        <SettingRow fg={mode.panelFg} label="Mode schedule" onPress={() => setOpen('schedule')} />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Strict mode"
-          value={labelOf(STRICT_CHOICES, strictChoice(settings.strictModes))}
-          onPress={() => setOpen('strict')}
-        />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Essential apps only"
-          value={settings.essentialOnly ? 'On' : 'Off'}
-          onPress={() => navigate('blocked')}
-        />
-        <SettingRow fg={mode.panelFg} label="Blocklist" onPress={() => navigate('blocked')} />
-        <SettingRow
-          fg={mode.panelFg}
-          label="Permissions and setup"
-          onPress={() => navigate('permissions')}
-        />
-        <SettingRow fg={mode.panelFg} label="Setup guide" onPress={() => navigate('guide')} />
+  return (
+    <View style={styles.container}>
+      <ScreenHeader
+        title={page ? PAGES[page].title : 'Settings'}
+        backLabel={page ? 'Back to settings' : 'Back to home'}
+        onBack={() => (page ? setPage(null) : navigate('home'))}
+      />
+      <ScrollView key={page || 'list'} contentContainerStyle={styles.body}>
+        {page ? (
+          pages[page]
+        ) : (
+          <>
+            <SettingRow
+              label="Blocklist"
+              hint="The apps you want to stay away from"
+              onPress={() => navigate('blocked')}
+            />
+            {pageRow('blocking')}
+            {pageRow('home')}
+            {pageRow('look')}
+            {pageRow('calm')}
+            <SettingRow
+              label="Permissions and setup"
+              hint="Check that blocking works"
+              onPress={() => navigate('permissions')}
+            />
+            <SettingRow
+              label="Setup guide"
+              hint="Go through the first steps again"
+              onPress={() => navigate('guide')}
+            />
+          </>
+        )}
       </ScrollView>
 
       {open === 'schedule' ? (
@@ -484,69 +485,37 @@ export default function SettingsScreen({
   );
 }
 
-function SettingRow({label, value, onPress, fg}) {
-  const color = {color: fg};
+function SettingRow({label, value, hint, onPress}) {
   return (
     <PressScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={value ? `${label}: ${value}` : label}
-      style={[styles.row, {borderBottomColor: fg}]}>
-      <Text style={[styles.rowLabel, color]}>{label}</Text>
-      {value ? <Text style={[styles.rowValue, color]}>{value}</Text> : null}
+      accessibilityHint={hint}
+      style={styles.row}>
+      <View style={styles.rowText}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
+      </View>
+      {value ? <Text style={styles.rowValue}>{value}</Text> : null}
     </PressScale>
   );
 }
 
-function SettingSection({title, fg}) {
-  return (
-    <Text style={[styles.section, {color: fg}]} accessibilityRole="header">
-      {title}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: {flex: 1, paddingTop: 16},
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    gap: 4,
-  },
-  back: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backText: {fontSize: 34, lineHeight: 36},
-  title: {fontSize: 28, fontWeight: '700'},
-  body: {paddingHorizontal: 28, paddingBottom: 40},
-  section: {
-    marginTop: 28,
-    marginBottom: 4,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    opacity: 0.88,
-  },
+  container: {flex: 1, backgroundColor: colors.bg},
+  body: {paddingHorizontal: GUTTER, paddingBottom: 48},
   row: {
-    minHeight: 56,
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 12,
+    paddingVertical: 12,
+    gap: 20,
   },
-  rowLabel: {fontSize: 17, fontWeight: '500', flex: 1},
-  rowValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    opacity: 0.88,
-    maxWidth: '55%',
-    textAlign: 'right',
-  },
-  note: {fontSize: 13, marginTop: 10, opacity: 0.88, lineHeight: 18},
+  rowText: {flex: 1},
+  rowLabel: {color: colors.text, fontSize: 18},
+  rowHint: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 4},
+  rowValue: {color: colors.gold, fontSize: 15, maxWidth: '50%', textAlign: 'right'},
+  note: {color: colors.dim, fontSize: 14, marginTop: 20, lineHeight: 21},
 });

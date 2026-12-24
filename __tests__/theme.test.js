@@ -1,7 +1,6 @@
-import {MODES} from '../src/utils/modes';
-import {THEMES} from '../src/utils/settings';
-import {mix, panelColors} from '../src/theme';
-import {sheetColors} from '../src/utils/sheetTheme';
+import fs from 'fs';
+import path from 'path';
+import {colors} from '../src/theme';
 
 const luminance = hex => {
   const [r, g, b] = [1, 3, 5]
@@ -13,30 +12,31 @@ const contrast = (a, b) => {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
-const palettes = [
-  ...Object.entries(MODES),
-  ...Object.entries(THEMES)
-    .filter(([, t]) => t.colors)
-    .map(([k, t]) => [`theme ${k}`, t.colors]),
-];
 
-const FAINT = 0.88; // small text on the home screen, app list and settings
+test.each(['bg', 'raised'])('every text colour is readable on %s', surface => {
+  ['text', 'dim', 'gold', 'error'].forEach(k =>
+    expect(contrast(colors[k], colors[surface])).toBeGreaterThanOrEqual(4.5),
+  );
+  // Field outlines, switches that are off and the dots beside an app.
+  expect(contrast(colors.off, colors[surface])).toBeGreaterThanOrEqual(3);
+});
 
-test.each(palettes)('%s: every text colour is readable', (_, m) => {
-  const c = panelColors(m);
-  expect(contrast(m.fg, m.bg)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(c.text, c.card)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(c.onAccent, c.accent)).toBeGreaterThanOrEqual(4.5);
-  // Dimmed text, on a card.
-  expect(contrast(c.textDim, c.card)).toBeGreaterThanOrEqual(4.5);
-  // Blocked apps in the app list are drawn at 86%, their small tag too.
-  expect(contrast(mix(m.panelFg, m.panel, 0.86), m.panel)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(mix(m.panelFg, m.panel, FAINT), m.panel)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(mix(m.fg, m.bg, FAINT), m.bg)).toBeGreaterThanOrEqual(4.5);
-  // The warning card on the home screen swaps the two colours.
-  expect(contrast(mix(m.bg, m.fg, FAINT), m.fg)).toBeGreaterThanOrEqual(4.5);
-  // Switches that are off, on a card and on a sheet.
-  expect(contrast(c.thumbOff, c.card)).toBeGreaterThanOrEqual(3);
-  const sheet = sheetColors(m);
-  expect(contrast(sheet.off, sheet.paper)).toBeGreaterThanOrEqual(3);
+test('text on gold buttons is readable', () => {
+  expect(contrast(colors.onGold, colors.gold)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('the block screen and the window behind the app use the same colours', () => {
+  const main = path.join(__dirname, '../android/app/src/main');
+  const kotlin = fs.readFileSync(
+    path.join(main, 'java/com/minimallauncher/service/Palette.kt'),
+    'utf8',
+  );
+  const native = Object.fromEntries(
+    [...kotlin.matchAll(/val (\w+) = "(#\w{6})"/g)].map(([, name, hex]) => [name.toLowerCase(), hex]),
+  );
+  const {bg, text, dim, gold} = colors;
+  expect(native).toEqual({bg, text, dim, gold});
+  const xml = fs.readFileSync(path.join(main, 'res/values/colors.xml'), 'utf8');
+  expect(xml).toContain(`<color name="launcher_bg">${bg}</color>`);
+  expect(xml).toContain(`<color name="launcher_accent">${gold}</color>`);
 });

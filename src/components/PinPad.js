@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useCallback, useMemo} from 'react';
+import React, {useState, useEffect, useCallback} from 'react';
 import {View, Text, StyleSheet, useWindowDimensions} from 'react-native';
 import PressScale from './PressScale';
 import Animated, {
@@ -8,12 +8,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {haptic} from '../utils/nativeApi';
-import {panelColors, radius} from '../theme';
-import {MODES} from '../utils/modes';
+import {colors, TITLE_FONT} from '../theme';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 const PIN_LENGTH = 4;
-const DEFAULT_COLORS = panelColors(MODES.focus);
 const SHAKE = {duration: 50};
 
 export default function PinPad({
@@ -22,9 +20,7 @@ export default function PinPad({
   error,
   onComplete,
   resetSignal,
-  colors = DEFAULT_COLORS,
 }) {
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   // Sideways, the keys sit beside the text. Keys shrink to fit short screens
   // but stay big enough to tap.
   const {width, height} = useWindowDimensions();
@@ -121,45 +117,38 @@ export default function PinPad({
   );
 }
 
-const makeStyles = colors =>
-  StyleSheet.create({
-    wrap: {alignItems: 'center', width: '100%'},
-    wrapWide: {flexDirection: 'row', justifyContent: 'center', gap: 32},
-    head: {alignItems: 'center', paddingHorizontal: 24},
-    headWide: {flexShrink: 1, maxWidth: 320},
-    title: {color: colors.text, fontSize: 28, fontWeight: '700', textAlign: 'center'},
-    subtitle: {color: colors.textDim, fontSize: 14, marginTop: 8, textAlign: 'center'},
-    dots: {flexDirection: 'row', marginTop: 32},
-    dot: {
-      width: 16,
-      height: 16,
-      borderRadius: 8,
-      borderWidth: 1.5,
-      borderColor: colors.textDim,
-      marginHorizontal: 10,
-    },
-    dotFilled: {backgroundColor: colors.accent, borderColor: colors.accent},
-    dotError: {borderStyle: 'dashed'},
-    error: {
-      color: colors.text,
-      fontSize: 14,
-      fontWeight: '700',
-      marginTop: 14,
-      minHeight: 20,
-      textAlign: 'center',
-    },
-    pad: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      width: 280,
-      justifyContent: 'space-between',
-      marginTop: 12,
-    },
-    key: {
-      width: 80,
-      borderRadius: radius.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    keyText: {color: colors.text, fontSize: 28, fontWeight: '500'},
-  });
+const styles = StyleSheet.create({
+  wrap: {alignItems: 'center', width: '100%'},
+  wrapWide: {flexDirection: 'row', justifyContent: 'center', gap: 32},
+  head: {alignItems: 'center', paddingHorizontal: 28},
+  headWide: {flexShrink: 1, maxWidth: 320},
+  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 32, textAlign: 'center'},
+  subtitle: {color: colors.dim, fontSize: 15, lineHeight: 21, marginTop: 10, textAlign: 'center'},
+  dots: {flexDirection: 'row', marginTop: 36},
+  dot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: colors.dim,
+    marginHorizontal: 12,
+  },
+  dotFilled: {backgroundColor: colors.gold, borderColor: colors.gold},
+  dotError: {borderColor: colors.error},
+  error: {
+    color: colors.error,
+    fontSize: 15,
+    marginTop: 16,
+    minHeight: 20,
+    textAlign: 'center',
+  },
+  pad: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    width: 288,
+    justifyContent: 'space-between',
+    marginTop: 16,
+  },
+  key: {width: 80, alignItems: 'center', justifyContent: 'center'},
+  keyText: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 30},
+});

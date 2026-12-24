@@ -53,7 +53,6 @@ class AppBlockerService : Service() {
         private const val BLOCKED_APPS_KEY = "blockedApps"
         private const val BLOCKING_ENABLED_KEY = "blockingEnabled"
 
-        private const val ORANGE = "#FF5A1F"
         private const val DONE_CHANNEL_ID = "launcher_focus_done"
         private const val DONE_NOTIFICATION_ID = 2
         private val MODE_NAMES = mapOf("focus" to "Focus", "evening" to "Evening", "sleep" to "Sleep", "free" to "Free time")
@@ -428,11 +427,11 @@ class AppBlockerService : Service() {
     private fun showBlockOverlay(blockedPackage: String, reason: String) {
         // Already covering this app: leave the existing overlay in place.
         if (overlayView != null && overlayPackage == blockedPackage && overlayKind == KIND_BLOCK) return
-        showPrompt(blockedPackage, KIND_BLOCK) { box, colours ->
-            box.addView(promptText("Stay focused.", 40f, true, 0, colours))
-            box.addView(promptText(reason, 18f, false, 12, colours))
-            box.addView(spacer(40))
-            box.addView(pillButton("Return Home", true, colours) { goHomeAndClear() })
+        showPrompt(blockedPackage, KIND_BLOCK) { box ->
+            box.addView(promptText("Stay focused.", 40f, true, 0))
+            box.addView(promptText(reason, 18f, false, 16))
+            box.addView(spacer(48))
+            box.addView(pillButton("Return Home", true) { goHomeAndClear() })
         }
     }
 
@@ -482,15 +481,15 @@ class AppBlockerService : Service() {
         WindowManager.LayoutParams.TYPE_PHONE
     }
 
-    private fun pillButton(label: String, primary: Boolean, colours: Palette, onClick: () -> Unit) = TextView(this).apply {
+    private fun pillButton(label: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
         text = label
-        setTextColor(Color.parseColor(if (primary) colours.bg else colours.fg))
+        setTextColor(Color.parseColor(if (primary) Palette.BG else Palette.GOLD))
         textSize = 17f
-        setTypeface(typeface, Typeface.BOLD)
+        if (primary) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         gravity = Gravity.CENTER
         background = GradientDrawable().apply {
             cornerRadius = dp(28).toFloat()
-            if (primary) setColor(Color.parseColor(colours.fg)) else setStroke(dp(2), Color.parseColor(colours.fg))
+            if (primary) setColor(Color.parseColor(Palette.GOLD)) else setStroke(dp(1), Color.parseColor(Palette.GOLD))
         }
         setPadding(dp(24), dp(16), dp(24), dp(16))
         minHeight = dp(56)
@@ -504,19 +503,15 @@ class AppBlockerService : Service() {
         })
     }
 
-    /** The colours the home screen has now, so a prompt never glares orange at night. */
-    private fun coloursNow(): Palette {
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val config = LauncherConfig.read(prefs)
-        return Palette.of(config.theme, LauncherConfig.modeNow(prefs, now))
+    /** The app's title font; the phone's serif if it can't be read. */
+    private val titleFont by lazy {
+        runCatching { Typeface.createFromAsset(assets, "fonts/Marcellus.ttf") }.getOrDefault(Typeface.SERIF)
     }
 
     /** A full-screen prompt over an app. Back goes home, so nobody gets stuck. */
-    private fun showPrompt(pkg: String, kind: String, build: (LinearLayout, Palette) -> Unit) {
+    private fun showPrompt(pkg: String, kind: String, build: (LinearLayout) -> Unit) {
         if (overlayView != null && overlayPackage == pkg && overlayKind == kind) return
         if (overlayView != null) removeOverlay()
-        val colours = coloursNow()
         // Scrolls, so the buttons stay reachable with large text or on a
         // phone held sideways.
         val container = object : ScrollView(this) {
@@ -529,14 +524,14 @@ class AppBlockerService : Service() {
             }
         }.apply {
             isFillViewport = true
-            setBackgroundColor(Color.parseColor(colours.bg))
+            setBackgroundColor(Color.parseColor(Palette.BG))
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(32), dp(48), dp(32), dp(48))
+            setPadding(dp(36), dp(48), dp(36), dp(48))
         }
-        build(box, colours)
+        build(box)
         container.addView(box)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -553,12 +548,6 @@ class AppBlockerService : Service() {
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
-        }
-        if (colours.fg == Palette.INK) {
-            // Dark status and navigation icons on a light colour.
-            @Suppress("DEPRECATION")
-            container.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
         try {
             windowManager.addView(container, params)
@@ -579,12 +568,12 @@ class AppBlockerService : Service() {
         }
     }
 
-    private fun promptText(text: String, size: Float, bold: Boolean, topDp: Int, colours: Palette) = TextView(this).apply {
+    private fun promptText(text: String, size: Float, title: Boolean, topDp: Int) = TextView(this).apply {
         this.text = text
-        setTextColor(Color.parseColor(colours.fg))
+        setTextColor(Color.parseColor(if (title) Palette.TEXT else Palette.DIM))
         textSize = size
-        if (bold) {
-            setTypeface(typeface, Typeface.BOLD)
+        if (title) {
+            typeface = titleFont
             // With large text on a narrow phone, shrink rather than break a word in two.
             val room = resources.displayMetrics.widthPixels - dp(72)
             val longest = text.split(" ").maxOf { paint.measureText(it) }
@@ -600,13 +589,13 @@ class AppBlockerService : Service() {
     private fun showDelayOverlay(pkg: String, seconds: Int) {
         if (overlayKind == KIND_DELAY && overlayPackage == pkg) return
         val label = labelFor(pkg)
-        showPrompt(pkg, KIND_DELAY) { box, colours ->
-            box.addView(promptText("Take a breath.", 40f, true, 0, colours))
-            box.addView(promptText("Do you want to open $label right now?", 18f, false, 12, colours))
-            box.addView(spacer(40))
-            box.addView(pillButton("Go home", true, colours) { goHomeAndClear() })
+        showPrompt(pkg, KIND_DELAY) { box ->
+            box.addView(promptText("Take a breath.", 40f, true, 0))
+            box.addView(promptText("Do you want to open $label right now?", 18f, false, 16))
+            box.addView(spacer(48))
+            box.addView(pillButton("Go home", true) { goHomeAndClear() })
             box.addView(spacer(12))
-            val open = pillButton("Open $label in $seconds", false, colours) {}
+            val open = pillButton("Open $label in $seconds", false) {}
             open.isEnabled = false
             open.alpha = 0.5f
             box.addView(open)
@@ -636,13 +625,13 @@ class AppBlockerService : Service() {
     private fun showTimeUpOverlay(pkg: String, elapsedMs: Long) {
         val label = labelFor(pkg)
         val minutes = (elapsedMs / 60_000L).coerceAtLeast(1)
-        showPrompt(pkg, KIND_TIME_UP) { box, colours ->
-            box.addView(promptText("Time's up.", 40f, true, 0, colours))
-            box.addView(promptText("You've spent $minutes min in $label.", 18f, false, 12, colours))
-            box.addView(spacer(40))
-            box.addView(pillButton("Close $label", true, colours) { goHomeAndClear() })
+        showPrompt(pkg, KIND_TIME_UP) { box ->
+            box.addView(promptText("Time's up.", 40f, true, 0))
+            box.addView(promptText("You've spent $minutes min in $label.", 18f, false, 16))
+            box.addView(spacer(48))
+            box.addView(pillButton("Close $label", true) { goHomeAndClear() })
             box.addView(spacer(12))
-            box.addView(pillButton("5 more minutes", false, colours) {
+            box.addView(pillButton("5 more minutes", false) {
                 sessionLimitMs += 5 * 60_000L
                 removeOverlay()
             })
@@ -657,11 +646,11 @@ class AppBlockerService : Service() {
     private fun showTimerBar(fraction: Float) {
         if (timerBar == null) {
             val bar = android.widget.FrameLayout(this).apply {
-                setBackgroundColor(Color.parseColor("#33141414"))
+                setBackgroundColor(Color.parseColor("#66000000"))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             }
             val fill = View(this).apply {
-                setBackgroundColor(Color.parseColor(ORANGE))
+                setBackgroundColor(Color.parseColor(Palette.GOLD))
                 pivotX = 0f
             }
             bar.addView(fill, android.widget.FrameLayout.LayoutParams(

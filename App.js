@@ -1,4 +1,4 @@
-import React, {memo, useState, useEffect, useCallback, useMemo, useRef} from 'react';
+import React, {memo, useState, useEffect, useCallback, useRef} from 'react';
 import {
   View,
   StyleSheet,
@@ -33,9 +33,8 @@ import {reportTo} from './src/utils/report';
 import {PANEL_SPRING} from './src/utils/motion';
 import {MODES, currentMode, pickMode as pickedFor, scheduledMode, timeOfDay} from './src/utils/modes';
 import {needsPin} from './src/utils/blocks';
-import {SheetColors, sheetColors} from './src/utils/sheetTheme';
 import {HOME_ONLY, HOME_PRESSED_EVENT, goBack, openScreen} from './src/utils/navigation';
-import {DEFAULT_SETTINGS, loadSettings, saveSettings, themedMode} from './src/utils/settings';
+import {DEFAULT_SETTINGS, loadSettings, saveSettings} from './src/utils/settings';
 import {
   hasPin,
   getBlockedApps,
@@ -44,6 +43,7 @@ import {
   stopFocusTimer,
   setRotation,
 } from './src/utils/nativeApi';
+import {colors} from './src/theme';
 import {explainStrict} from './src/utils/rules';
 
 // Home and the app list are on screen together, one sliding over the other.
@@ -165,8 +165,7 @@ function Launcher() {
   const scheduledKey = scheduledMode(now, settings.modeSchedule);
   const timerOn = focusUntil > now.getTime();
   const modeKey = timerOn ? 'focus' : currentMode(settings, now);
-  const mode = useMemo(() => themedMode(MODES[modeKey], settings.theme), [modeKey, settings.theme]);
-  const sheets = useMemo(() => sheetColors(mode), [mode]);
+  const mode = MODES[modeKey];
   // Screen rotation choice (MainActivity also applies it at start).
   useEffect(() => {
     Promise.resolve()
@@ -324,7 +323,6 @@ function Launcher() {
     content = (
       <SettingsScreen
         navigate={navigate}
-        mode={mode}
         settings={settings}
         updateSettings={changeSettings}
       />
@@ -332,7 +330,6 @@ function Launcher() {
   else if (screen === 'guide')
     content = (
       <GuideScreen
-        mode={mode}
         onDone={() => {
           updateSettings({guideDone: true});
           back();
@@ -365,7 +362,6 @@ function Launcher() {
     content = (
       <PinScreen
         mode="verify"
-        colourMode={mode}
         onSuccess={pinPassed}
         onCancel={back}
       />
@@ -374,24 +370,18 @@ function Launcher() {
     content = (
       <PinScreen
         mode="set"
-        colourMode={mode}
         onSuccess={back}
         onCancel={back}
       />
     );
 
-  const barColor = screen === 'home' ? mode.bg : mode.panel;
   return (
-    <SystemBarsFrame color={barColor}>
-      <StatusBar
-        barStyle={screen === 'home' && mode.fg === '#141414' ? 'dark-content' : 'light-content'}
-      />
+    <SystemBarsFrame color={colors.bg}>
+      <StatusBar barStyle="light-content" />
       <ErrorBoundary onRestart={() => setStack(HOME_ONLY)}>
-        <SheetColors.Provider value={sheets}>
-          <FadeInView key={onHomeLayer ? 'home' : screen} style={styles.fill}>
-            {content}
-          </FadeInView>
-        </SheetColors.Provider>
+        <FadeInView key={onHomeLayer ? 'home' : screen} style={styles.fill}>
+          {content}
+        </FadeInView>
       </ErrorBoundary>
     </SystemBarsFrame>
   );

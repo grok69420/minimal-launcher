@@ -34,15 +34,14 @@ import {
   removeFolder,
   blocklistForFolder,
 } from '../utils/folders';
+import {colors, GUTTER, radius} from '../theme';
 import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
 
 const noop = () => {};
 
 // One app in the list. memo, with plain values as props, so opening the list,
 // searching or blocking an app only redraws the rows that change.
-const AppRow = memo(function AppRow({item, isBlocked, minutes, isHidden, color, nameStyle, onOpen, onOptions}) {
-  const fg = {color};
-  const tag = [styles.tag, fg, {borderColor: color}];
+const AppRow = memo(function AppRow({item, isBlocked, minutes, isHidden, nameStyle, onOpen, onOptions}) {
   return (
     <View style={styles.row}>
       <Pressable
@@ -53,20 +52,20 @@ const AppRow = memo(function AppRow({item, isBlocked, minutes, isHidden, color, 
         }}
         accessibilityRole="button"
         accessibilityHint={isBlocked ? 'Blocked app' : undefined}
-        style={[styles.rowMain, item.inFolder && styles.indent, isBlocked && styles.dim]}>
-        <Text style={[styles.appName, nameStyle, fg]} numberOfLines={1}>
+        style={[styles.rowMain, item.inFolder && styles.indent]}>
+        <Text style={[styles.appName, nameStyle, isBlocked && styles.blocked]} numberOfLines={1}>
           {item.appName}
         </Text>
-        {isBlocked ? <Text style={tag}>{minutes ? `${minutes} min` : 'Blocked'}</Text> : null}
-        {item.work ? <Text style={tag}>Work</Text> : null}
-        {isHidden ? <Text style={tag}>Hidden</Text> : null}
+        {isBlocked ? <Text style={styles.tag}>{minutes ? `${minutes} min` : 'Blocked'}</Text> : null}
+        {item.work ? <Text style={styles.tag}>Work</Text> : null}
+        {isHidden ? <Text style={styles.tag}>Hidden</Text> : null}
       </Pressable>
       <Pressable
         onPress={() => onOptions(item)}
         accessibilityRole="button"
         accessibilityLabel={`Options for ${item.appName}`}
         style={styles.more}>
-        <Text style={[styles.moreText, fg]}>···</Text>
+        <Text style={styles.moreText}>···</Text>
       </Pressable>
     </View>
   );
@@ -332,8 +331,7 @@ export default function AppDrawerScreen({
     dragging,
   });
 
-  const fg = useMemo(() => ({color: mode.panelFg}), [mode.panelFg]);
-  const nameStyle = useMemo(() => textStyle(settings, 22), [settings]);
+  const nameStyle = useMemo(() => textStyle(settings, 23), [settings]);
 
   const renderItem = useCallback(
     ({item}) => {
@@ -351,11 +349,11 @@ export default function AppDrawerScreen({
             accessibilityState={{expanded: isOpen}}
             accessibilityHint="Long-press for folder options"
             style={styles.rowMain}>
-            <Text style={[styles.folderName, nameStyle, fg]} numberOfLines={1}>
+            <Text style={[styles.appName, nameStyle]} numberOfLines={1}>
               {isOpen ? '▾ ' : '▸ '}
               {f.name}
             </Text>
-            <Text style={[styles.tag, fg, {borderColor: mode.panelFg}]}>
+            <Text style={styles.tag}>
               {f.blocked ? 'Blocked' : item.count}
             </Text>
           </Pressable>
@@ -370,19 +368,18 @@ export default function AppDrawerScreen({
           isBlocked={isBlocked}
           minutes={until ? minutesLeft(until) : 0}
           isHidden={hiddenSet.has(item.packageName)}
-          color={mode.panelFg}
           nameStyle={nameStyle}
           onOpen={open}
           onOptions={setSheetApp}
         />
       );
     },
-    [blocked, inMode, temp, open, fg, mode.panelFg, nameStyle, hiddenSet, openFolder],
+    [blocked, inMode, temp, open, nameStyle, hiddenSet, openFolder],
   );
 
   return (
     <GestureDetector gesture={swipe}>
-    <View style={[styles.container, {backgroundColor: mode.panel}]}>
+    <View style={styles.container}>
       <View style={styles.handle} />
       <View style={styles.header}>
         <Pressable
@@ -390,13 +387,13 @@ export default function AppDrawerScreen({
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           style={styles.back}>
-          <Text style={[styles.backText, fg]} allowFontScaling={false}>‹</Text>
+          <Text style={styles.backText} allowFontScaling={false}>‹</Text>
         </Pressable>
         <TextInput
           ref={searchRef}
-          style={[styles.search, fg, {borderColor: mode.panelFg}]}
+          style={styles.search}
           placeholder="Search apps"
-          placeholderTextColor={mode.panelFg}
+          placeholderTextColor={colors.dim}
           accessibilityLabel="Search apps"
           value={search}
           onChangeText={setSearch}
@@ -408,10 +405,9 @@ export default function AppDrawerScreen({
           }}
         />
       </View>
-      <Text style={[styles.count, fg]}>
-        {loading ? 'Loading apps' : `${filtered.length} ${filtered.length === 1 ? 'app' : 'apps'}`}
-        {!loading && settings.essentialOnly ? ' · Essentials only' : ''}
-      </Text>
+      {loading || settings.essentialOnly ? (
+        <Text style={styles.count}>{loading ? 'Loading apps' : 'Essentials only'}</Text>
+      ) : null}
       <FlatList
         ref={listRef}
         requireToFail={swipe}
@@ -428,7 +424,7 @@ export default function AppDrawerScreen({
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           loading ? null : (
-            <Text style={[styles.empty, fg]}>
+            <Text style={styles.empty}>
               {q ? `No apps match “${search.trim()}”` : 'No apps to show'}
             </Text>
           )
@@ -439,7 +435,7 @@ export default function AppDrawerScreen({
               onPress={() => setShowHidden(v => !v)}
               accessibilityRole="button"
               style={styles.hiddenToggle}>
-              <Text style={[styles.count, fg]}>
+              <Text style={styles.hiddenText}>
                 {showHidden ? 'Leave out hidden apps' : `Show ${hiddenCount} hidden`}
               </Text>
             </Pressable>
@@ -487,19 +483,21 @@ export default function AppDrawerScreen({
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, paddingTop: 36},
+  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 20},
   handle: {
     alignSelf: 'center',
-    width: 40,
+    width: 36,
     height: 4,
     borderRadius: 2,
-    marginBottom: 8,
-    backgroundColor: 'rgba(128,128,128,0.5)',
+    marginBottom: 20,
+    backgroundColor: colors.line,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingLeft: 16,
+    paddingRight: GUTTER,
+    paddingBottom: 12,
     gap: 8,
   },
   back: {
@@ -508,57 +506,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backText: {fontSize: 34, lineHeight: 36, transform: [{rotate: '-90deg'}]},
+  backText: {color: colors.gold, fontSize: 34, lineHeight: 36, transform: [{rotate: '-90deg'}]},
+  // Filled, with no outline: the quietest thing that still looks like a field.
   search: {
     flex: 1,
-    minHeight: 48,
-    borderWidth: 2,
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    minHeight: 52,
+    borderRadius: radius.pill,
+    backgroundColor: colors.raised,
+    paddingHorizontal: 22,
     fontSize: 16,
+    color: colors.text,
   },
-  count: {
-    paddingHorizontal: 28,
-    paddingTop: 14,
-    paddingBottom: 6,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    opacity: 0.88,
-  },
-  list: {paddingHorizontal: 12, paddingBottom: 32},
+  count: {color: colors.dim, paddingHorizontal: GUTTER, paddingVertical: 8, fontSize: 14},
+  list: {paddingLeft: GUTTER, paddingRight: 16, paddingTop: 8, paddingBottom: 48},
   row: {flexDirection: 'row', alignItems: 'center'},
   rowMain: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    gap: 10,
+    gap: 14,
   },
-  // Faint, but still readable on every colour (at least 4.5 to 1).
-  dim: {opacity: 0.86},
-  empty: {fontSize: 16, paddingHorizontal: 16, paddingVertical: 24},
-  indent: {paddingLeft: 40},
-  folderName: {fontSize: 22, fontWeight: '800', flexShrink: 1},
-  appName: {fontSize: 22, fontWeight: '500', flexShrink: 1},
-  tag: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    borderWidth: 1.5,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  hiddenToggle: {minHeight: 48, justifyContent: 'center'},
+  empty: {color: colors.dim, fontSize: 16, paddingVertical: 28},
+  indent: {paddingLeft: 26},
+  appName: {color: colors.text, flexShrink: 1},
+  blocked: {color: colors.dim},
+  tag: {color: colors.gold, fontSize: 13},
+  hiddenToggle: {minHeight: 60, justifyContent: 'center'},
+  hiddenText: {color: colors.gold, fontSize: 15},
   more: {
     width: 48,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  moreText: {fontSize: 20, fontWeight: '700'},
+  moreText: {color: colors.off, fontSize: 18},
 });

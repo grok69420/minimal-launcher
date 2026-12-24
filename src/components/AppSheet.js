@@ -6,7 +6,7 @@ import {getShortcuts, startShortcut} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import {duration} from '../utils/usage';
 import {RULES, RULE_ORDER, BLOCK_FOR, ruleLabel, nextStep, minutesLeft} from '../utils/rules';
-import {useSheetColors, useSheetStyles} from '../utils/sheetTheme';
+import {button, buttonText, colors, field} from '../theme';
 
 // Per-app actions: open, shortcuts, rename, hide, block.
 export default function AppSheet({
@@ -32,8 +32,6 @@ export default function AppSheet({
   onNewFolder,
   onClose,
 }) {
-  const styles = useSheetStyles(makeStyles);
-  const colors = useSheetColors();
   // Stays mounted while the sheet slides away.
   const last = useRef(null);
   if (current) last.current = current;
@@ -238,30 +236,10 @@ export default function AppSheet({
   );
 }
 
-const makeStyles = c => StyleSheet.create({
-  value: {color: c.ink, fontSize: 15, fontWeight: '700'},
-  renameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-  },
-  input: {
-    flex: 1,
-    minHeight: 48,
-    borderWidth: 2,
-    borderColor: c.ink,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: c.ink,
-  },
-  save: {
-    minHeight: 48,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    backgroundColor: c.ink,
-    justifyContent: 'center',
-  },
-  saveText: {color: c.paper, fontSize: 15, fontWeight: '700'},
+const styles = StyleSheet.create({
+  value: {color: colors.gold, fontSize: 15},
+  renameRow: {flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12},
+  input: {...field, flex: 1},
+  save: {...button, paddingHorizontal: 24},
+  saveText: buttonText,
 });

@@ -3,7 +3,7 @@ import {View, Text, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
 import {MODES, MODE_ORDER, DEFAULT_SCHEDULE, timeOfDay, timeText} from '../utils/modes';
-import {useSheetStyles} from '../utils/sheetTheme';
+import {colors, TITLE_FONT} from '../theme';
 
 export const TIMER_LENGTHS = [25, 50];
 
@@ -20,7 +20,6 @@ export default function ModeSheet({
   h12 = false,
   today = DEFAULT_SCHEDULE[new Date().getDay()],
 }) {
-  const styles = useSheetStyles(makeStyles);
   const lengths = preferredMinutes === 50 ? [50, 25] : TIMER_LENGTHS;
   const running = focusUntil > Date.now();
   const end = running ? timeOfDay(new Date(focusUntil), h12) : null;
@@ -32,7 +31,7 @@ export default function ModeSheet({
       subtitle={
         running
           ? 'Focus stays on until the timer ends.'
-          : 'Each mode has its own colour and blocklist. A mode you pick lasts until the schedule next changes.'
+          : 'A mode you pick lasts until the schedule next changes.'
       }>
       <View style={styles.list}>
         {MODE_ORDER.map(key => {
@@ -47,10 +46,9 @@ export default function ModeSheet({
               disabled={running}
               accessibilityRole="button"
               accessibilityState={{selected, disabled: running}}
-              style={[styles.option, selected && styles.optionOn, running && !selected && styles.off]}>
-              <View style={[styles.swatch, {backgroundColor: m.bg}]} />
+              style={[styles.option, running && !selected && styles.off]}>
               <View style={styles.text}>
-                <Text style={styles.name}>
+                <Text style={[styles.name, selected && styles.nameOn]}>
                   {m.name}
                   {key === scheduled ? '  ·  now by schedule' : ''}
                 </Text>
@@ -59,8 +57,8 @@ export default function ModeSheet({
                     ? `${timeText(slot[0], h12)}–${timeText(slot[1], h12)}${slot[0] > slot[1] ? ' next day' : ''}`
                     : key === 'free' ? 'Outside scheduled hours' : 'No start scheduled today'}
                 </Text>
-
               </View>
+              {selected ? <Text style={styles.check}>✓</Text> : null}
             </PressScale>
           );
         })}
@@ -91,30 +89,21 @@ export default function ModeSheet({
   );
 }
 
-const makeStyles = c => StyleSheet.create({
-  list: {marginTop: 12, gap: 10},
+const styles = StyleSheet.create({
+  list: {marginTop: 12},
   option: {
-    minHeight: 64,
+    minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: c.line,
+    paddingVertical: 8,
   },
-  off: {borderStyle: 'dashed'},
-  optionOn: {borderColor: c.ink},
-  swatch: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: c.handle,
-    marginRight: 14,
-  },
+  // The timer keeps Focus on: the other modes can't be picked.
+  off: {opacity: 0.5},
   text: {flex: 1},
-  name: {color: c.ink, fontSize: 17, fontWeight: '600'},
-  schedule: {color: c.dim, fontSize: 13, marginTop: 2},
-  timer: {marginTop: 20},
-  timerTitle: {color: c.ink, fontSize: 17, fontWeight: '700'},
+  name: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 22},
+  nameOn: {color: colors.gold},
+  schedule: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 2},
+  check: {color: colors.gold, fontSize: 18},
+  timer: {marginTop: 28},
+  timerTitle: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 22, marginBottom: 4},
 });

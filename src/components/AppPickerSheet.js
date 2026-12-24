@@ -2,7 +2,7 @@ import React, {memo, useState, useEffect, useCallback, useRef} from 'react';
 import {Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetList, SheetRow} from './BottomSheet';
-import {useSheetColors, useSheetStyles} from '../utils/sheetTheme';
+import {button, buttonText, colors, field} from '../theme';
 
 // memo: ticking one app redraws only the rows whose tick changes.
 const PickRow = memo(function PickRow({pkg, name, on, mark, multi, onPress, checkStyle}) {
@@ -32,8 +32,6 @@ export default function AppPickerSheet({
   onPick,
   onClose,
 }) {
-  const styles = useSheetStyles(makeStyles);
-  const colors = useSheetColors();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState(selected);
   useEffect(() => {
@@ -130,26 +128,10 @@ export default function AppPickerSheet({
   );
 }
 
-const makeStyles = c => StyleSheet.create({
-  search: {
-    minHeight: 48,
-    borderWidth: 2,
-    borderColor: c.ink,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    color: c.ink,
-    marginVertical: 8,
-  },
-  check: {color: c.ink, fontSize: 18, fontWeight: '700'},
-  empty: {color: c.dim, fontSize: 15, paddingVertical: 24, textAlign: 'center'},
-  done: {
-    marginTop: 16,
-    minHeight: 52,
-    borderRadius: 999,
-    backgroundColor: c.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  doneText: {color: c.paper, fontSize: 16, fontWeight: '700'},
+const styles = StyleSheet.create({
+  search: {...field, marginTop: 12, marginBottom: 8},
+  check: {color: colors.gold, fontSize: 18},
+  empty: {color: colors.dim, fontSize: 15, paddingVertical: 32, textAlign: 'center'},
+  done: {...button, marginTop: 20},
+  doneText: buttonText,
 });

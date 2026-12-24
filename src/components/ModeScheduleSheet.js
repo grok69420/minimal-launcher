@@ -13,7 +13,7 @@ import {
   parseScheduleTime,
   timeText,
 } from '../utils/modes';
-import {useSheetStyles} from '../utils/sheetTheme';
+import {button, buttonText, colors, radius} from '../theme';
 
 function editableDay(schedule, day) {
   return Object.fromEntries(SCHEDULE_MODES.map(key => {
@@ -27,7 +27,6 @@ function editableDay(schedule, day) {
 }
 
 export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = false}) {
-  const styles = useSheetStyles(makeStyles);
   const [day, setDay] = useState(() => new Date().getDay());
   const [draft, setDraft] = useState(() => schedule.map((_, index) => editableDay(schedule, index)));
   const [error, setError] = useState(null);
@@ -73,7 +72,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = fals
       visible
       onClose={onClose}
       title="Mode schedule"
-      subtitle="Set start and end times for each day. An earlier end time means the next day. If modes overlap, Sleep takes priority, then Evening, then Focus.">
+      subtitle="An end time before the start means the next day. Where modes overlap, Sleep wins, then Evening.">
       <View style={styles.days}>
         {WEEKDAYS.map((name, index) => (
           <PressScale
@@ -138,35 +137,27 @@ export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = fals
   );
 }
 
-const makeStyles = c => StyleSheet.create({
-  days: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 12},
-  day: {minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12},
-  selectedDay: {backgroundColor: c.ink},
-  selectedDayText: {color: c.paper},
-  dayText: {color: c.ink, fontWeight: '700'},
-  slot: {marginBottom: 6},
-  text: {color: c.ink},
-  times: {flexDirection: 'row', gap: 10, paddingVertical: 8},
+const styles = StyleSheet.create({
+  days: {flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 20},
+  day: {minWidth: 44, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill},
+  selectedDay: {backgroundColor: colors.gold},
+  selectedDayText: {color: colors.onGold},
+  dayText: {color: colors.text, fontSize: 14},
+  slot: {marginBottom: 8},
+  text: {color: colors.gold, fontSize: 15},
+  times: {flexDirection: 'row', gap: 12, paddingBottom: 12},
   time: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 64,
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: c.ink,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.bg,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
   },
-  timeLabel: {color: c.dim, fontSize: 12, fontWeight: '700'},
-  timeText: {color: c.ink, fontSize: 18, fontWeight: '700'},
-  save: {
-    marginTop: 16,
-    minHeight: 52,
-    borderRadius: 999,
-    backgroundColor: c.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveText: {color: c.paper, fontSize: 16, fontWeight: '700'},
-  error: {color: c.error, marginVertical: 8},
+  timeLabel: {color: colors.dim, fontSize: 13},
+  timeText: {color: colors.text, fontSize: 18, marginTop: 2},
+  save: {...button, marginTop: 20},
+  saveText: buttonText,
+  error: {color: colors.error, marginVertical: 8},
 });

@@ -57,7 +57,7 @@ class BlockScreenTest {
         context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE).edit()
             .putStringSet("blockedApps", setOf(blockedPkg))
             .putBoolean("blockingEnabled", true)
-            .putString("setting.launcher", """{"theme":"orange"}""")
+            .putString("setting.launcher", "{}")
             .commit()
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
@@ -78,7 +78,7 @@ class BlockScreenTest {
     private fun overlaySection(): String? =
         overlayWindow(shell("dumpsys window windows"), pkg)
 
-    /** Share of screen pixels in the block screen's background colour (orange, set in setUp). */
+    /** Share of screen pixels in the block screen's background colour (Palette.BG). */
     private fun blockColourShare(): Double {
         val shot = ui.takeScreenshot() ?: return 0.0
         var hits = 0
@@ -86,7 +86,7 @@ class BlockScreenTest {
         for (y in 0 until shot.height step 16) for (x in 0 until shot.width step 16) {
             val c = shot.getPixel(x, y)
             val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
-            if (Math.abs(r - 0xFF) <= 4 && Math.abs(g - 0x5A) <= 4 && Math.abs(b - 0x1F) <= 4) hits++
+            if (Math.abs(r - 0x1B) <= 4 && Math.abs(g - 0x10) <= 4 && Math.abs(b - 0x24) <= 4) hits++
             total++
         }
         shot.recycle()
@@ -224,9 +224,9 @@ class BlockScreenTest {
     @Test
     fun modeBlocklistCoversTheApp() {
         val list = """"modeBlocks":{"evening":["$blockedPkg"]}"""
-        saveSettings("""{"theme":"orange","pickedMode":{"mode":"evening","until":0},$list}""")
+        saveSettings("""{"pickedMode":{"mode":"evening","until":0},$list}""")
         openBlockedApp()
-        saveSettings("""{"theme":"orange","pickedMode":{"mode":"free","until":0},$list}""")
+        saveSettings("""{"pickedMode":{"mode":"free","until":0},$list}""")
         checkDevice("Block screen stayed after the mode ended", waitFor(10_000) {
             topPackage() == blockedPkg && overlayWindowGone()
         })
@@ -236,7 +236,7 @@ class BlockScreenTest {
     @Test
     fun essentialOnlyCoversAppsLeftOut() {
         blockedPkg = testApp(context, except = EssentialApps.alwaysAllowed(context))
-        saveSettings("""{"theme":"orange","essentialOnly":true,"essentialApps":[]}""")
+        saveSettings("""{"essentialOnly":true,"essentialApps":[]}""")
         openBlockedApp()
         saveSettings("""{"essentialOnly":true,"essentialApps":["$blockedPkg"]}""")
         checkDevice("Block screen stayed over an essential app", waitFor(10_000) {

@@ -1,10 +1,9 @@
-import React, {useState, useCallback, useEffect, useMemo, useRef} from 'react';
+import React, {useState, useCallback, useEffect, useRef} from 'react';
 import {Alert, ScrollView, Text, StyleSheet, View} from 'react-native';
 import PressScale from '../components/PressScale';
 import PinPad from '../components/PinPad';
 import {reportTo} from '../utils/report';
-import {panelColors} from '../theme';
-import {MODES} from '../utils/modes';
+import {colors} from '../theme';
 import {verifyPin, setPin, getPinReset, startPinReset, finishPinReset} from '../utils/nativeApi';
 
 // The native side rejects with ERR_PIN_LOCKED and the wait in ms after
@@ -29,9 +28,7 @@ export function resetLabel(wait) {
  * mode = 'verify'  -> confirm the existing PIN, then onSuccess()
  * mode = 'set'     -> choose + confirm a new PIN, store it, then onSuccess()
  */
-export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES.focus}) {
-  const colors = useMemo(() => panelColors(colourMode), [colourMode]);
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+export default function PinScreen({mode, onSuccess, onCancel}) {
   const [error, setError] = useState('');
   const [reset, setReset] = useState(0);
   const [firstEntry, setFirstEntry] = useState(null); // for 'set' confirm step
@@ -153,7 +150,6 @@ export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.center}>
         <PinPad
-          colors={colors}
           title={title}
           subtitle={subtitle}
           error={error}
@@ -182,10 +178,10 @@ export default function PinScreen({mode, onSuccess, onCancel, colourMode = MODES
   );
 }
 
-const makeStyles = colors => StyleSheet.create({
-  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 12, paddingBottom: 8},
+const styles = StyleSheet.create({
+  container: {flex: 1, backgroundColor: colors.bg, paddingTop: 12, paddingBottom: 12},
   center: {flexGrow: 1, alignItems: 'center', justifyContent: 'center'},
   actions: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center'},
   cancel: {minHeight: 48, justifyContent: 'center', paddingHorizontal: 24},
-  cancelText: {color: colors.textDim, fontSize: 16, fontWeight: '600'},
+  cancelText: {color: colors.gold, fontSize: 16},
 });

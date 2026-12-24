@@ -1,9 +1,9 @@
 import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
+import PressScale from '../src/components/PressScale';
 import SettingsScreen from '../src/screens/SettingsScreen';
 import {DEFAULT_SETTINGS} from '../src/utils/settings';
-import {MODES} from '../src/utils/modes';
 
 // The main build has no accessibility helper or notification filter (Play
 // Protect blocks browser installs of apps that declare them). Settings must
@@ -25,11 +25,20 @@ const renderSettings = async helper => {
   let tree;
   act(() => {
     tree = renderer.create(
-      <SettingsScreen navigate={jest.fn()} mode={MODES.evening} settings={DEFAULT_SETTINGS} />,
+      <SettingsScreen navigate={jest.fn()} settings={DEFAULT_SETTINGS} />,
     );
   });
   await act(() => new Promise(r => setImmediate(r)));
-  const t = tree.root.findAllByType(Text).map(n => [].concat(n.props.children).join(''));
+  const press = label =>
+    act(() =>
+      tree.root.findAll(n => n.type === PressScale && n.props.accessibilityLabel === label)[0].props.onPress(),
+    );
+  const t = [];
+  ['Blocking', 'Home screen', 'Distractions'].forEach(page => {
+    press(page);
+    t.push(...tree.root.findAllByType(Text).map(n => [].concat(n.props.children).join('')));
+    press('Back to settings');
+  });
   act(() => tree.unmount());
   return t;
 };

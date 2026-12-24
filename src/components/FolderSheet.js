@@ -2,11 +2,10 @@ import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
-import {useSheetStyles} from '../utils/sheetTheme';
+import {button, buttonText, field} from '../theme';
 
 // Folder actions: rename, block every app in it, delete.
 export default function FolderSheet({folder: current, onRename, onToggleBlock, onDelete, onClose}) {
-  const styles = useSheetStyles(makeStyles);
   // Stays mounted while the sheet slides away.
   const last = useRef(null);
   if (current) last.current = current;
@@ -64,24 +63,9 @@ export default function FolderSheet({folder: current, onRename, onToggleBlock, o
   );
 }
 
-const makeStyles = c => StyleSheet.create({
-  renameRow: {flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8},
-  input: {
-    flex: 1,
-    minHeight: 48,
-    borderWidth: 2,
-    borderColor: c.ink,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    color: c.ink,
-  },
-  save: {
-    minHeight: 48,
-    paddingHorizontal: 18,
-    borderRadius: 14,
-    backgroundColor: c.ink,
-    justifyContent: 'center',
-  },
-  saveText: {color: c.paper, fontSize: 15, fontWeight: '700'},
+const styles = StyleSheet.create({
+  renameRow: {flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12},
+  input: {...field, flex: 1},
+  save: {...button, paddingHorizontal: 24},
+  saveText: buttonText,
 });

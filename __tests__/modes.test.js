@@ -27,10 +27,10 @@ test('clock is zero padded', () => {
   expect(clockParts(at(30, 7, 5))).toEqual({hh: '07', mm: '05'});
 });
 
-test('every mode in the order exists with readable colours', () => {
+test('every mode in the order exists and has a name', () => {
   MODE_ORDER.forEach(k => {
     expect(MODES[k]).toBeDefined();
-    expect(MODES[k].bg).not.toBe(MODES[k].fg);
+    expect(MODES[k].name).toBeTruthy();
   });
 });
 

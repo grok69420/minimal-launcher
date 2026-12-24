@@ -1,26 +1,32 @@
 import {homeLayout} from '../src/utils/homeLayout';
 
-const total = (h, warn) => {
-  const {clockLine, favCount} = homeLayout(h, warn);
-  return 52 + 44 + clockLine * 2 + 34 + (warn ? 83 : 0) + 60 + 28 + favCount * 48;
-};
+// Everything on the upright home screen, top to bottom.
+const used = (l, {warn = false, ts = 1} = {}) =>
+  l.padTop +
+  44 +
+  l.clockTop +
+  l.clockLine +
+  Math.ceil(34 * ts) +
+  (warn ? Math.ceil(54 + 40 * ts) : 0) +
+  l.favCount * l.favRow +
+  72 +
+  l.padBottom;
 
-test('keeps the full layout on a normal phone', () => {
-  expect(homeLayout(915, true)).toMatchObject({wide: false, clockSize: 156, clockLine: 156, favCount: 4});
+test('a normal phone gets roomy rows and space left over', () => {
+  const l = homeLayout(840, false, 412);
+  expect(l).toMatchObject({wide: false, favCount: 4, favRow: 60, clockTop: 36});
+  expect(used(l)).toBeLessThan(840 - 150);
 });
 
 test('fits everything on a small 640dp phone with the setup warning', () => {
-  const {favCount} = homeLayout(640, true);
-  expect(favCount).toBeGreaterThanOrEqual(1);
-  expect(total(640, true)).toBeLessThanOrEqual(640);
+  const l = homeLayout(640, true, 360);
+  expect(l.favCount).toBeGreaterThanOrEqual(3);
+  expect(used(l, {warn: true})).toBeLessThanOrEqual(640);
 });
 
-test('fits a landscape tablet (short window)', () => {
-  expect(total(800, true)).toBeLessThanOrEqual(800);
-});
-
-test('caps the clock on very tall screens and survives bad input', () => {
-  expect(homeLayout(3000, false).clockSize).toBe(168);
+test('the widest time fits the width, and bad input is survived', () => {
+  [320, 360, 412].forEach(w => expect(homeLayout(840, false, w).clockSize * 3.46).toBeLessThanOrEqual(w - 64));
+  expect(homeLayout(3000, false, 1200).clockSize).toBe(132);
   expect(homeLayout(undefined, false).favCount).toBe(1);
 });
 
@@ -28,15 +34,14 @@ test('uses two columns on a landscape phone and fits both', () => {
   // Pixel-size phone turned sideways, after the system bars.
   const l = homeLayout(380, true, 820);
   expect(l.wide).toBe(true);
-  // One-line clock fits half the width, and the left column fits the height.
-  expect(l.clockSize * 2.7).toBeLessThanOrEqual((820 - 56) / 2);
-  expect(20 + 44 + l.clockLine + 34 + 83 + 20).toBeLessThanOrEqual(380);
-  // Apps plus links fit the right column.
-  expect(20 + l.favCount * 48 + 60 + 20).toBeLessThanOrEqual(380);
-  expect(l.favCount).toBeGreaterThanOrEqual(1);
+  expect(l.clockSize * 3.46).toBeLessThanOrEqual((820 - 64) / 2);
+  expect(20 + 44 + l.clockTop + l.clockLine + 34 + 94 + 20).toBeLessThanOrEqual(380);
+  // The mode, then apps plus links in the right column.
+  expect(20 + 44 + l.favCount * l.favRow + 72 + 20).toBeLessThanOrEqual(380);
+  expect(l.favCount).toBeGreaterThanOrEqual(3);
 });
 
-test('a narrow or square window keeps the stacked layout', () => {
+test('a narrow or square window keeps one column', () => {
   expect(homeLayout(640, false, 360).wide).toBe(false);
   expect(homeLayout(400, false, 420).wide).toBe(false);
 });
@@ -45,21 +50,22 @@ test('large system text leaves fewer, taller app rows so the links still fit', (
   const normal = homeLayout(640, false, 360, 1);
   const large = homeLayout(640, false, 360, 1.3);
   expect(large.favCount).toBeLessThanOrEqual(normal.favCount);
-  const used = 52 + 44 + large.clockLine * 2 + Math.ceil(34 * 1.3) + 60 + 28;
-  expect(used + large.favCount * Math.max(48, Math.ceil(36 * 1.3))).toBeLessThanOrEqual(640);
+  expect(used(large, {ts: 1.3})).toBeLessThanOrEqual(640);
 });
 
-test('shows all seven chosen apps on a normal phone by shrinking the clock', () => {
-  const l = homeLayout(840, false, 400, 1, 7);
-  expect(l.favCount).toBe(7);
-  expect(52 + 44 + l.clockLine * 2 + 34 + 60 + 28 + 7 * 48).toBeLessThanOrEqual(840);
-  expect(homeLayout(840, false, 400, 1, 2).clockSize).toBe(homeLayout(840, false, 400).clockSize);
+test('shows all seven chosen apps, closing the rows up only on a small phone', () => {
+  const tall = homeLayout(840, false, 400, 1, 7);
+  expect(tall.favCount).toBe(7);
+  expect(tall.favRow).toBeGreaterThan(55);
+  expect(used(tall)).toBeLessThanOrEqual(840);
+  const small = homeLayout(640, false, 360, 1, 7);
+  expect(small.favCount).toBe(7);
+  expect(used(small)).toBeLessThanOrEqual(640);
 });
 
 test('double-size text with the setup warning still leaves the links on a small phone', () => {
   // 360x640dp less the system bars, as on the Android 10 test phone.
   const l = homeLayout(568, true, 360, 2);
-  const used = 52 + 44 + l.clockLine * 2 + 68 + 120 + 60 + 28 + l.favCount * 72;
   expect(l.favCount).toBe(1);
-  expect(used).toBeLessThanOrEqual(568);
+  expect(used(l, {warn: true, ts: 2})).toBeLessThanOrEqual(568);
 });
