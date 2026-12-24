@@ -342,7 +342,7 @@ def _done_text(st):
     where = ("Saved in your Google Drive › **Keep One Person › Finished**." if drive_ok()
              else "Download it below.")
     fps = rp.fps_float(st["fps"])
-    lines = ["### ✅ Finished!", where]
+    lines = ["### Finished", where]
     t = st.get("timings") or {}
     if t.get("parts_done"):
         prep = sum((st.get("prep") or {}).values())
@@ -847,13 +847,14 @@ CSS = """
 .gradio-container {max-width: 980px !important; margin: auto;}
 #big-title h1 {font-size: 2em; margin-bottom: 0;}
 .step-head p, .step-head h3 {font-size: 1.15em;}
+/* Room kept for a picture that is still on its way, so the buttons under it stay put. */
+.stage {min-height: 360px;}
 """
 
 with gr.Blocks(title="Keep One Person") as demo:
     state = gr.State(None)
-    gr.Markdown("# 🎬 Keep One Person\nRemove people from a video as if they had never been "
-                "there - keep just one person, or remove the ones you choose. The sound stays "
-                "as it was.", elem_id="big-title")
+    gr.Markdown("# Keep One Person\nKeep one person in a video, or remove the people you choose. "
+                "The sound stays.", elem_id="big-title")
 
     with gr.Column(visible=True) as p0:
         with gr.Group(visible=False) as resume_box:
@@ -868,19 +869,19 @@ with gr.Blocks(title="Keep One Person") as demo:
             drive_dd = gr.Dropdown(show_label=False, choices=[], visible=False)
             drive_btn = gr.Button("Start with these files ▶", variant="primary", size="lg")
         with gr.Accordion("Upload your video (and photos)", open=True) as upload_acc:
-            vid_in = gr.File(label="Your video (any format: mp4, mov, mkv, avi, phone videos ...)",
+            vid_in = gr.File(label="Your video",
                              file_types=["video", ".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v",
                                          ".mts", ".m2ts", ".3gp", ".wmv", ".flv", ".mpg"],
                              type="filepath")
             vid_info = gr.Markdown()
             vid_thumb = gr.Image(show_label=False, interactive=False, type="numpy", height=240,
                                  visible=False)
-            photos_in = gr.File(label="Photos of the person to keep (optional, 'Keep one person' "
-                                      "only - with photos the app finds them by itself)", file_count="multiple",
+            photos_in = gr.File(label="Photos of the person to keep (optional)", file_count="multiple",
                                 file_types=["image"], type="filepath")
-            path_in = gr.Textbox(label="Or paste a link to the video (Google Drive, YouTube, "
-                                       "Instagram, Dropbox ...) or the path of a file in Keep One Person",
-                                 placeholder="https://drive.google.com/file/d/... (sharing: anyone with the link - switch it off again afterwards)")
+            path_in = gr.Textbox(label="Or paste a link, or the path of a file in Keep One Person",
+                                 info="A Drive link must be shared with anyone who has the link. "
+                                      "Switch that off again afterwards.",
+                                 placeholder="https://drive.google.com/file/d/...")
             next1 = gr.Button("Next ▶", variant="primary", size="lg")
         with gr.Accordion("More options", open=False):
             with gr.Row():
@@ -892,7 +893,7 @@ with gr.Blocks(title="Keep One Person") as demo:
     with gr.Column(visible=False) as p1:
         gr.Markdown("### Step 2 · Choose the people", elem_classes="step-head")
         head1 = gr.Markdown()
-        view = gr.Image(show_label=False, interactive=False, type="numpy")
+        view = gr.Image(show_label=False, interactive=False, type="numpy", elem_classes="stage")
         with gr.Row():
             back_btn = gr.Button("◀ 1 second back")
             note1 = gr.Markdown()
@@ -908,7 +909,8 @@ with gr.Blocks(title="Keep One Person") as demo:
                          height="auto", allow_preview=False)
         with gr.Column(visible=False) as fix_box:
             fix_head = gr.Markdown()
-            fix_view = gr.Image(show_label=False, interactive=False, type="numpy")
+            fix_view = gr.Image(show_label=False, interactive=False, type="numpy",
+                                elem_classes="stage")
             fix_sl = gr.Slider(0, 1, value=0, step=1, label="Move within this scene")
             nobody_btn = gr.Button("Nobody to keep in this scene")
         start_btn = gr.Button("Start ▶", variant="primary", size="lg")
@@ -923,11 +925,11 @@ with gr.Blocks(title="Keep One Person") as demo:
 
     with gr.Column(visible=False) as p4:
         done_md = gr.Markdown()
-        out_vid = gr.Video(show_label=False)
+        out_vid = gr.Video(show_label=False, elem_classes="stage")
         dl_btn = gr.DownloadButton("⬇ Download the video", variant="primary", size="lg")
         gr.Markdown("### Is it right?", elem_classes="step-head")
         with gr.Row():
-            ok_btn = gr.Button("✅ Yes, perfect")
+            ok_btn = gr.Button("Yes")
             fix_btn = gr.Button("✏️ No, fix something", variant="primary")
         thanks_md = gr.Markdown()
         with gr.Column(visible=False) as fb_box:
@@ -935,7 +937,8 @@ with gr.Blocks(title="Keep One Person") as demo:
                         "**3.** Click on that spot in the picture.")
             fb_sl = gr.Slider(0, 1, step=1, value=0, label="Moment in the video")
             fb_kind = gr.Radio(list(FB_KINDS), value=list(FB_KINDS)[0], show_label=False)
-            fb_view = gr.Image(show_label=False, interactive=False, type="numpy")
+            fb_view = gr.Image(show_label=False, interactive=False, type="numpy",
+                               elem_classes="stage")
             fb_note = gr.Textbox(label="Anything else? (optional - type it before clicking)",
                                  placeholder="e.g. the shadow on the left wall is still there")
             fb_list = gr.Markdown()
