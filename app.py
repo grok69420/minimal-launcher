@@ -866,7 +866,7 @@ with gr.Blocks(title="Keep One Person") as demo:
                 resume_dd = gr.Dropdown(show_label=False, choices=[], scale=4)
                 resume_btn = gr.Button("Continue this video", scale=1)
         gr.Markdown("### Step 1 · Your video", elem_classes="step-head")
-        mode_in = gr.Radio(MODES, value=MODES[0], show_label=False)
+        mode_in = gr.Radio(MODES, value=MODES[0], show_label=False, container=False)
         with gr.Group(visible=False) as drive_box:
             drive_md = gr.Markdown()
             drive_dd = gr.Dropdown(show_label=False, choices=[], visible=False)
@@ -897,10 +897,10 @@ with gr.Blocks(title="Keep One Person") as demo:
         gr.Markdown("### Step 2 · Choose the people", elem_classes="step-head")
         head1 = gr.Markdown()
         view = gr.Image(show_label=False, interactive=False, type="numpy", elem_classes="stage")
-        with gr.Row():
-            back_btn = gr.Button("1 second back")
-            note1 = gr.Markdown()
-            fwd_btn = gr.Button("1 second forward")
+        note1 = gr.Markdown()
+        with gr.Row():  # side by side and equally wide on phones too
+            back_btn = gr.Button("Back 1 s", min_width=120)
+            fwd_btn = gr.Button("Forward 1 s", min_width=120)
         frame_sl = gr.Slider(0, 1, value=0, step=1, label="Or drag to any moment")
         next2 = gr.Button("Start removing people", variant="primary", size="lg", interactive=False)
         check_btn = gr.Button("Check each scene before starting (takes longer)", size="sm")
@@ -939,7 +939,8 @@ with gr.Blocks(title="Keep One Person") as demo:
             gr.Markdown("**1.** Move the slider to the problem. **2.** Choose what is wrong. "
                         "**3.** Click on that spot in the picture.")
             fb_sl = gr.Slider(0, 1, step=1, value=0, label="Moment in the video")
-            fb_kind = gr.Radio(list(FB_KINDS), value=list(FB_KINDS)[0], show_label=False)
+            fb_kind = gr.Radio(list(FB_KINDS), value=list(FB_KINDS)[0], show_label=False,
+                               container=False)
             fb_view = gr.Image(show_label=False, interactive=False, type="numpy",
                                elem_classes="stage")
             fb_note = gr.Textbox(label="Anything else? (optional - type it before clicking)",
