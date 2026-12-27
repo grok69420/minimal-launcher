@@ -856,6 +856,9 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
                 return
             } catch (e: ActivityNotFoundException) {
                 // try the next one
+            } catch (e: SecurityException) {
+                // The app guards this screen with a permission we don't have.
+                // Try the next one.
             }
         }
         promise.reject("ERR_LAUNCH", "No app for $kind")

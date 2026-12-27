@@ -23,6 +23,10 @@
     <!-- Keep the blocker alive by exempting it from battery optimization. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Clock apps guard their "show alarms" screen with this. Granted at install,
+         without asking. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
     <!-- Grayscale. Android only lets a computer grant this (adb), once:
          adb shell pm grant com.minimallauncher android.permission.WRITE_SECURE_SETTINGS -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
