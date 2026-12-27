@@ -165,14 +165,14 @@ fun LessonScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
             val done = l.id in prog.lessons
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 IceButton(
-                    if (done) "✓ Learned — tap to undo" else "Mark as learned",
+                    if (done) "Learned, tap to undo" else "Mark as learned",
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.toggleLesson(l.id) },
-                    modifier = Modifier.fillMaxWidth().testTag("mark_learned"), primary = !done, color = color,
+                    modifier = Modifier.fillMaxWidth().testTag("mark_learned"), primary = !done, color = color, icon = if (done) Glyph.Check else null,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (pos > 0) IceButton("‹ Previous", onClick = { openSibling(siblings[pos - 1].id) }, modifier = Modifier.weight(1f), primary = false)
+                    if (pos > 0) IceButton("Previous", onClick = { openSibling(siblings[pos - 1].id) }, modifier = Modifier.weight(1f), primary = false, icon = Glyph.Back)
                     else Spacer(Modifier.weight(1f))
-                    if (pos in 0 until siblings.lastIndex) IceButton("Next ›", onClick = { openSibling(siblings[pos + 1].id) }, modifier = Modifier.weight(1f).testTag("next_lesson"), primary = false)
+                    if (pos in 0 until siblings.lastIndex) IceButton("Next", onClick = { openSibling(siblings[pos + 1].id) }, modifier = Modifier.weight(1f).testTag("next_lesson"), primary = false, icon = Glyph.Chevron)
                     else Spacer(Modifier.weight(1f))
                 }
             }

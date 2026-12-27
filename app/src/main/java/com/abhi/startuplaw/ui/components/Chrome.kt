@@ -154,15 +154,15 @@ fun TopBar(title: String, hud: String, onBack: (() -> Unit)?, actions: @Composab
             ) { Icon(Glyph.Back, Ice.Frost) }
         } else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Hud(hud, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
             Text(title, style = MaterialTheme.typography.titleLarge, color = Ice.Frost, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Hud(hud, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
         }
         actions()
     }
 }
 
 /** Hand-drawn line glyphs (no icon font needed, crisp at any size). */
-enum class Glyph { Back, Library, Cases, Playbook, Practice, Map, Search, Sync, Check, Chevron, Spark, Info }
+enum class Glyph { Back, Library, Cases, Playbook, Practice, Map, Search, Sync, Check, Close, Open, Chevron, Spark, Info }
 
 @Composable
 fun Icon(g: Glyph, color: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
@@ -178,6 +178,8 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
     }
     when (g) {
         Glyph.Back -> drawPath(p(0.62f to 0.2f, 0.32f to 0.5f, 0.62f to 0.8f), c, style = s)
+        Glyph.Close -> { drawPath(p(0.24f to 0.24f, 0.76f to 0.76f), c, style = s); drawPath(p(0.76f to 0.24f, 0.24f to 0.76f), c, style = s) }
+        Glyph.Open -> { drawPath(p(0.24f to 0.76f, 0.76f to 0.24f), c, style = s); drawPath(p(0.36f to 0.24f, 0.76f to 0.24f, 0.76f to 0.64f), c, style = s) }
         Glyph.Chevron -> drawPath(p(0.4f to 0.22f, 0.68f to 0.5f, 0.4f to 0.78f), c, style = s)
         Glyph.Library -> {
             drawPath(p(0.2f to 0.18f, 0.2f to 0.82f), c, style = s)

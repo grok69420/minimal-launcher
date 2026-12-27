@@ -309,9 +309,9 @@ private fun UpdateBanner(vm: AppViewModel) {
         ) {
             Column(Modifier.weight(1f)) {
                 Hud("App update ready", color = Ice.Cyan)
-                Text("Downloads in your browser. Open it to install over this app; your progress stays.", style = MaterialTheme.typography.bodyMedium, color = Ice.Mist)
+                Text("Download it, then open it to install. Your progress stays.", style = MaterialTheme.typography.bodyMedium, color = Ice.Mist)
             }
-            IceButton("Get", onClick = { openExternal(ctx, BuildConfig.APK_URL) })
+            IceButton("Update", onClick = { openExternal(ctx, BuildConfig.APK_URL) })
         }
     }
 }

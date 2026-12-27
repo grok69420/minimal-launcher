@@ -152,7 +152,7 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
                                 .semantics { contentDescription = l.title + if (l.on) ", done" else ", not yet" }
                                 .padding(horizontal = 10.dp, vertical = if (b.small) 4.dp else 8.dp),
                         ) {
-                            Text((if (l.on) "✓ " else "") + l.title, style = if (b.small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
+                            Text(l.title, style = if (b.small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                                 color = if (l.on) Ice.Frost else Ice.Mist, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }

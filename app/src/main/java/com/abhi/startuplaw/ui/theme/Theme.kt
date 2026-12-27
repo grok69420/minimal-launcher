@@ -52,9 +52,9 @@ private val typography = Typography(
     titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp),
     bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 25.sp),
     bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 23.sp),
-    labelLarge = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = 1.2.sp),
-    labelMedium = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 1.sp),
-    labelSmall = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
+    labelLarge = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = 0.2.sp),
+    labelMedium = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
+    labelSmall = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
 )
 
 private val scheme = darkColorScheme(

@@ -184,9 +184,9 @@ fun StoryScreen(vm: AppViewModel, lib: Library, id: String, back: () -> Unit) {
         item(key = "act") {
             val done = s.id in prog.stories
             IceButton(
-                if (done) "✓ Studied — tap to undo" else "Mark as studied",
+                if (done) "Studied, tap to undo" else "Mark as studied",
                 onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.toggleStory(s.id) },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("mark_studied"), primary = !done,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("mark_studied"), primary = !done, icon = if (done) Glyph.Check else null,
             )
         }
     }
