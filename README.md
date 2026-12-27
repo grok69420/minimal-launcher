@@ -23,7 +23,7 @@ from this branch.
   parts of about 90 seconds, so an interrupted job can be continued from the app
 
 ## Fixing a result
-When a video is finished the app asks **Is it right?** Press **No, fix something**, move the
+When a video is finished the app asks **Is it right?** Press **Fix something**, move the
 slider to the problem, choose what is wrong (a person is still there, smudged, outline
 visible, wrong person) and click on the spot. **Redo with these fixes** redoes only the
 affected parts. Every correction is saved in `Keep One Person/Feedback/` and new videos start
@@ -78,7 +78,7 @@ your person (`shot_plan.py`):
   too (it shows the empty set).
 
 The sound is never changed. Replaced footage is not lip-synced to the song. The finished
-screen lists every changed shot. To undo one, press **No, fix something** and choose
+screen lists every changed shot. To undo one, press **Fix something** and choose
 **Undo the zoom / replacement of this shot**. You can also force a replacement with
 **Replace this shot with other footage of my person**. Only the joining step runs again, not the
 painting. `KOP_SHOTPLAN=0` turns the plan off. The decisions are saved in the job folder as
