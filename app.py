@@ -290,13 +290,13 @@ def scene_status(st, u):
     if is_remove(st):
         n = len(rp.removal_seeds(st, u))
         mine = u in st.get("rseeds", {})
-        return (f"✔ {n} to remove" + (" (your choice)" if mine else "")) if n else "nobody removed"
+        return (f"{n} to remove" + (" (your choice)" if mine else "")) if n else "nobody removed"
     if u in st["seeds"]:
         if st["seeds"][u] is None:
             return "nobody kept"
-        return "✔ found by photo" if st.get("seed_src", {}).get(u) == "photo" else "✔ your choice"
+        return "found by photo" if st.get("seed_src", {}).get(u) == "photo" else "your choice"
     a = (st["auto"] or {}).get(u)
-    return "✘ not here - everyone removed" if a is None else "✔ found"
+    return "not here, everyone removed" if a is None else "found"
 
 
 def gallery(st):
@@ -330,12 +330,12 @@ def _check_text(st, by_photo=False):
         n = sum(1 for u in range(len(st["units"])) if rp.removal_seeds(st, u))
         return (f"People to remove (red boxes) were found in **{n} of {len(st['units'])}** "
                 "scene(s). **Wrong?** Click that scene, then click a person to add or take them "
-                "off. **Right?** Press **Start**.")
+                "off. **Right?** Press **Start removing people**.")
     n_ok = sum(1 for u in range(len(st["units"])) if rp.scene_seed(st, u) is not None)
     how = "Using your photos, your person" if by_photo else "Your person"
     return (f"{how} was found in **{n_ok} of {len(st['units'])}** scene(s) - green box. "
             "Where they are not found, everyone is removed. **Wrong?** Click that scene to fix "
-            "it. **Right?** Press **Start**.")
+            "it. **Right?** Press **Start removing people**.")
 
 
 def _done_text(st):
@@ -347,7 +347,7 @@ def _done_text(st):
     if t.get("parts_done"):
         prep = sum((st.get("prep") or {}).values())
         par = f", {t['workers']} parts at the same time" if t.get("workers", 1) > 1 else ""
-        lines.append(f"⏱ Took **{_took(prep + t['total'])}** for {_took(st['n'] / fps)} of video "
+        lines.append(f"Took **{_took(prep + t['total'])}** for {_took(st['n'] / fps)} of video "
                      f"(preparing {_took(prep)}, removing {_took(t['total'])}{par}).")
     if st.get("fill_level"):
         what = {"film": "film quality: every frame painted by the film painter (shadows and "
@@ -358,23 +358,23 @@ def _done_text(st):
                 "balanced": "every 2nd frame painted, the frames between follow the camera",
                 "fast": "every 3rd frame painted, the frames between follow the camera",
                 "fastest": "every 4th frame painted, the frames between follow the camera"}
-        lines.append(f"🎨 Background painting: **{st['fill_level']}**"
+        lines.append(f"Background painting: **{st['fill_level']}**"
                      + (f" - {what[st['fill_level']]}" if st['fill_level'] in what else "")
                      + (" (chosen to finish in about 15 minutes)" if st.get("fill_auto") else "."))
     sc = list((st.get("selfcheck") or {}).values())
     left = sorted(g for r in sc for g in r.get("left", []))
     if left:
         when = ", ".join(_mmss(g / fps) for g in left[:5])
-        lines.append(f"⚠️ The self-check still sees someone at **{when}** - please look there, "
-                     "and if so press **No, fix something**.")
+        lines.append(f"The self-check still sees someone at **{when}** - please look there, "
+                     "and if so press **Fix something**.")
     elif any(r.get("fixed") for r in sc):
-        lines.append("🔎 The self-check found leftover people and fixed them automatically.")
+        lines.append("The self-check found leftover people and fixed them automatically.")
     elif sc:
-        lines.append("🔎 Self-check: no leftover people found.")
+        lines.append("Self-check: no leftover people found.")
     rep = st.get("shot_plan_report") or []
     if rep and not is_remove(st):
-        lines.append("🎬 **Shots changed so only your person is seen** (undo any of them with "
-                     "**No, fix something**):<br>" + "<br>".join(rep[:12])
+        lines.append("**Shots changed so only your person is seen** (undo any of them with "
+                     "**Fix something**):<br>" + "<br>".join(rep[:12])
                      + (f"<br>... and {len(rep) - 12} more" if len(rep) > 12 else ""))
     steps = {k: v for k, v in t.items() if k not in ("total", "parts_done", "workers") and v >= 1}
     steps.update({k: v for k, v in (st.get("prep") or {}).items() if v >= 1})
@@ -386,24 +386,23 @@ def _done_text(st):
 
 
 # ---------------------------------------------------------------- live view while working
-def _bar(frac, n=24):
-    k = int(round(frac * n))
-    return "▓" * k + "░" * (n - k)
+def _bar(frac):
+    return f'<div class="bar"><div style="width:{round(frac * 100)}%"></div></div>'
 
 
 def _status(box, t0):
     frac = min(max(box["frac"], 0.0), 1.0)
     el = time.time() - t0
     left = f" · about **{_dur(el / frac * (1 - frac))}** left" if frac > 0.03 else ""
-    return (f"**{box['text']}**\n\n`{_bar(frac)}`  {round(frac * 100)}%{left}\n\n"
+    return (f"**{box['text']}**\n\n{_bar(frac)}\n\n{round(frac * 100)}%{left}\n\n"
             "Keep this tab open. If Colab disconnects, start the notebook again and press "
-            "**Continue**.")
+            "**Continue this video**.")
 
 
 def run_live(fn, *args):
     """Run fn in the background; yield (status text, latest finished frame) every 2 s.
     The generator's return value is fn's result."""
-    box = {"frac": 0.0, "text": "Starting …", "img": None, "done": False, "err": None,
+    box = {"frac": 0.0, "text": "Starting", "img": None, "done": False, "err": None,
            "res": None}
     t0 = time.time()
 
@@ -444,14 +443,14 @@ def on_page():
     vids, pics = drive_inputs()
     if drive_ok():
         os.makedirs(DRIVE_ROOT, exist_ok=True)
-        note = ("💾 Work is saved in Google Drive › Keep One Person. Tip: put your video and "
+        note = ("Work is saved in Google Drive › Keep One Person. Tip: put your video and "
                 "photos there - they will show up here.")
     else:
-        note = "⚠️ Google Drive is not connected: if Colab disconnects, unfinished work is lost."
+        note = "**Google Drive is not connected:** if Colab disconnects, unfinished work is lost."
     ld = rp.learned_defaults(fb_dir())
     if ld["notes"]:
-        note += "\n\n🧠 Learned from your corrections: " + ", ".join(ld["notes"]) + "."
-    found = (f"📁 **In your Google Drive › Keep One Person:** {len(vids)} video(s) and "
+        note += "\n\nLearned from your corrections: " + ", ".join(ld["notes"]) + "."
+    found = (f"**In your Google Drive › Keep One Person:** {len(vids)} video(s) and "
              f"{len(pics)} photo(s) of the person.") if vids else ""
     return (gr.update(visible=bool(ch)), gr.update(choices=ch, value=ch[0][1] if ch else None),
             note, gr.update(visible=bool(vids)), found,
@@ -475,12 +474,12 @@ def on_video_uploaded(path):
                               "-vcodec", "png", "-"], capture_output=True).stdout
         img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
     except Exception:
-        return ("⚠️ This file could not be read as a video. Please choose another file.",
+        return ("This file could not be read as a video. Please choose another file.",
                 gr.update(value=None, visible=False))
-    _prescan(path)  # start the scan now: it is ready sooner after you press Next
-    info = (f"✅ **Video ready:** {os.path.basename(path)} · {_mmss(dur)} · {w}×{h} · "
+    _prescan(path)  # start the scan now: it is ready sooner after you press Choose the people
+    info = (f"**Video ready:** {os.path.basename(path)} · {_mmss(dur)} · {w}×{h} · "
             f"{rp.fps_float(fps):.0f} fps · {codec or 'video'} · "
-            f"{'with sound' if has_audio else 'no sound'}. Press **Next**.")
+            f"{'with sound' if has_audio else 'no sound'}. Press **Choose the people**.")
     if img is None:
         return info, gr.update(value=None, visible=False)
     return info, gr.update(value=cv2.cvtColor(img, cv2.COLOR_BGR2RGB), visible=True)
@@ -626,10 +625,10 @@ def on_click(st, i, evt: gr.SelectData):
     if is_remove(st):
         n = sum(len(v) for v in st.get("rseeds", {}).values())
         return st, render(st, i, mask if added else None), \
-            (f"🔴 **{n} person(s) will be removed.** Click more people (also at other moments), "
-             "or press **Start**."), gr.update(interactive=n > 0)
+            (f"**{n} person(s) will be removed.** Click more people (also at other moments), "
+             "or press **Start removing people**."), gr.update(interactive=n > 0)
     return st, render(st, i, mask), \
-        "✅ **This person (green) will be kept.** Press **Start** - or click someone else.", \
+        "**This person (green) will be kept.** Press **Start removing people** - or click someone else.", \
         gr.update(interactive=True)
 
 
@@ -702,8 +701,8 @@ def on_fix_click(st, i, evt: gr.SelectData):
             gr.update()
     if is_remove(st):  # stay open: more people may need adding in this scene
         return st, gr.update(), render(st, i, mask if added else None), \
-            ("Added ✔ - click more, or pick another scene." if added else "Taken off ✔"), gallery(st)
-    return st, gr.update(visible=False), render(st, i, mask), "Fixed ✔", gallery(st)
+            ("Added. Click more, or pick another scene." if added else "Taken off"), gallery(st)
+    return st, gr.update(visible=False), render(st, i, mask), "Fixed", gallery(st)
 
 
 def on_nobody(st, i):
@@ -802,7 +801,7 @@ def _out_frame(st, i, mark=None):
 def on_perfect(st):
     _need(st)
     rp.log_feedback(st, fb_dir(), "perfect")
-    return "🙏 Thanks - noted.", gr.update(visible=False)
+    return "Thanks, noted.", gr.update(visible=False)
 
 
 def on_fix_open(st):
@@ -847,6 +846,9 @@ CSS = """
 .gradio-container {max-width: 980px !important; margin: auto;}
 #big-title h1 {font-size: 2em; margin-bottom: 0;}
 .step-head p, .step-head h3 {font-size: 1.15em;}
+.bar {height: 8px; border-radius: 4px; background: var(--border-color-primary); overflow: hidden;}
+.bar > div {height: 100%; background: var(--color-accent);}
+* {scrollbar-width: thin;}
 /* Room kept for a picture that is still on its way, so the buttons under it stay put. */
 .stage {min-height: 360px;}
 """
@@ -858,16 +860,16 @@ with gr.Blocks(title="Keep One Person") as demo:
 
     with gr.Column(visible=True) as p0:
         with gr.Group(visible=False) as resume_box:
-            gr.Markdown("### ⏯ Continue an unfinished video")
+            gr.Markdown("### Continue an unfinished video")
             with gr.Row():
                 resume_dd = gr.Dropdown(show_label=False, choices=[], scale=4)
-                resume_btn = gr.Button("Continue ▶", variant="primary", scale=1)
+                resume_btn = gr.Button("Continue this video", variant="primary", scale=1)
         gr.Markdown("### Step 1 · Your video", elem_classes="step-head")
         mode_in = gr.Radio(MODES, value=MODES[0], show_label=False)
         with gr.Group(visible=False) as drive_box:
             drive_md = gr.Markdown()
             drive_dd = gr.Dropdown(show_label=False, choices=[], visible=False)
-            drive_btn = gr.Button("Start with these files ▶", variant="primary", size="lg")
+            drive_btn = gr.Button("Start with these files", variant="primary", size="lg")
         with gr.Accordion("Upload your video (and photos)", open=True) as upload_acc:
             vid_in = gr.File(label="Your video",
                              file_types=["video", ".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v",
@@ -882,11 +884,11 @@ with gr.Blocks(title="Keep One Person") as demo:
                                  info="A Drive link must be shared with anyone who has the link. "
                                       "Switch that off again afterwards.",
                                  placeholder="https://drive.google.com/file/d/...")
-            next1 = gr.Button("Next ▶", variant="primary", size="lg")
+            next1 = gr.Button("Choose the people", variant="primary", size="lg")
         with gr.Accordion("More options", open=False):
             with gr.Row():
                 start_in = gr.Number(label="Only from second", value=0, minimum=0)
-                end_in = gr.Number(label="…to second (0 = to the end)", value=0, minimum=0)
+                end_in = gr.Number(label="Up to second (0 = to the end)", value=0, minimum=0)
             fill_in = gr.Radio(FILLS, value=FILLS[0], label="Speed")
         store_note = gr.Markdown()
 
@@ -895,11 +897,11 @@ with gr.Blocks(title="Keep One Person") as demo:
         head1 = gr.Markdown()
         view = gr.Image(show_label=False, interactive=False, type="numpy", elem_classes="stage")
         with gr.Row():
-            back_btn = gr.Button("◀ 1 second back")
+            back_btn = gr.Button("1 second back")
             note1 = gr.Markdown()
-            fwd_btn = gr.Button("1 second forward ▶")
+            fwd_btn = gr.Button("1 second forward")
         frame_sl = gr.Slider(0, 1, value=0, step=1, label="Or drag to any moment")
-        next2 = gr.Button("Start ▶", variant="primary", size="lg", interactive=False)
+        next2 = gr.Button("Start removing people", variant="primary", size="lg", interactive=False)
         check_btn = gr.Button("Check each scene before starting (takes longer)", size="sm")
 
     with gr.Column(visible=False) as p2:
@@ -913,24 +915,24 @@ with gr.Blocks(title="Keep One Person") as demo:
                                 elem_classes="stage")
             fix_sl = gr.Slider(0, 1, value=0, step=1, label="Move within this scene")
             nobody_btn = gr.Button("Nobody to keep in this scene")
-        start_btn = gr.Button("Start ▶", variant="primary", size="lg")
+        start_btn = gr.Button("Start removing people", variant="primary", size="lg")
 
     with gr.Column(visible=False) as p3:
         gr.Markdown("### Working on your video", elem_classes="step-head")
-        work_md = gr.Markdown("Starting …")
+        work_md = gr.Markdown("Starting")
         live_img = gr.Image(label="Live view: green = kept, red = being removed (then the "
                                   "finished picture)", interactive=False, type="numpy",
                             height=360)
-        go_btn = gr.Button("Try again ▶", size="sm")
+        go_btn = gr.Button("Try again", size="sm")
 
     with gr.Column(visible=False) as p4:
         done_md = gr.Markdown()
         out_vid = gr.Video(show_label=False, elem_classes="stage")
-        dl_btn = gr.DownloadButton("⬇ Download the video", variant="primary", size="lg")
+        dl_btn = gr.DownloadButton("Download the video", variant="primary", size="lg")
         gr.Markdown("### Is it right?", elem_classes="step-head")
         with gr.Row():
-            ok_btn = gr.Button("Yes")
-            fix_btn = gr.Button("✏️ No, fix something", variant="primary")
+            ok_btn = gr.Button("The video is right")
+            fix_btn = gr.Button("Fix something", variant="primary")
         thanks_md = gr.Markdown()
         with gr.Column(visible=False) as fb_box:
             gr.Markdown("**1.** Move the slider to the problem. **2.** Choose what is wrong. "
@@ -942,7 +944,7 @@ with gr.Blocks(title="Keep One Person") as demo:
             fb_note = gr.Textbox(label="Anything else? (optional - type it before clicking)",
                                  placeholder="e.g. the shadow on the left wall is still there")
             fb_list = gr.Markdown()
-            redo_btn = gr.Button("Redo with these fixes ▶", variant="primary", size="lg",
+            redo_btn = gr.Button("Redo with these fixes", variant="primary", size="lg",
                                  interactive=False)
         chk_btn = gr.DownloadButton("Download the check video (red = removed, green = kept)",
                                     size="sm")
