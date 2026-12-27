@@ -142,7 +142,7 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
         val q = lib.quiz.firstOrNull { it.id == qid } ?: return@AnimatedContent
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.fillMaxWidth().hudFrame().padding(16.dp)) {
-            Hud(lib.moduleTitle(q.module), color = Ice.Aurora, style = MaterialTheme.typography.labelSmall)
+            Hud(lib.moduleTitle(q.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.height(8.dp))
             Text(q.q, style = MaterialTheme.typography.titleLarge, color = Ice.Frost, modifier = Modifier.testTag("quiz_question"))
         }
@@ -169,7 +169,7 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
                     .testTag("opt_$i").padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("ABCDEFG"[i].toString(), style = MaterialTheme.typography.labelLarge, color = if (picked != null && i == q.a) Ice.Mint else Ice.Cyan, modifier = Modifier.width(26.dp))
+                Text("ABCDEFG"[i].toString(), style = MaterialTheme.typography.labelLarge, color = if (picked != null && i == q.a) Ice.Mint else Ice.Mist, modifier = Modifier.width(26.dp))
                 Text(opt, style = MaterialTheme.typography.bodyLarge, color = Ice.Frost, modifier = Modifier.weight(1f))
                 AnimatedVisibility(picked != null && (i == q.a || i == picked), enter = androidx.compose.animation.scaleIn(Motion.touch()) + fadeIn(), exit = fadeOut()) {
                     Box(Modifier.semantics { contentDescription = if (i == q.a) "Correct answer" else "Your answer, wrong" }) {
@@ -245,7 +245,7 @@ private fun Flashcards(vm: AppViewModel, lib: Library) {
         ) {
             if (!back) {
                 Column {
-                    Hud("${card.kind.label} · ${lib.moduleTitle(card.module)}", color = Ice.Aurora, style = MaterialTheme.typography.labelSmall)
+                    Hud("${card.kind.label} · ${lib.moduleTitle(card.module)}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(18.dp))
                     Text(card.front, style = MaterialTheme.typography.headlineSmall, color = Ice.Frost)
                     Spacer(Modifier.height(24.dp))
@@ -262,7 +262,7 @@ private fun Flashcards(vm: AppViewModel, lib: Library) {
         }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IceButton("Again", onClick = { vm.answerCard(card.id, false) }, modifier = Modifier.weight(1f).testTag("card_again"), primary = false, color = Ice.Amber)
+            IceButton("Again", onClick = { vm.answerCard(card.id, false) }, modifier = Modifier.weight(1f).testTag("card_again"), primary = false)
             IceButton("Know it", onClick = { vm.answerCard(card.id, true) }, modifier = Modifier.weight(1f).testTag("card_know"))
         }
         Spacer(Modifier.size(1.dp))

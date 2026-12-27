@@ -212,7 +212,7 @@ fun BoxScope.LookupCard(visible: Boolean, word: String, term: Term?, context: St
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (term == null) IceButton(
-                    if (online) "Ask Claude" else "Offline", enabled = online, color = Ice.Aurora, modifier = Modifier.weight(1f).testTag("term_ask"),
+                    if (online) "Ask Claude" else "Offline", enabled = online, primary = false, modifier = Modifier.weight(1f).testTag("term_ask"),
                     onClick = { openExternal(ctx, Study.claudeUrl("Explain in very simple words, for someone with zero background in law or business, what \"$word\" means here: \"$context\"")) },
                 )
                 if (term != null && onOpenGlossary != null) IceButton("All terms", onClick = onOpenGlossary, primary = false, modifier = Modifier.weight(1f))

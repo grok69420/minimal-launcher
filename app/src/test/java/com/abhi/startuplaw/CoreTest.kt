@@ -181,6 +181,8 @@ class CoreTest {
     @Test fun freshnessFlagsStalePendingOnly() {
         val today = LocalDate.of(2026, 12, 7)
         assertEquals("Last checked 7 Dec 2026", Freshness.label("2026-12-07"))
+        assertEquals("6 Dec 2026", Freshness.day("2026-12-06"))
+        assertEquals("text that is not a date stays as it is", "soon", Freshness.day("soon"))
         assertNull(Freshness.label("not a date"))
         assertTrue(Freshness.isStalePending(LawCase(id = "a", sk = "pending", verified = "2026-08-01"), today))
         assertFalse(Freshness.isStalePending(LawCase(id = "b", sk = "pending", verified = "2026-11-27"), today))

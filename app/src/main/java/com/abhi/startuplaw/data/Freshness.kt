@@ -39,9 +39,13 @@ object Freshness {
     fun daysSince(date: String, today: LocalDate = LocalDate.now()): Long? =
         parse(date)?.let { ChronoUnit.DAYS.between(it, today) }
 
+    private val DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+    /** The one way a date is written in the app: "7 Dec 2026". Text that is not a date comes back as it is. */
+    fun day(date: String): String = parse(date)?.format(DAY) ?: date
+
     /** "Last checked 7 Dec 2026", or null when the item has no valid date. */
-    fun label(date: String): String? =
-        parse(date)?.let { "Last checked " + it.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)) }
+    fun label(date: String): String? = parse(date)?.let { "Last checked " + it.format(DAY) }
 
     /** A pending case is stale when it has no date or was last checked more than 90 days ago. */
     fun isStalePending(c: LawCase, today: LocalDate = LocalDate.now()): Boolean =

@@ -103,12 +103,12 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
         }
         item(key = "chips") {
             val first: @Composable (Modifier) -> Unit = { m ->
-                QuickChip("Glossary", Ice.Cyan, m, tag = "chip_glossary") { go("glossary") }
-                QuickChip("Loopholes", Ice.Coral, m) { go("loopholes") }
+                QuickChip("Glossary", Glyph.Glossary, m, tag = "chip_glossary") { go("glossary") }
+                QuickChip("Loopholes", Glyph.Gap, m) { go("loopholes") }
             }
             val second: @Composable (Modifier) -> Unit = { m ->
-                QuickChip("Updates", Ice.Amber, m, badge = newUpdates) { go("updates") }
-                QuickChip("Tutor", Ice.Aurora, m) { go("tutor") }
+                QuickChip("Updates", Glyph.News, m, badge = newUpdates) { go("updates") }
+                QuickChip("Tutor", Glyph.Tutor, m) { go("tutor") }
             }
             // Four across normally; two by two when the phone's text is large.
             val gap = Arrangement.spacedBy(8.dp)
@@ -121,12 +121,12 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
         items(lib.modulesSorted, key = { "m-" + it.id }, contentType = { "volume" }) { m ->
             val ls = lib.lessonsByModule[m.id].orEmpty()
             val d = ls.count { it.id in prog.lessons }
-            val color = Ice.volume[(m.order - 1).mod(Ice.volume.size)]
+            val color = Ice.progress(d, ls.size)
             FrostCard(Modifier.fillMaxWidth().testTag("vol_${m.id}"), onClick = { go("volume/${m.id}") }, padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.12f)).border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (d > 0) color.copy(alpha = 0.14f) else Ice.Glass), contentAlignment = Alignment.Center) {
                         if (ls.isNotEmpty() && d == ls.size) Icon(Glyph.Check, color, 18.dp)
-                        else Text(m.vol, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = color)
+                        else Text(m.vol, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (d > 0) color else Ice.Mist)
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
@@ -165,21 +165,20 @@ fun StatusChip(online: Boolean, syncing: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun QuickChip(label: String, color: Color, modifier: Modifier, badge: Int = 0, tag: String = "chip_" + label.lowercase(), onClick: () -> Unit) {
+private fun QuickChip(label: String, glyph: Glyph, modifier: Modifier, badge: Int = 0, tag: String = "chip_" + label.lowercase(), onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Box(
-        modifier.pressScale(source, to = 0.93f).heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.08f))
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+        modifier.pressScale(source, to = 0.93f).heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(Ice.Glass)
             .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick).testTag(tag)
             .padding(horizontal = 6.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Glyph.Spark, color, 16.dp)
+            Icon(glyph, Ice.Mist, 20.dp)
             Spacer(Modifier.height(6.dp))
             Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = Ice.Frost, maxLines = 1)
         }
-        if (badge > 0) Box(Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(color).padding(horizontal = 6.dp, vertical = 1.dp)) {
+        if (badge > 0) Box(Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Ice.Amber).padding(horizontal = 6.dp, vertical = 1.dp)) {
             Text("$badge", style = MaterialTheme.typography.labelSmall, color = Ice.OnCyan)
         }
     }

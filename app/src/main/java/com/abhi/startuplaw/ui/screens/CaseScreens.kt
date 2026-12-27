@@ -107,9 +107,9 @@ fun CaseScreen(lib: Library, id: String, back: () -> Unit) {
                 Hud(listOf(c.court, c.date, c.citation).filter { it.isNotBlank() }.joinToString(" · "), color = Ice.Mist, style = MaterialTheme.typography.labelSmall)
             }
         }
-        item(key = "facts") { FrostCard(Modifier.fillMaxWidth()) { Block("Facts", c.facts, Ice.Mist) } }
-        item(key = "held") { FrostCard(Modifier.fillMaxWidth(), accent = Ice.Cyan) { Block("Held", c.held, Ice.Cyan) } }
-        item(key = "why") { FrostCard(Modifier.fillMaxWidth(), accent = Ice.Mint) { Block("Why it matters for founders", c.why, Ice.Mint) } }
+        item(key = "facts") { FrostCard(Modifier.fillMaxWidth()) { Block("Facts", c.facts) } }
+        item(key = "held") { FrostCard(Modifier.fillMaxWidth(), accent = Ice.Cyan) { Block("Held", c.held) } }
+        item(key = "why") { FrostCard(Modifier.fillMaxWidth()) { Block("Why it matters for founders", c.why) } }
         if (c.tags.isNotEmpty()) item(key = "tags") {
             Text(c.tags.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = Ice.Dim)
         }

@@ -29,17 +29,17 @@ object Ice {
     val Dim = Color(0xFF8398A9)
     val Cyan = Color(0xFF8FE8FF)
     val CyanDeep = Color(0xFF2BB8E0)
-    val Aurora = Color(0xFFB59CFF)
     val Mint = Color(0xFF7CF5C8)
     val Amber = Color(0xFFFFC46B)
     val Coral = Color(0xFFFF8A9A)
     val OnCyan = Color(0xFF03121A)
 
-    /** One accent per volume, all cold hues. */
-    val volume = listOf(
-        Color(0xFF8FE8FF), Color(0xFFB59CFF), Color(0xFF7CF5C8), Color(0xFF8DB8FF), Color(0xFFFFC46B), Color(0xFFFF9EC7),
-        Color(0xFF6FE3D6), Color(0xFFD7C2FF), Color(0xFFFFD9A0), Color(0xFFA8D8FF), Color(0xFF9EF0B0), Color(0xFFCFE9FF),
-    )
+    // Colour says something, always the same thing: Cyan is the main action, the open item or how far you
+    // are; Mint is done, right or still good; Amber is new or undecided; Coral is wrong, risky or gone.
+    // Everything else is Frost, Mist or Dim.
+
+    /** Cyan while something is under way, Mint once all of it is done. */
+    fun progress(done: Int, total: Int) = if (total > 0 && done >= total) Mint else Cyan
 }
 
 val Mono = FontFamily.Monospace
@@ -59,7 +59,7 @@ private val typography = Typography(
 
 private val scheme = darkColorScheme(
     primary = Ice.Cyan, onPrimary = Ice.OnCyan,
-    secondary = Ice.Aurora, onSecondary = Ice.Night,
+    secondary = Ice.CyanDeep, onSecondary = Ice.Night,
     tertiary = Ice.Mint,
     background = Ice.Night, onBackground = Ice.Frost,
     surface = Ice.Deep, onSurface = Ice.Frost,
