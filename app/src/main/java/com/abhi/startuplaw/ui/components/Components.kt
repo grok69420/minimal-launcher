@@ -210,8 +210,9 @@ fun IceButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
     ) {
         val ink = if (primary) Ice.OnCyan else c
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (icon != null) Icon(icon, ink, 18.dp)
+            if (icon != null && icon != Glyph.Chevron) Icon(icon, ink, 18.dp)
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1)
+            if (icon == Glyph.Chevron) Icon(icon, ink, 18.dp) // "forward" points out of the button
         }
     }
 }
