@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -79,7 +80,7 @@ class AppFlowTest {
 
         // Start here: the first lesson of Volume 0 from the Continue card
         tapTag("continue"); waitTag("plain"); shot("01b-first-lesson")
-        tapTag("mark_learned"); waitText("✓ LEARNED — TAP TO UNDO"); shot("01c-learned")
+        tapTag("mark_learned"); waitText("Learned, tap to undo"); shot("01c-learned")
         assertTrue("no XP or levels anywhere", rule.onAllNodes(hasText(" XP", substring = true)).fetchSemanticsNodes().isEmpty())
         back(); waitTag("open_search"); shot("01d-home-after")
 
@@ -90,7 +91,7 @@ class AppFlowTest {
         scrollTo(hasTestTag("kp_0")); rule.onNodeWithTag("kp_0").performTouchInput { click(Offset(10f, 20f)) }
         waitTag("term_popup"); shot("03b-word-popup")
         rule.onNodeWithTag("term_close").tap(); rule.waitForIdle()
-        tapTag("mark_learned"); waitText("✓ LEARNED — TAP TO UNDO")
+        tapTag("mark_learned"); waitText("Learned, tap to undo")
         shot("04-lesson-learned")
         tapTag("next_lesson"); waitText("Choosing the entity: private company, LLP or OPC"); shot("05-next-lesson")
         // Tap a legal term ("LLPs") and get its plain meaning
@@ -107,18 +108,18 @@ class AppFlowTest {
 
         // Cases
         tab("cases"); waitTag("case_tiger-global-2026"); shot("06-cases")
-        tapTag("case_tiger-global-2026"); waitText("HELD"); shot("07-case")
+        tapTag("case_tiger-global-2026"); waitText("Held"); shot("07-case")
         back(); waitTag("case_tiger-global-2026")
         tapTag("case_google-drs-2023"); waitText("Google LLC v DRS Logistics (P) Ltd"); shot("07b-case-keywords")
         back()
 
         // Playbook: story + trap
         tab("playbook"); waitTag("story_anthropic-ltbt"); shot("08-playbook")
-        tapTag("story_byjus"); waitText("WHAT HAPPENED"); shot("09-story")
-        tapTag("mark_studied"); waitText("✓ STUDIED — TAP TO UNDO")
+        tapTag("story_byjus"); waitText("What happened"); shot("09-story")
+        tapTag("mark_studied"); waitText("Studied, tap to undo")
         back(); waitTag("tab_playbook")
         scrollTo(hasText("Term-sheet traps ·", substring = true)); rule.onNodeWithText("Term-sheet traps ·", substring = true).tap(); rule.waitForIdle()
-        tapTag("trap_participating-pref"); waitText("ASK FOR INSTEAD"); shot("10-trap-open")
+        tapTag("trap_participating-pref"); waitText("Ask for instead"); shot("10-trap-open")
         // Practice: quiz + flashcards
         tab("practice"); waitTag("quiz_question"); shot("11-quiz")
         rule.onNodeWithTag("opt_0").tap(); rule.waitForIdle()
@@ -127,19 +128,19 @@ class AppFlowTest {
         scrollTo(hasText("Flashcards ·", substring = true)); rule.onNodeWithText("Flashcards ·", substring = true).tap(); rule.waitForIdle()
         waitTag("flashcard"); shot("13-card-front")
         rule.onNodeWithTag("flashcard").tap(); rule.waitForIdle(); Thread.sleep(600)
-        waitText("ANSWER"); shot("14-card-back")
+        waitText("Answer"); shot("14-card-back")
         tapTag("card_know")
 
         // Progress map shows the learned lesson
         tab("map"); waitTag("progress_card"); shot("15-map")
         scrollTo(hasTestTag("branch_foundations"))
-        assertTrue(rule.onAllNodes(hasText("✓ What counts as a ‘startup’: the DPIIT 2026 framework")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodes(hasContentDescription("What counts as a ‘startup’: the DPIIT 2026 framework, done")).fetchSemanticsNodes().isNotEmpty())
         shot("16-map-branches")
 
         // Home tiles
         tab("home"); waitTag("open_search")
         tapText("Loopholes"); waitTag("gap_mauritius-route")
-        tapTag("gap_mauritius-route"); waitText("HOW IT WAS CLOSED"); shot("17-loophole-open")
+        tapTag("gap_mauritius-route"); waitText("How it was closed"); shot("17-loophole-open")
         back(); waitTag("open_search")
         tapText("Updates"); waitText("Updates"); shot("18-updates")
         back(); waitTag("open_search")
@@ -147,7 +148,7 @@ class AppFlowTest {
         // Search
         tapTag("open_search"); waitTag("search_field")
         rule.onNodeWithTag("search_field").performTextInput("dark patterns")
-        waitText("MATCHES", substring = true); shot("19-search")
+        waitText("matches", substring = true); shot("19-search")
         back(); waitTag("open_search")
 
         // Tutor
@@ -158,7 +159,7 @@ class AppFlowTest {
         back(); waitTag("open_search")
         tapText("Tutor"); waitTag("tutor_field")
         rule.onNodeWithTag("tutor_field").performTextInput("Can investors stop me starting another company?")
-        tapTag("tutor_find"); waitText("FROM THE LIBRARY", substring = true); shot("20-tutor")
+        tapTag("tutor_find"); waitText("From the library", substring = true); shot("20-tutor")
         back(); waitTag("open_search")
 
         // Sync & app screen
@@ -177,7 +178,7 @@ class AppFlowTest {
         waitTag("open_search")
         tab("map"); waitTag("list")
         scrollTo(hasTestTag("branch_foundations"))
-        assertTrue(rule.onAllNodes(hasText("✓ What counts as a ‘startup’: the DPIIT 2026 framework")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodes(hasContentDescription("What counts as a ‘startup’: the DPIIT 2026 framework, done")).fetchSemanticsNodes().isNotEmpty())
     }
 
     private val lib by lazy {
@@ -197,7 +198,7 @@ class AppFlowTest {
         lib.casesSorted.forEach { c ->
             runCatching {
                 tapTag("case_${c.id}")
-                waitText("HELD", 8_000)
+                waitText("Held", 8_000)
                 waitText(c.name, 8_000)
                 back(); waitTag("case_${c.id}", 8_000)
             }.onFailure { failed += "case ${c.id}: ${it.message?.take(80)}"; runCatching { tab("cases") } }
@@ -224,8 +225,8 @@ class AppFlowTest {
 
         // Learned can be undone, and undo really clears it.
         tapTag("continue"); waitTag("plain")
-        tapTag("mark_learned"); waitText("✓ LEARNED — TAP TO UNDO")
-        tapTag("mark_learned"); rule.waitUntil(8_000) { gone("TAP TO UNDO") }
+        tapTag("mark_learned"); waitText("Learned, tap to undo")
+        tapTag("mark_learned"); rule.waitUntil(8_000) { gone("tap to undo") }
         back(); waitTag("open_search")
 
         // Search: nonsense gives a clear empty state; hostile input does not crash.

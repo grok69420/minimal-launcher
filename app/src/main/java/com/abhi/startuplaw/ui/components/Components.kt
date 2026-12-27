@@ -116,10 +116,10 @@ fun SplitRow(lead: @Composable (Modifier) -> Unit, trail: @Composable () -> Unit
     else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead(Modifier.weight(1f)); trail() }
 }
 
-/** Monospace HUD label, the igloo-style overlay text. */
+/** Small monospace label for a value or a list. Written as typed, never in capitals. */
 @Composable
 fun Hud(text: String, modifier: Modifier = Modifier, color: Color = Ice.Cyan.copy(alpha = 0.85f), style: TextStyle = MaterialTheme.typography.labelMedium) {
-    Text(text.uppercase(), modifier, color = color, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, modifier, color = color, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 private const val GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789§¶#/<>*+=-"
@@ -155,7 +155,7 @@ fun Pill(text: String, color: Color = Ice.Cyan, modifier: Modifier = Modifier, f
             .border(1.dp, color.copy(alpha = if (filled) 1f else 0.45f), PillShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = if (filled) Ice.OnCyan else color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.labelSmall, color = if (filled) Ice.OnCyan else color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -193,7 +193,7 @@ fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, color: Colo
 }
 
 @Composable
-fun IceButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, enabled: Boolean = true, color: Color = Ice.Cyan) {
+fun IceButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, enabled: Boolean = true, color: Color = Ice.Cyan, icon: Glyph? = null) {
     val c by animateColorAsState(if (enabled) color else Ice.Dim, androidx.compose.animation.core.tween(Motion.MEDIUM), label = "btn")
     val fill by animateColorAsState(if (primary) c else Color.Transparent, androidx.compose.animation.core.tween(Motion.MEDIUM), label = "btnFill")
     val source = remember { MutableInteractionSource() }
@@ -208,7 +208,11 @@ fun IceButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
             .padding(horizontal = 22.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text.uppercase(), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (primary) Ice.OnCyan else c, maxLines = 1)
+        val ink = if (primary) Ice.OnCyan else c
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) Icon(icon, ink, 18.dp)
+            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1)
+        }
     }
 }
 
@@ -253,9 +257,8 @@ fun Bar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, hud: String? = null) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(top = 8.dp, bottom = 4.dp)) {
-        if (hud != null) Hud(hud, color = Ice.Dim)
         Text(text, style = MaterialTheme.typography.titleLarge, color = Ice.Frost, modifier = Modifier.semantics { heading() })
     }
 }
@@ -278,7 +281,7 @@ fun Block(label: String, text: String, color: Color = Ice.Cyan) {
 @Composable
 fun Bullet(text: String, color: Color = Ice.Cyan, modifier: Modifier = Modifier, tappable: Boolean = true) {
     Row(Modifier.padding(vertical = 4.dp)) {
-        Text("◆", color = color, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics { }.padding(top = 4.dp, end = 10.dp))
+        Box(Modifier.padding(top = 9.dp, end = 12.dp).size(6.dp).clip(CircleShape).background(color))
         if (tappable) LawText(text, MaterialTheme.typography.bodyMedium, Ice.Frost, modifier)
         else Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost)
     }
@@ -296,7 +299,7 @@ fun SourceLinks(links: List<Link>) {
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { openLink(ctx, l.u) }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("↗", color = Ice.Cyan, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { }.width(26.dp))
+                Box(Modifier.width(26.dp)) { Icon(Glyph.Open, Ice.Cyan, 16.dp) }
                 Column(Modifier.weight(1f)) {
                     Text(l.t.ifBlank { Uri.parse(l.u).host ?: l.u }, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost)
                     Text(Uri.parse(l.u).host.orEmpty(), style = MaterialTheme.typography.labelSmall, color = Ice.Dim, maxLines = 1)

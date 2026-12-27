@@ -197,7 +197,7 @@ fun BoxScope.LookupCard(visible: Boolean, word: String, term: Term?, context: St
                     Modifier.size(48.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClose)
                         .semantics { contentDescription = "Close" }.testTag("term_close"),
                     contentAlignment = Alignment.Center,
-                ) { Text("✕", color = Ice.Mist, style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics { }) }
+                ) { Icon(Glyph.Close, Ice.Mist, 20.dp) }
             }
             Spacer(Modifier.height(4.dp))
             Text(term?.term ?: word, style = MaterialTheme.typography.headlineSmall, color = Ice.Frost)
@@ -216,7 +216,7 @@ fun BoxScope.LookupCard(visible: Boolean, word: String, term: Term?, context: St
                     onClick = { openExternal(ctx, Study.claudeUrl("Explain in very simple words, for someone with zero background in law or business, what \"$word\" means here: \"$context\"")) },
                 )
                 if (term != null && onOpenGlossary != null) IceButton("All terms", onClick = onOpenGlossary, primary = false, modifier = Modifier.weight(1f))
-                IceButton("Got it", onClick = onClose, modifier = Modifier.weight(1f))
+                IceButton("Keep reading", onClick = onClose, modifier = Modifier.weight(1f))
             }
         }
     }

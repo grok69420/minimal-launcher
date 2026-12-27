@@ -78,7 +78,7 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     Text(next.plain.ifBlank { next.summary }, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(14.dp))
-                    IceButton(if (prog.lessons.isEmpty()) "Start" else "Continue", onClick = { go("lesson/${next.id}") }, modifier = Modifier.fillMaxWidth())
+                    IceButton(if (prog.lessons.isEmpty()) "Start first lesson" else "Open next lesson", onClick = { go("lesson/${next.id}") }, modifier = Modifier.fillMaxWidth())
                 }
             } else {
                 FrostCard(Modifier.fillMaxWidth(), accent = Ice.Mint) {

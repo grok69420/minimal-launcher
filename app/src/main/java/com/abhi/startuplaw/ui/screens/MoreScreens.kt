@@ -270,7 +270,7 @@ fun AboutScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Glyph.Sync, if (online) Ice.Mint else Ice.Amber)
                     Spacer(Modifier.width(10.dp))
-                    Hud(if (online) "Online" else "Offline — using the copy on this phone", color = if (online) Ice.Mint else Ice.Amber)
+                    Hud(if (online) "Online" else "Offline, using the copy on this phone", color = if (online) Ice.Mint else Ice.Amber)
                 }
                 Spacer(Modifier.height(10.dp))
                 Row { Text("Library checked for new law", Modifier.weight(1f), color = Ice.Mist); Text(lib.meta.lastChecked, color = Ice.Frost) }
@@ -278,7 +278,7 @@ fun AboutScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
                 Row { Text("Last sync", Modifier.weight(1f), color = Ice.Mist); Text(if (c.lastSyncAt == 0L) "Never" else fmt.format(Date(c.lastSyncAt)), color = Ice.Frost) }
                 if (c.lastResult.isNotBlank()) Text(c.lastResult, style = MaterialTheme.typography.bodyMedium, color = Ice.Dim, modifier = Modifier.padding(top = 6.dp))
                 Spacer(Modifier.height(12.dp))
-                IceButton(if (c.syncing) "Syncing…" else "Sync now", onClick = { vm.syncNow() }, enabled = online && !c.syncing, modifier = Modifier.fillMaxWidth().testTag("sync_now"))
+                IceButton(if (c.syncing) "Syncing" else "Sync now", onClick = { vm.syncNow() }, enabled = online && !c.syncing, modifier = Modifier.fillMaxWidth().testTag("sync_now"))
             }
         }
         item(key = "app") {
@@ -333,7 +333,7 @@ fun GlossaryScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
                     Text(t.term, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
                     Text(t.plain, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (got) Text("✓", color = Ice.Cyan, modifier = Modifier.padding(start = 8.dp))
+                if (got) Box(Modifier.padding(start = 8.dp)) { Icon(Glyph.Check, Ice.Cyan, 18.dp) }
             }
         }
     }

@@ -311,7 +311,7 @@ private fun UpdateBanner(vm: AppViewModel) {
                 Hud("App update ready", color = Ice.Cyan)
                 Text("Downloads in your browser. Open it to install over this app; your progress stays.", style = MaterialTheme.typography.bodyMedium, color = Ice.Mist)
             }
-            IceButton("Get", onClick = { openExternal(ctx, BuildConfig.APK_URL) })
+            IceButton("Get update", onClick = { openExternal(ctx, BuildConfig.APK_URL) })
         }
     }
 }

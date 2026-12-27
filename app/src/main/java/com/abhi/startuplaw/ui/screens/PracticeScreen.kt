@@ -68,8 +68,10 @@ import com.abhi.startuplaw.ui.components.EmptyNote
 import com.abhi.startuplaw.ui.components.SplitRow
 import com.abhi.startuplaw.ui.components.FilterPill
 import com.abhi.startuplaw.ui.components.FrostCard
+import com.abhi.startuplaw.ui.components.Glyph
 import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.IceButton
+import com.abhi.startuplaw.ui.components.Icon
 import com.abhi.startuplaw.ui.components.ProgressRing
 import com.abhi.startuplaw.ui.components.Screen
 import com.abhi.startuplaw.ui.components.hudFrame
@@ -130,7 +132,7 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
             return@Column
         }
         val q = lib.quiz.firstOrNull { it.id == s.order.getOrNull(s.index) }
-        if (q == null) { EmptyNote("Loading questions…"); return@Column }
+        if (q == null) { EmptyNote("Loading questions"); return@Column }
         Bar((s.index) / s.order.size.toFloat(), Ice.Cyan)
         AnimatedContent(q.id, transitionSpec = {
             (slideInHorizontally(androidx.compose.animation.core.tween(380, easing = Motion.Emphasized)) { it / 5 } + fadeIn(androidx.compose.animation.core.tween(300)))
@@ -170,8 +172,9 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
                 Text("ABCDEFG"[i].toString(), style = MaterialTheme.typography.labelLarge, color = if (picked != null && i == q.a) Ice.Mint else Ice.Cyan, modifier = Modifier.width(26.dp))
                 Text(opt, style = MaterialTheme.typography.bodyLarge, color = Ice.Frost, modifier = Modifier.weight(1f))
                 AnimatedVisibility(picked != null && (i == q.a || i == picked), enter = androidx.compose.animation.scaleIn(Motion.touch()) + fadeIn(), exit = fadeOut()) {
-                    Text(if (i == q.a) "✓" else "✕", color = if (i == q.a) Ice.Mint else Ice.Coral, style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { contentDescription = if (i == q.a) "Correct answer" else "Your answer, wrong" })
+                    Box(Modifier.semantics { contentDescription = if (i == q.a) "Correct answer" else "Your answer, wrong" }) {
+                        if (i == q.a) Icon(Glyph.Check, Ice.Mint, 18.dp) else Icon(Glyph.Close, Ice.Coral, 18.dp)
+                    }
                 }
             }
         }

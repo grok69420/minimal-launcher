@@ -119,7 +119,7 @@ class MotionTest {
         frame("m09-card-flip-mid")
         clock.advanceTimeBy(1000)
         frame("m10-card-flip-end")
-        assertTrue(rule.onAllNodes(hasText("ANSWER")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodes(hasText("Answer")).fetchSemanticsNodes().isNotEmpty())
 
         // 6. Pressing a button visibly sinks it (spring press feedback).
         rule.onNodeWithTag("card_know").performTouchInput { down(center) }
