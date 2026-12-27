@@ -76,6 +76,7 @@ class AppFlowTest {
     @Test
     fun everyScreenWorks() {
         waitTag("open_search", 30_000)
+        Thread.sleep(1500) // the first frame takes a moment to reach the screen
         shot("01-home")
 
         // Start here: the first lesson of Volume 0 from the Continue card
