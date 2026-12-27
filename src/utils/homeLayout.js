@@ -1,7 +1,10 @@
+import {GUTTER} from '../theme';
+
 // Sizes the home screen to its frame so nothing is cut off on small phones,
 // and switches to a two-column layout when the screen is wider than tall
 // (found by Firebase Test Lab on 360x640dp phones).
-export const PAD_SIDE = 32;
+// The same side margin as every other screen.
+export const PAD_SIDE = GUTTER;
 const PAD_TOP = 36;
 const PAD_TOP_WIDE = 20;
 const PAD_BOTTOM = 20;

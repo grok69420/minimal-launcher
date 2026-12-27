@@ -2,7 +2,7 @@ import React from 'react';
 import {Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import PressScale from '../src/components/PressScale';
-import PermissionsScreen, {needsUnlockHelp} from '../src/screens/PermissionsScreen';
+import PermissionsScreen, {needsUnlockHelp, PERMISSIONS} from '../src/screens/PermissionsScreen';
 import {getPermissionStatus, openAppInfo, openUsageStatsSettings} from '../src/utils/nativeApi';
 
 jest.mock('../src/utils/nativeApi', () => ({
@@ -57,4 +57,14 @@ test('once one is granted, the steps only return for one that was tried', async 
   await act(async () => button('Grant Usage Access').props.onPress());
   expect(shows(HELP)).toBe(true);
   expect(needsUnlockHelp({mayBeRestricted: true, usageStats: true, overlay: true}, ['usageStats'])).toBe(false);
+});
+
+test('only the permission to give next has a filled button', async () => {
+  const filled = () =>
+    PERMISSIONS.filter(p => button(`Grant ${p.title}`)?.props.style.backgroundColor).map(p => p.key);
+  await open({mayBeRestricted: false, usageStats: false, overlay: false});
+  expect(filled()).toEqual(['usageStats']);
+  await act(async () => tree.unmount());
+  await open({mayBeRestricted: false, usageStats: true, overlay: false});
+  expect(filled()).toEqual(['overlay']);
 });

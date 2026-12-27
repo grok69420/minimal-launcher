@@ -1,7 +1,7 @@
 import React from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import {reportError} from '../utils/report';
-import {button, buttonText, colors, TITLE_FONT} from '../theme';
+import {button, buttonText, colors, GUTTER, TITLE_FONT} from '../theme';
 
 // A crash in any screen must never leave the home screen blank: show a
 // restart option instead of an empty launcher.
@@ -45,7 +45,7 @@ export default class ErrorBoundary extends React.Component {
 }
 
 const styles = StyleSheet.create({
-  root: {flex: 1, justifyContent: 'center', padding: 32, backgroundColor: colors.bg},
+  root: {flex: 1, justifyContent: 'center', padding: GUTTER, backgroundColor: colors.bg},
   title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 28},
   body: {color: colors.dim, fontSize: 16, lineHeight: 24, marginTop: 14},
   btn: {...button, marginTop: 40},

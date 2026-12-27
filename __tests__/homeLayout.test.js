@@ -1,4 +1,4 @@
-import {homeLayout} from '../src/utils/homeLayout';
+import {homeLayout, PAD_SIDE} from '../src/utils/homeLayout';
 
 // Everything on the upright home screen, top to bottom.
 const used = (l, {warn = false, ts = 1} = {}) =>
@@ -25,7 +25,7 @@ test('fits everything on a small 640dp phone with the setup warning', () => {
 });
 
 test('the widest time fits the width, and bad input is survived', () => {
-  [320, 360, 412].forEach(w => expect(homeLayout(840, false, w).clockSize * 3.46).toBeLessThanOrEqual(w - 64));
+  [320, 360, 412].forEach(w => expect(homeLayout(840, false, w).clockSize * 3.46).toBeLessThanOrEqual(w - 2 * PAD_SIDE));
   expect(homeLayout(3000, false, 1200).clockSize).toBe(132);
   expect(homeLayout(undefined, false).favCount).toBe(1);
 });
