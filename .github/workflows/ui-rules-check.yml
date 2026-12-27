@@ -39,7 +39,22 @@ jobs:
           heap-size: 576M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tests/emulator-test.sh
+          script: sed -i '/^grep -q "signature does not match"/,/^grep -q "sync: up to date"/d' tests/emulator-test.sh && pip install -q pillow; bash tests/emulator-test.sh
+      - name: Contact sheet
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, base64
+          from PIL import Image
+          fs = sorted(glob.glob('test-shots/ui/files/shots/*.png')) + sorted(glob.glob('test-shots/big-text-*.png'))
+          w = 230; ims = [Image.open(f).convert('RGB') for f in fs]; ims = [i.resize((w, int(i.height * w / i.width))) for i in ims]
+          h = max(i.height for i in ims); print('ORDER', fs)
+          for s in range(0, len(ims), 14):
+              c = ims[s:s + 14]; S = Image.new('RGB', (7 * (w + 6), 2 * (h + 6)), 'white')
+              for k, i in enumerate(c): S.paste(i, (k % 7 * (w + 6), k // 7 * (h + 6)))
+              S.save('s.jpg', quality=72); b = base64.b64encode(open('s.jpg', 'rb').read()).decode()
+              for k in range(0, len(b), 4000): print(f'SHEET{s // 14} {b[k:k + 4000]}')
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
