@@ -24,6 +24,7 @@ import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
 import {openApp, appKey} from '../utils/apps';
 import {isLeftOut} from '../utils/essentials';
+import Icon from '../components/Icon';
 import AppSheet from '../components/AppSheet';
 import FolderSheet from '../components/FolderSheet';
 import SkeletonRows from '../components/SkeletonRows';
@@ -66,7 +67,7 @@ const AppRow = memo(function AppRow({item, isBlocked, minutes, isHidden, nameSty
         accessibilityRole="button"
         accessibilityLabel={`Options for ${item.appName}`}
         style={styles.more}>
-        <Text style={styles.moreText}>···</Text>
+        <Icon name="more" color={colors.off} />
       </Pressable>
     </View>
   );
@@ -350,8 +351,8 @@ export default function AppDrawerScreen({
             accessibilityState={{expanded: isOpen}}
             accessibilityHint="Long-press for folder options"
             style={styles.rowMain}>
+            <Icon name={isOpen ? 'down' : 'right'} size={16} style={styles.folderArrow} />
             <Text style={[styles.appName, nameStyle]} numberOfLines={1}>
-              {isOpen ? '▾ ' : '▸ '}
               {f.name}
             </Text>
             <Text style={styles.tag}>
@@ -530,6 +531,7 @@ const styles = StyleSheet.create({
   },
   empty: {color: colors.dim, fontSize: 16, paddingVertical: 28},
   indent: {paddingLeft: 26},
+  folderArrow: {marginRight: 10},
   appName: {color: colors.text, flexShrink: 1},
   blocked: {color: colors.dim},
   tag: {color: colors.gold, fontSize: 13},
@@ -541,5 +543,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  moreText: {color: colors.off, fontSize: 18},
 });

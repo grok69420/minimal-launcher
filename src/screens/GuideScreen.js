@@ -13,23 +13,25 @@ const STEPS = [
   {
     title: 'A quieter phone',
     text: 'Home shows the time and a few apps, and follows your day: focus, evening, sleep and free time.\n\nThree short steps set up blocking. You can change everything later in Settings.',
-    next: 'Start',
+    next: 'Set up blocking',
   },
   {
     title: 'Let it block',
     text: 'Android needs you to allow both of these before any app can be blocked.',
     permissions: ['usageStats', 'overlay'],
+    next: 'Choose apps to block',
   },
   {
     title: 'Pick what to block',
     text: 'Opening one of these shows a block screen instead. You can block more for each mode later, in the blocklist.',
     apps: true,
+    next: 'Set as home app',
   },
   {
     title: 'Make it your home',
     text: 'These keep the launcher in front and blocking running.',
     permissions: ['defaultLauncher', 'batteryOptIgnored', 'notifications'],
-    next: 'Finish',
+    next: 'Finish setup',
   },
 ];
 
@@ -136,7 +138,7 @@ export default function GuideScreen({onDone}) {
           onPress={next}
           accessibilityRole="button"
           style={[styles.next, wide && styles.nextWide]}>
-          <Text style={styles.nextText}>{step.next || 'Continue'}</Text>
+          <Text style={styles.nextText}>{step.next}</Text>
         </PressScale>
         <PressScale onPress={onDone} accessibilityRole="button" style={styles.skip}>
           <Text style={styles.skipText}>Skip setup</Text>
@@ -165,8 +167,8 @@ const styles = StyleSheet.create({
   bodyWide: {paddingTop: 12},
   count: {color: colors.gold, fontSize: 15},
   title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 40, marginTop: 12},
-  titleWide: {fontSize: 30},
-  text: {color: colors.dim, fontSize: 17, lineHeight: 26, marginTop: 18, marginBottom: 28},
+  titleWide: {fontSize: 28},
+  text: {color: colors.dim, fontSize: 16, lineHeight: 26, marginTop: 18, marginBottom: 28},
   names: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 22, lineHeight: 34, marginBottom: 28},
   choose: {
     minHeight: 48,

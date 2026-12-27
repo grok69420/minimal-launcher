@@ -10,6 +10,7 @@ import {
   Alert,
   AppState,
 } from 'react-native';
+import Icon from '../components/Icon';
 import PressScale from '../components/PressScale';
 import ScreenHeader from '../components/ScreenHeader';
 import AppPickerSheet from '../components/AppPickerSheet';
@@ -282,7 +283,7 @@ export default function BlockedAppsScreen({
           accessibilityRole="button"
           onPress={() => setPicking(true)}>
           <Text style={[styles.cardLabel, styles.cardTextWrap]}>Change essential apps</Text>
-          <Text style={styles.chevron}>›</Text>
+          <Icon name="right" color={colors.dim} />
         </PressScale>
       ) : null}
 
@@ -298,7 +299,7 @@ export default function BlockedAppsScreen({
             {pinSet ? 'Tap to remove protection' : 'Ask for a PIN before apps can be unblocked'}
           </Text>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Icon name="right" color={colors.dim} />
       </PressScale>
 
       <Text
@@ -421,13 +422,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   cardTextWrap: {flex: 1, marginRight: 20},
-  cardLabel: {color: colors.text, fontSize: 17},
+  cardLabel: {color: colors.text, fontSize: 16},
   cardSub: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 4},
-  chevron: {color: colors.dim, fontSize: 24},
   listsTitle: {
     color: colors.text,
     fontFamily: TITLE_FONT,
-    fontSize: 24,
+    fontSize: 22,
     marginHorizontal: GUTTER,
     marginTop: 36,
     marginBottom: 12,

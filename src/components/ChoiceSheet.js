@@ -1,7 +1,6 @@
 import React from 'react';
-import {Text, StyleSheet} from 'react-native';
 import BottomSheet, {SheetRow} from './BottomSheet';
-import {colors} from '../theme';
+import Icon from './Icon';
 
 // Pick one value from a short list.
 export default function ChoiceSheet({visible, title, subtitle, options, value, onPick, onClose}) {
@@ -13,13 +12,9 @@ export default function ChoiceSheet({visible, title, subtitle, options, value, o
           label={o.label}
           onPress={() => onPick(o.value)}
           accessibilityState={{selected: o.value === value}}
-          right={o.value === value ? <Text style={styles.check}>✓</Text> : null}
+          right={o.value === value ? <Icon name="check" /> : null}
         />
       ))}
     </BottomSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  check: {color: colors.gold, fontSize: 18},
-});

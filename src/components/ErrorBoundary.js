@@ -46,7 +46,7 @@ export default class ErrorBoundary extends React.Component {
 
 const styles = StyleSheet.create({
   root: {flex: 1, justifyContent: 'center', padding: 32, backgroundColor: colors.bg},
-  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 32},
+  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 28},
   body: {color: colors.dim, fontSize: 16, lineHeight: 24, marginTop: 14},
   btn: {...button, marginTop: 40},
   btnText: buttonText,

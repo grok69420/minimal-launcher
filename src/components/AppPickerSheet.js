@@ -1,23 +1,24 @@
 import React, {memo, useState, useEffect, useCallback, useRef} from 'react';
 import {Text, TextInput, StyleSheet} from 'react-native';
+import Icon from './Icon';
 import PressScale from './PressScale';
 import BottomSheet, {SheetList, SheetRow} from './BottomSheet';
 import {button, buttonText, colors, field} from '../theme';
 
 // memo: ticking one app redraws only the rows whose tick changes.
-const PickRow = memo(function PickRow({pkg, name, on, mark, multi, onPress, checkStyle}) {
+const PickRow = memo(function PickRow({pkg, name, on, mark, multi, onPress}) {
   return (
     <SheetRow
       label={name}
       onPress={() => onPress(pkg)}
       accessibilityState={multi ? {checked: on} : {selected: on}}
-      right={on ? <Text style={checkStyle}>{mark}</Text> : null}
+      right={on ? mark ? <Text style={styles.order}>{mark}</Text> : <Icon name="check" /> : null}
     />
   );
 });
 
 // Pick apps. Single mode: tapping an app picks it (noneLabel adds a row
-// for "no app"). Multi mode: tap to tick, then Done.
+// for "no app"). Multi mode: tap to tick, then Save apps.
 export default function AppPickerSheet({
   visible,
   title,
@@ -25,7 +26,7 @@ export default function AppPickerSheet({
   apps,
   multi = false,
   max,
-  // Closing the sheet keeps the ticks, like Done.
+  // Closing the sheet keeps the ticks, like Save apps.
   saveOnClose = false,
   selected = [],
   noneLabel,
@@ -90,7 +91,7 @@ export default function AppPickerSheet({
         <SheetRow
           label={noneLabel}
           onPress={() => onPick(null)}
-          right={selected.length === 0 ? <Text style={styles.check}>✓</Text> : null}
+          right={selected.length === 0 ? <Icon name="check" /> : null}
         />
       ) : null}
       <SheetList
@@ -111,17 +112,16 @@ export default function AppPickerSheet({
               name={item.appName}
               on={on}
               // Where the order matters, show it.
-              mark={max ? picked.indexOf(item.packageName) + 1 : '✓'}
+              mark={max ? picked.indexOf(item.packageName) + 1 : 0}
               multi={multi}
               onPress={onRow}
-              checkStyle={styles.check}
             />
           );
         }}
       />
       {multi ? (
         <PressScale onPress={() => onPick(picked)} accessibilityRole="button" style={styles.done}>
-          <Text style={styles.doneText}>Done{max ? `  ·  ${picked.length} of ${max}` : ''}</Text>
+          <Text style={styles.doneText}>Save apps{max ? ` (${picked.length} of ${max})` : ''}</Text>
         </PressScale>
       ) : null}
     </BottomSheet>
@@ -130,7 +130,7 @@ export default function AppPickerSheet({
 
 const styles = StyleSheet.create({
   search: {...field, marginTop: 12, marginBottom: 8},
-  check: {color: colors.gold, fontSize: 18},
+  order: {color: colors.gold, fontSize: 18},
   empty: {color: colors.dim, fontSize: 15, paddingVertical: 32, textAlign: 'center'},
   done: {...button, marginTop: 20},
   doneText: buttonText,

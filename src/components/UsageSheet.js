@@ -22,7 +22,7 @@ export default function UsageSheet({visible, apps, navigate, onClose}) {
 
   const rows = usage ? usageRows(usage, apps) : [];
   const total = rows.reduce((sum, r) => sum + r.ms, 0);
-  let subtitle = 'Checking…';
+  let subtitle = 'Checking';
   if (!allowed) subtitle = 'Needs usage access, the same permission blocking uses.';
   else if (usage) subtitle = rows.length ? `${duration(total)} in apps so far` : 'Nothing over a minute yet';
   return (

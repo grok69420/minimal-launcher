@@ -4,7 +4,7 @@ import {getPermissionStatus, isBlockingEnabled, startBlockerService} from './nat
 import {reportTo} from './report';
 
 export const BLOCKING_STATUS = {
-  checking: 'Checking blocking…',
+  checking: 'Checking blocking',
   missing: 'Blocking permissions missing',
   paused: 'Blocking paused',
   active: 'Blocking active',

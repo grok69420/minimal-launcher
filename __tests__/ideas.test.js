@@ -162,12 +162,12 @@ test('a new install starts with the guide, which blocks the picked apps', async 
   await mount(<App />);
   await flush();
   expect(tree.root.findAllByType(GuideScreen)).toHaveLength(1);
-  await press(tree, 'Start');
-  await press(tree, 'Continue');
+  await press(tree, 'Set up blocking');
+  await press(tree, 'Choose apps to block');
   expect(texts(tree)).toContain('Instagram');
-  await press(tree, 'Continue');
+  await press(tree, 'Set as home app');
   expect(api.setBlockedApps).toHaveBeenCalledWith(['com.instagram.android']);
-  await press(tree, 'Finish');
+  await press(tree, 'Finish setup');
   await flush();
   expect(tree.root.findAllByType(GuideScreen)).toHaveLength(0);
   expect(JSON.parse(api.setSetting.mock.calls.pop()[1]).guideDone).toBe(true);

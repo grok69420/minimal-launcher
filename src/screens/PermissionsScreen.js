@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
+import Icon from '../components/Icon';
 import PressScale from '../components/PressScale';
 import ScreenHeader from '../components/ScreenHeader';
 import AppPickerSheet from '../components/AppPickerSheet';
@@ -130,7 +131,7 @@ export function PermissionCard({permission: p, granted, onGrant}) {
           style={styles.grantedPill}
           accessible
           accessibilityLabel={`${p.title} granted`}>
-          <Text style={styles.grantedText} allowFontScaling={false}>✓</Text>
+          <Icon name="check" size={20} />
         </View>
       ) : (
         <PressScale
@@ -214,7 +215,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
             </PressScale>
           ) : null}
           {loading || launching ? (
-            <Text style={styles.testMessage} accessibilityLiveRegion="polite">Preparing the blocking check…</Text>
+            <Text style={styles.testMessage} accessibilityLiveRegion="polite">Preparing the blocking check</Text>
           ) : null}
           {testStep === 'confirm' ? (
             <View style={styles.testCard}>
@@ -222,10 +223,10 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
               <Text style={styles.cardDesc}>Choose what you saw after opening the app.</Text>
               <View style={styles.testActions}>
                 <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('passed')}>
-                  <Text style={styles.grantBtnText}>Yes</Text>
+                  <Text style={styles.grantBtnText}>I saw it</Text>
                 </PressScale>
                 <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('missed')}>
-                  <Text style={styles.grantBtnText}>No</Text>
+                  <Text style={styles.grantBtnText}>It did not show</Text>
                 </PressScale>
               </View>
             </View>
@@ -270,7 +271,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: colors.bg},
   scroll: {paddingHorizontal: GUTTER, paddingBottom: 48},
-  statusText: {color: colors.gold, fontSize: 17, marginBottom: 20},
+  statusText: {color: colors.gold, fontSize: 16, marginBottom: 20},
   statusBanner: {backgroundColor: colors.gold, borderRadius: radius.md, padding: 18, marginBottom: 20},
   statusWarn: {color: colors.onGold, fontWeight: '600', marginBottom: 0},
   card: {flexDirection: 'row', alignItems: 'center', paddingVertical: 18},
@@ -279,7 +280,7 @@ const styles = StyleSheet.create({
   testActions: {flexDirection: 'row', gap: 12, marginTop: 16},
   cardBody: {flex: 1, marginRight: 20},
   cardTitleRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
-  cardTitle: {color: colors.text, fontSize: 17, flexShrink: 1, marginRight: 10},
+  cardTitle: {color: colors.text, fontSize: 16, flexShrink: 1, marginRight: 10},
   requiredTag: {color: colors.gold, fontSize: 13},
   cardDesc: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 6},
   grantBtn: {
@@ -292,6 +293,5 @@ const styles = StyleSheet.create({
   },
   grantBtnText: {color: colors.onGold, fontSize: 15, fontWeight: '600'},
   grantedPill: {width: 32, height: 32, alignItems: 'center', justifyContent: 'center'},
-  grantedText: {color: colors.gold, fontSize: 20},
   footnote: {color: colors.dim, fontSize: 13, marginTop: 20, lineHeight: 19},
 });

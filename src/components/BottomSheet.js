@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   scroll: {flexGrow: 0, flexShrink: 1},
-  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 30},
+  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 28},
   titleShort: {fontSize: 22},
   subtitle: {color: colors.dim, fontSize: 15, lineHeight: 21, marginTop: 8, marginBottom: 12},
   row: {
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 16,
   },
-  rowLabel: {color: colors.text, fontSize: 17, flex: 1, paddingVertical: 8},
+  rowLabel: {color: colors.text, fontSize: 16, flex: 1, paddingVertical: 8},
   track: {
     width: 48,
     height: 28,

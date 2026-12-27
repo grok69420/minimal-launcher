@@ -97,6 +97,6 @@ test('the guided check only offers blocked personal apps and records the answer 
   await act(async () => picker.props.onPick('app.a'));
   expect(launchApp).toHaveBeenCalledWith('app.a');
   expect(texts()).toContain('Did you see the block screen?');
-  await act(async () => button('Yes').props.onPress());
+  await act(async () => button('I saw it').props.onPress());
   expect(texts()).toContain('You saw the block screen. The check passed.');
 });

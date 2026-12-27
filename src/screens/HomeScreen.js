@@ -7,6 +7,7 @@ import {
   AppState,
   useWindowDimensions,
 } from 'react-native';
+import Icon from '../components/Icon';
 import PressScale from '../components/PressScale';
 import {launchApp, openDefault, lockScreen} from '../utils/nativeApi';
 import {knownApps, knownBlocked, loadApps, loadBlocked} from '../utils/appList';
@@ -310,7 +311,7 @@ export default function HomeScreen({
           {warnAction}
         </Text>
       </View>
-      <Text style={styles.warnArrow}>›</Text>
+      <Icon name="right" />
     </PressScale>
   ) : null;
 
@@ -455,7 +456,6 @@ const styles = StyleSheet.create({
   warnBody: {flex: 1},
   warnTitle: {color: colors.text, fontSize: 16},
   warnText: {color: colors.gold, fontSize: 14, marginTop: 2},
-  warnArrow: {color: colors.gold, fontSize: 28, lineHeight: 30},
   spacer: {flex: 1},
   columns: {flex: 1, flexDirection: 'row', gap: 32},
   column: {flex: 1, justifyContent: 'flex-end'},
