@@ -329,7 +329,7 @@ fun statusColor(s: String): Color {
         t.startsWith("good law") || "kept control" in t || "survived" in t || "won" in t || "in place" in t -> Ice.Mint
         "ongoing" in t || "pending" in t || "narrow" in t || "partly" in t || "rework" in t -> Ice.Amber
         "closed" in t || "abolished" in t || "overrul" in t || "supersed" in t || "ousted" in t || "lost" in t || "collapsed" in t || "bankrupt" in t -> Ice.Coral
-        else -> Ice.Aurora
+        else -> Ice.Mist
     }
 }
 

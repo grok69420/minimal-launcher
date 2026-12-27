@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.abhi.startuplaw.AppViewModel
 import com.abhi.startuplaw.BuildConfig
+import com.abhi.startuplaw.data.Freshness
 import com.abhi.startuplaw.data.Hit
 import com.abhi.startuplaw.data.Kind
 import com.abhi.startuplaw.data.StatusKind
@@ -78,8 +79,9 @@ import com.abhi.startuplaw.ui.components.Screen
 import com.abhi.startuplaw.ui.components.SourceLinks
 import com.abhi.startuplaw.ui.components.openExternal
 import com.abhi.startuplaw.ui.theme.Ice
-import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 @Composable
 fun UpdatesScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -> Unit) {
@@ -87,14 +89,14 @@ fun UpdatesScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: ()
     val seenAtOpen = remember { prog.seen }
     // Mark as seen when leaving, so "new" badges stay visible while you read.
     DisposableEffect(Unit) { onDispose { vm.markUpdatesSeen(lib.latestUpdateDate) } }
-    Screen(title = "Updates", hud = "Checked ${lib.meta.lastChecked}", onBack = back) {
+    Screen(title = "Updates", hud = "Checked ${Freshness.day(lib.meta.lastChecked)}", onBack = back) {
         items(lib.updatesSorted, key = { it.id }, contentType = { "update" }) { u ->
             val fresh = u.date > seenAtOpen
             FrostCard(Modifier.fillMaxWidth().testTag("update_${u.id}"), accent = if (fresh) Ice.Amber else null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Hud(u.date, color = if (fresh) Ice.Amber else Ice.Dim, style = MaterialTheme.typography.labelSmall)
+                    Hud(Freshness.day(u.date), color = if (fresh) Ice.Amber else Ice.Dim, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.width(8.dp))
-                    Hud(u.kind, color = Ice.Aurora, style = MaterialTheme.typography.labelSmall)
+                    Hud(u.kind, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.weight(1f))
                     if (fresh) Pill("New", Ice.Amber, filled = true)
                 }
@@ -148,7 +150,7 @@ private fun HitCard(lib: Library, h: Hit, go: (String) -> Unit, modifier: Modifi
         if (t != null && lookup != null) lookup.open(t.term, t, "") else go(routeFor(h.kind, h.id))
     }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Hud(h.kind.label, color = Ice.Aurora, style = MaterialTheme.typography.labelSmall)
+            Hud(h.kind.label, color = Ice.Mist, style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.width(8.dp))
             Hud(lib.moduleTitle(h.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
         }
@@ -196,8 +198,8 @@ fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () 
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        FilterPill("Pending cases", pendingOnly, { pendingOnly = !pendingOnly }, color = Ice.Amber)
-                        FilterPill("Since 2020", recent, { recent = !recent }, color = Ice.Aurora)
+                        FilterPill("Pending cases", pendingOnly, { pendingOnly = !pendingOnly })
+                        FilterPill("Since 2020", recent, { recent = !recent })
                     }
                 }
             }
@@ -239,8 +241,8 @@ fun TutorScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -
         }
         if (answer != null) {
             item(key = "claude") {
-                FrostCard(Modifier.fillMaxWidth(), accent = Ice.Aurora) {
-                    Hud("Explain it with Claude", color = Ice.Aurora)
+                FrostCard(Modifier.fillMaxWidth()) {
+                    Hud("Explain it with Claude")
                     Spacer(Modifier.height(6.dp))
                     Text(
                         if (online) "Opens Claude with your question and these ${answer.notes.size} notes, explained simply."
@@ -248,7 +250,7 @@ fun TutorScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -
                         style = MaterialTheme.typography.bodyMedium, color = Ice.Mist,
                     )
                     Spacer(Modifier.height(12.dp))
-                    IceButton("Ask Claude", onClick = { openExternal(ctx, Study.claudeUrl(answer.prompt)) }, enabled = online, color = Ice.Aurora, modifier = Modifier.fillMaxWidth().testTag("tutor_claude"))
+                    IceButton("Ask Claude", onClick = { openExternal(ctx, Study.claudeUrl(answer.prompt)) }, enabled = online, primary = false, modifier = Modifier.fillMaxWidth().testTag("tutor_claude"))
                 }
             }
             item(key = "nh") { Hud(if (answer.notes.isEmpty()) "Not covered in the library notes" else "From the library · ${answer.notes.size} notes", color = Ice.Dim) }
@@ -263,7 +265,9 @@ fun AboutScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
     val online by vm.online.collectAsStateWithLifecycle()
     val up by vm.update.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf(false) }
-    val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+    // The same date style as everywhere else, with the time the way this phone shows it.
+    val ctx = LocalContext.current
+    val fmt = remember { SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx)) "d MMM yyyy, HH:mm" else "d MMM yyyy, h:mm a", Locale.ENGLISH) }
     Screen(title = "Sync & app", hud = "Offline-first · signed updates", onBack = back) {
         item(key = "net") {
             FrostCard(Modifier.fillMaxWidth(), accent = if (online) Ice.Mint else Ice.Amber) {
@@ -273,7 +277,7 @@ fun AboutScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
                     Hud(if (online) "Online" else "Offline, using the copy on this phone", color = if (online) Ice.Mint else Ice.Amber)
                 }
                 Spacer(Modifier.height(10.dp))
-                Row { Text("Library checked for new law", Modifier.weight(1f), color = Ice.Mist); Text(lib.meta.lastChecked, color = Ice.Frost) }
+                Row { Text("Library checked for new law", Modifier.weight(1f), color = Ice.Mist); Text(Freshness.day(lib.meta.lastChecked), color = Ice.Frost) }
                 Row { Text("Copy in use", Modifier.weight(1f), color = Ice.Mist); Text(when (c.source) { Source.Bundled -> "Built into app"; Source.Saved -> "Downloaded earlier"; Source.Synced -> "Just downloaded" }, color = Ice.Frost) }
                 Row { Text("Last sync", Modifier.weight(1f), color = Ice.Mist); Text(if (c.lastSyncAt == 0L) "Never" else fmt.format(Date(c.lastSyncAt)), color = Ice.Frost) }
                 if (c.lastResult.isNotBlank()) Text(c.lastResult, style = MaterialTheme.typography.bodyMedium, color = Ice.Dim, modifier = Modifier.padding(top = 6.dp))

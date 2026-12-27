@@ -1,7 +1,6 @@
 package com.abhi.startuplaw.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,7 +62,6 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
     val m = lib.moduleById[id]
     val lessons = lib.lessonsByModule[id].orEmpty()
     val cases = lib.casesSorted.filter { it.module == id }
-    val color = Ice.volume[((m?.order ?: 1) - 1).mod(Ice.volume.size)]
     Screen(title = m?.title ?: "Volume", hud = "Vol. ${m?.vol.orEmpty()} · ${lessons.size} lessons", onBack = back) {
         if (m == null) { item { EmptyNote("This volume is no longer in the library.") }; return@Screen }
         item(key = "head") {
@@ -71,10 +69,10 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
         }
         itemsIndexed(lessons, key = { _, l -> l.id }, contentType = { _, _ -> "lesson" }) { i, l ->
             val done = l.id in prog.lessons
-            FrostCard(Modifier.fillMaxWidth().testTag("lesson_${l.id}"), onClick = { go("lesson/${l.id}") }, accent = if (done) color else null) {
+            FrostCard(Modifier.fillMaxWidth().testTag("lesson_${l.id}"), onClick = { go("lesson/${l.id}") }, accent = if (done) Ice.Mint else null) {
                 Row(verticalAlignment = Alignment.Top) {
                     Box(
-                        Modifier.size(30.dp).clip(CircleShape).background(if (done) color else Ice.Glass).border(1.dp, if (done) color else Ice.Edge, CircleShape),
+                        Modifier.size(30.dp).clip(CircleShape).background(if (done) Ice.Mint else Ice.Glass),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (done) Icon(Glyph.Check, Ice.OnCyan, 16.dp) else Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = Ice.Mist)
@@ -115,7 +113,6 @@ fun LessonScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
     val m = l?.let { lib.moduleById[it.module] }
     val siblings = l?.let { lib.lessonsByModule[it.module] }.orEmpty()
     val pos = siblings.indexOfFirst { it.id == id }
-    val color = Ice.volume[((m?.order ?: 1) - 1).mod(Ice.volume.size)]
     val related = l?.let { lesson -> lib.casesSorted.filter { it.module == lesson.module && lesson.body.any { p -> p.contains(caseKey(it.name)) } } }.orEmpty()
 
     Screen(title = m?.title ?: "Lesson", hud = "Vol. ${m?.vol.orEmpty()} · Lesson ${pos + 1} of ${siblings.size}", onBack = back) {
@@ -139,20 +136,20 @@ fun LessonScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
         item(key = "detailhead") { Hud(if (l.plain.isNotBlank()) "The detail" else l.summary, color = Ice.Dim) }
         item(key = "body") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (l.plain.isNotBlank()) LawText(l.summary, MaterialTheme.typography.titleMedium, color.copy(alpha = 0.95f))
+                if (l.plain.isNotBlank()) LawText(l.summary, MaterialTheme.typography.titleMedium, Ice.Frost)
                 l.body.forEach { LawText(it, MaterialTheme.typography.bodyLarge, Ice.Frost.copy(alpha = 0.92f)) }
             }
         }
         if (l.keyPoints.isNotEmpty()) item(key = "kp") {
-            FrostCard(Modifier.fillMaxWidth(), accent = color) {
-                Hud("Remember", color = color)
+            FrostCard(Modifier.fillMaxWidth()) {
+                Hud("Remember")
                 Spacer(Modifier.height(6.dp))
-                l.keyPoints.forEachIndexed { i, k -> Bullet(k, color, Modifier.testTag("kp_$i")) }
+                l.keyPoints.forEachIndexed { i, k -> Bullet(k, modifier = Modifier.testTag("kp_$i")) }
             }
         }
         if (related.isNotEmpty()) item(key = "rel") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                related.forEach { c -> IceButton("Case: " + c.name.substringBefore(" v ").take(24), onClick = { go("case/${c.id}") }, primary = false, color = Ice.Aurora) }
+                related.forEach { c -> IceButton("Case: " + c.name.substringBefore(" v ").take(24), onClick = { go("case/${c.id}") }, primary = false) }
             }
         }
         item(key = "src") {
@@ -167,7 +164,7 @@ fun LessonScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
                 IceButton(
                     if (done) "Learned, tap to undo" else "Mark as learned",
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); vm.toggleLesson(l.id) },
-                    modifier = Modifier.fillMaxWidth().testTag("mark_learned"), primary = !done, color = color, icon = if (done) Glyph.Check else null,
+                    modifier = Modifier.fillMaxWidth().testTag("mark_learned"), primary = !done, color = if (done) Ice.Mint else Ice.Cyan, icon = if (done) Glyph.Check else null,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (pos > 0) IceButton("Previous", onClick = { openSibling(siblings[pos - 1].id) }, modifier = Modifier.weight(1f), primary = false, icon = Glyph.Back)

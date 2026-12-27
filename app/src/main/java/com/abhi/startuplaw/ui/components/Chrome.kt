@@ -53,8 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.abhi.startuplaw.ui.theme.Ice
 import com.abhi.startuplaw.ui.theme.LocalReducedMotion
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 /** Night-ice backdrop: deep gradient, a cold glow, and slow drifting ice motes. */
@@ -72,7 +70,7 @@ fun IceBackground(particles: Boolean = false, content: @Composable BoxScope.() -
                 radius = size.width * 0.9f, center = Offset(size.width * 0.85f, -size.height * 0.02f),
             )
             drawCircle(
-                Brush.radialGradient(listOf(Ice.Aurora.copy(alpha = 0.07f), Color.Transparent), center = Offset(0f, size.height * 0.55f), radius = size.width * 0.8f),
+                Brush.radialGradient(listOf(Ice.CyanDeep.copy(alpha = 0.07f), Color.Transparent), center = Offset(0f, size.height * 0.55f), radius = size.width * 0.8f),
                 radius = size.width * 0.8f, center = Offset(0f, size.height * 0.55f),
             )
         }
@@ -162,7 +160,7 @@ fun TopBar(title: String, hud: String, onBack: (() -> Unit)?, actions: @Composab
 }
 
 /** Hand-drawn line glyphs (no icon font needed, crisp at any size). */
-enum class Glyph { Back, Library, Cases, Playbook, Practice, Map, Search, Sync, Check, Close, Open, Chevron, Spark, Info }
+enum class Glyph { Back, Library, Cases, Playbook, Practice, Map, Search, Sync, Check, Close, Open, Chevron, Glossary, Gap, News, Tutor, Info }
 
 @Composable
 fun Icon(g: Glyph, color: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
@@ -216,12 +214,26 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawPath(p(0.66f to 0.1f, 0.8f to 0.28f, 0.6f to 0.36f), c, style = s)
         }
         Glyph.Check -> drawPath(p(0.18f to 0.52f, 0.42f to 0.76f, 0.84f to 0.26f), c, style = s)
-        Glyph.Spark -> { // six-point ice crystal
-            for (i in 0 until 3) {
-                val a = PI.toFloat() / 3f * i + PI.toFloat() / 2f
-                drawLine(c, Offset(w / 2 + cos(a) * w * 0.4f, h / 2 + sin(a) * h * 0.4f), Offset(w / 2 - cos(a) * w * 0.4f, h / 2 - sin(a) * h * 0.4f), w * 0.08f, StrokeCap.Round)
-            }
+        Glyph.Glossary -> { // open book
+            drawPath(p(0.5f to 0.28f, 0.34f to 0.2f, 0.1f to 0.2f, 0.1f to 0.76f, 0.34f to 0.76f, 0.5f to 0.84f, 0.66f to 0.76f, 0.9f to 0.76f, 0.9f to 0.2f, 0.66f to 0.2f, close = true), c, style = s)
+            drawPath(p(0.5f to 0.28f, 0.5f to 0.84f), c, style = s)
         }
+        Glyph.Gap -> { // a fence with a way through
+            drawPath(p(0.1f to 0.18f, 0.1f to 0.82f), c, style = s)
+            drawPath(p(0.32f to 0.18f, 0.32f to 0.82f), c, style = s)
+            drawPath(p(0.68f to 0.18f, 0.68f to 0.82f), c, style = s)
+            drawPath(p(0.9f to 0.18f, 0.9f to 0.82f), c, style = s)
+            drawPath(p(0.1f to 0.38f, 0.32f to 0.38f), c, style = s)
+            drawPath(p(0.68f to 0.38f, 0.9f to 0.38f), c, style = s)
+        }
+        Glyph.News -> { // a page of short items
+            drawPath(p(0.18f to 0.12f, 0.82f to 0.12f, 0.82f to 0.88f, 0.18f to 0.88f, close = true), c, style = s)
+            drawPath(p(0.34f to 0.34f, 0.66f to 0.34f), c, style = s)
+            drawPath(p(0.34f to 0.5f, 0.66f to 0.5f), c, style = s)
+            drawPath(p(0.34f to 0.66f, 0.54f to 0.66f), c, style = s)
+        }
+        Glyph.Tutor -> // a speech bubble
+            drawPath(p(0.12f to 0.16f, 0.88f to 0.16f, 0.88f to 0.68f, 0.46f to 0.68f, 0.26f to 0.88f, 0.26f to 0.68f, 0.12f to 0.68f, close = true), c, style = s)
         Glyph.Info -> {
             drawCircle(c, w * 0.4f, Offset(w / 2, h / 2), style = s)
             drawPath(p(0.5f to 0.46f, 0.5f to 0.72f), c, style = s)

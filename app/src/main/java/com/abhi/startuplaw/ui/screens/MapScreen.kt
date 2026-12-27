@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -64,16 +63,19 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 data class Leaf(val id: String, val title: String, val on: Boolean, val route: String)
-data class Branch(val id: String, val title: String, val vol: String, val color: Color, val route: String, val leaves: List<Leaf>, val small: Boolean = false)
+data class Branch(val id: String, val title: String, val vol: String, val route: String, val leaves: List<Leaf>, val small: Boolean = false) {
+    val done = leaves.count { it.on }
+    val color get() = Ice.progress(done, leaves.size)
+}
 
 fun branches(lib: Library, p: Progress): List<Branch> = buildList {
-    lib.modulesSorted.forEachIndexed { i, m ->
-        add(Branch(m.id, m.title, m.vol, Ice.volume[i % Ice.volume.size], "volume/${m.id}",
+    lib.modulesSorted.forEach { m ->
+        add(Branch(m.id, m.title, m.vol, "volume/${m.id}",
             lib.lessonsByModule[m.id].orEmpty().map { Leaf(it.id, it.title, it.id in p.lessons, "lesson/${it.id}") }))
     }
-    if (lib.stories.isNotEmpty()) add(Branch("_stories", "Founder stories", "", Ice.Amber, "playbook",
+    if (lib.stories.isNotEmpty()) add(Branch("_stories", "Founder stories", "", "playbook",
         lib.storiesSorted.map { Leaf(it.id, it.short.ifBlank { it.name }, it.id in p.stories, "story/${it.id}") }))
-    if (lib.quiz.isNotEmpty()) add(Branch("_quiz", "Quiz answered right", "", Ice.Mint, "practice",
+    if (lib.quiz.isNotEmpty()) add(Branch("_quiz", "Quiz answered right", "", "practice",
         lib.quiz.map { Leaf(it.id, "Q" + it.id.filter(Char::isDigit), p.quiz[it.id] == 1, "practice") }, small = true))
 }
 
@@ -116,8 +118,6 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go(l.route) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.width(4.dp).height(30.dp).clip(RoundedCornerShape(2.dp)).background(b.color))
-                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Hud(b.title, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                             Text(l.title, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -129,25 +129,23 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
             FrostCard(Modifier.fillMaxWidth(), accent = Ice.Mint) { Text("Everything done. New items light up here as the library updates.", color = Ice.Frost) }
         }
         items(bs, key = { "b-" + it.id }, contentType = { "volume" }) { b ->
-            val d = b.leaves.count { it.on }
-            FrostCard(Modifier.fillMaxWidth().testTag("branch_${b.id}"), accent = b.color.copy(alpha = 0.6f)) {
+            FrostCard(Modifier.fillMaxWidth().testTag("branch_${b.id}"), accent = if (b.done > 0) b.color else null) {
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { go(b.route) }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        if (b.vol.isNotBlank()) Hud("Vol. ${b.vol}", color = b.color, style = MaterialTheme.typography.labelSmall)
+                        if (b.vol.isNotBlank()) Hud("Vol. ${b.vol}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                         Text(b.title, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
                     }
-                    Hud("$d/${b.leaves.size}", color = b.color)
+                    Hud("${b.done}/${b.leaves.size}", color = if (b.done > 0) b.color else Ice.Dim)
                 }
                 Spacer(Modifier.height(8.dp))
-                Bar(if (b.leaves.isEmpty()) 0f else d / b.leaves.size.toFloat(), b.color)
+                Bar(if (b.leaves.isEmpty()) 0f else b.done / b.leaves.size.toFloat(), b.color)
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     b.leaves.forEach { l ->
                         val shape = RoundedCornerShape(50)
                         Box(
                             Modifier.clip(shape)
-                                .background(if (l.on) b.color.copy(alpha = 0.18f) else Color.Transparent)
-                                .border(1.dp, if (l.on) b.color else Ice.Edge, shape)
+                                .background(if (l.on) Ice.Mint.copy(alpha = 0.18f) else Ice.Glass)
                                 .then(if (b.small) Modifier else Modifier.clickable(role = Role.Button) { go(l.route) })
                                 .semantics { contentDescription = l.title + if (l.on) ", done" else ", not yet" }
                                 .padding(horizontal = 10.dp, vertical = if (b.small) 4.dp else 8.dp),

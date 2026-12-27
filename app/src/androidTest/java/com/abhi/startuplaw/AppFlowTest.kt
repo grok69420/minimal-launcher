@@ -2,10 +2,8 @@ package com.abhi.startuplaw
 
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -13,7 +11,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performSemanticsAction
@@ -48,7 +45,10 @@ class AppFlowTest {
         rule.waitForIdle()
         Thread.sleep(250)
         rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        // What the screen shows, read from the system. Asking Compose for the picture (captureToImage) makes it
+        // draw again on the main thread while this thread may still be applying changes, which now and then
+        // stopped the test with "Detected multithreaded access".
+        val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: error("No screenshot for $name")
         File(shots, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -76,6 +76,7 @@ class AppFlowTest {
     @Test
     fun everyScreenWorks() {
         waitTag("open_search", 30_000)
+        Thread.sleep(1500) // the first frame takes a moment to reach the screen
         shot("01-home")
 
         // Start here: the first lesson of Volume 0 from the Continue card
