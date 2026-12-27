@@ -1,5 +1,6 @@
 import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
+import Icon from './Icon';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
 import {getShortcuts, startShortcut} from '../utils/nativeApi';
@@ -103,7 +104,7 @@ export default function AppSheet({
               onPress={() => saveName(name)}
               accessibilityRole="button"
               style={styles.save}>
-              <Text style={styles.saveText}>Save</Text>
+              <Text style={styles.saveText}>Save name</Text>
             </PressScale>
           </View>
         ) : (
@@ -203,7 +204,7 @@ export default function AppSheet({
                 onRuleChange('daily', minutes);
               }}
               accessibilityState={{selected: minutes === limit}}
-              right={minutes === limit ? <Text style={styles.value}>✓</Text> : null}
+              right={minutes === limit ? <Icon name="check" /> : null}
             />
           ))
         : null}

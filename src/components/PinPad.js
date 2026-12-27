@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   wrapWide: {flexDirection: 'row', justifyContent: 'center', gap: 32},
   head: {alignItems: 'center', paddingHorizontal: 28},
   headWide: {flexShrink: 1, maxWidth: 320},
-  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 32, textAlign: 'center'},
+  title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 28, textAlign: 'center'},
   subtitle: {color: colors.dim, fontSize: 15, lineHeight: 21, marginTop: 10, textAlign: 'center'},
   dots: {flexDirection: 'row', marginTop: 36},
   dot: {

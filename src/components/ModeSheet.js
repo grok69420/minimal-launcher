@@ -1,5 +1,6 @@
 import React from 'react';
 import {View, Text, StyleSheet} from 'react-native';
+import Icon from './Icon';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
 import {MODES, MODE_ORDER, DEFAULT_SCHEDULE, timeOfDay, timeText} from '../utils/modes';
@@ -58,7 +59,7 @@ export default function ModeSheet({
                   {key === scheduled ? ' · now by schedule' : ''}
                 </Text>
               </View>
-              {selected ? <Text style={styles.check}>✓</Text> : null}
+              {selected ? <Icon name="check" /> : null}
             </PressScale>
           );
         })}
@@ -103,7 +104,6 @@ const styles = StyleSheet.create({
   name: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 22},
   nameOn: {color: colors.gold},
   schedule: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 2},
-  check: {color: colors.gold, fontSize: 18},
   timer: {marginTop: 28},
   timerTitle: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 22, marginBottom: 4},
 });

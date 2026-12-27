@@ -242,13 +242,13 @@ class ScreenTourTest {
 
         home(); tap("Settings"); expect("Blocklist"); shoot("settings")
         if (tap("Setup guide", scroll = true)) {
-            expect("Start"); shoot("guide_1"); tap("Start")
-            expect("Continue"); expect("Skip setup"); shoot("guide_2"); tap("Continue")
+            expect("Set up blocking"); shoot("guide_1"); tap("Set up blocking")
+            expect("Choose apps to block"); expect("Skip setup"); shoot("guide_2"); tap("Choose apps to block")
             // The buttons below stay put, so scroll from above them.
-            if (tap("Choose apps", scroll = true, from = 0.55)) { shoot("guide_pick"); tap("Done") }
+            if (tap("Choose apps", scroll = true, from = 0.55)) { shoot("guide_pick"); tap("Save apps") }
             shoot("guide_3"); back()
-            expect("Let it block"); tap("Continue"); tap("Continue")
-            expect("Finish"); shoot("guide_4"); tap("Finish")
+            expect("Let it block"); tap("Choose apps to block"); tap("Set as home app")
+            expect("Finish setup"); shoot("guide_4"); tap("Finish setup")
             expect("Blocklist")
         }
         openSettings("Distractions"); shoot("settings_distractions")
@@ -263,7 +263,7 @@ class ScreenTourTest {
         home(); tap("All apps"); expect("Search apps"); shoot("apps")
         if (tap("Options for")) {
             shoot("app_sheet")
-            if (tap("Rename", scroll = true)) { aboveKeyboard("New name"); aboveKeyboard("Save"); shoot("app_rename"); back() }
+            if (tap("Rename", scroll = true)) { aboveKeyboard("New name"); aboveKeyboard("Save name"); shoot("app_rename"); back() }
             back()
         }
         home(); tap("All apps")
@@ -271,10 +271,10 @@ class ScreenTourTest {
 
         openSettings("Home screen"); expect("Home screen apps"); shoot("settings_home")
         if (tap("Hidden apps", scroll = true)) {
-            shoot("picker"); expect("Done")
+            shoot("picker"); expect("Save apps")
             // Scrolling back up inside the list must not close the sheet.
             swipe(0.8, 0.55); swipe(0.8, 0.55); swipe(0.6, 0.75)
-            expect("Done"); shoot("picker_scrolled")
+            expect("Save apps"); shoot("picker_scrolled")
             back()
         }
         openSettings("Blocking"); shoot("settings_blocking")
@@ -316,7 +316,7 @@ class ScreenTourTest {
                 expect("Return Home")
             } else problems.add("block screen did not show")
             home(); tap("Settings"); tap("Permissions and setup", scroll = true)
-            expect("Did you see"); shoot("permissions_check"); tap("Yes", scroll = true)
+            expect("Did you see"); shoot("permissions_check"); tap("I saw it", scroll = true)
         }
 
         // The pause screen shown before an app with a delay rule opens.

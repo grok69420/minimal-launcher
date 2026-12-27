@@ -38,7 +38,7 @@ export default function FolderSheet({folder: current, onRename, onToggleBlock, o
             onSubmitEditing={save}
           />
           <PressScale onPress={save} accessibilityRole="button" style={styles.save}>
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={styles.saveText}>Save name</Text>
           </PressScale>
         </View>
       ) : (

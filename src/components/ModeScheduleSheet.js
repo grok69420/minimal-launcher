@@ -134,7 +134,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = fals
         ));
       }} />
       <PressScale onPress={save} disabled={saving} accessibilityRole="button" style={styles.save}>
-        <Text style={styles.saveText}>{saving ? 'Saving schedule…' : 'Save schedule'}</Text>
+        <Text style={styles.saveText}>{saving ? 'Saving schedule' : 'Save schedule'}</Text>
       </PressScale>
     </BottomSheet>
   );
