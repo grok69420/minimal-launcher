@@ -227,12 +227,9 @@ def _models(preset):
 
 # ---------------------------------------------------------------- small helpers
 def _dur(sec):
-    sec = int(sec)
-    if sec < 90:
-        return "1 min"
-    if sec < 3600:
-        return f"{round(sec / 60)} min"
-    return f"{sec // 3600} h {round(sec % 3600 / 60)} min"
+    """A rough length of time, in whole minutes: 1 min, 5 min, 2 h, 2 h 5 min."""
+    h, m = divmod(max(1, round(sec / 60)), 60)
+    return " ".join([f"{h} h"] * (h > 0) + [f"{m} min"] * (m > 0))
 
 
 def _mmss(sec):
@@ -240,8 +237,11 @@ def _mmss(sec):
 
 
 def _took(sec):
-    sec = int(round(sec))
-    return f"{sec // 60} min {sec % 60} s" if sec >= 60 else f"{sec} s"
+    """An exact length of time: 45 s, 5 min, 5 min 30 s, 1 h 5 min."""
+    m, s = divmod(int(round(sec)), 60)
+    h, m = divmod(m, 60)
+    parts = [f"{n} {u}" for n, u in ((h, "h"), (m, "min"), (s, "s")) if n]
+    return " ".join(parts) or "0 s"
 
 
 def _progress_to(progress):
@@ -477,7 +477,7 @@ def on_video_uploaded(path):
         return ("This file could not be read as a video. Please choose another file.",
                 gr.update(value=None, visible=False))
     _prescan(path)  # start the scan now: it is ready sooner after you press Choose the people
-    info = (f"**Video ready:** {os.path.basename(path)} · {_mmss(dur)} · {w}×{h} · "
+    info = (f"**Video ready:** {os.path.basename(path)} · {_took(dur)} · {w}×{h} · "
             f"{rp.fps_float(fps):.0f} fps · {codec or 'video'} · "
             f"{'with sound' if has_audio else 'no sound'}. Press **Choose the people**.")
     if img is None:
@@ -744,7 +744,7 @@ def on_start(st):
     except OSError:
         disp = out
     st["_fixes"] = []
-    yield [st, disp, gr.update(value=out), gr.update(value=chk), _done_text(st), "", None] + \
+    yield [st, disp, gr.update(value=out, variant="primary"), gr.update(value=chk), _done_text(st), "", None] + \
         show(4) + [gr.update(visible=False), "", gr.update(interactive=False)]
 
 
@@ -801,7 +801,7 @@ def _out_frame(st, i, mark=None):
 def on_perfect(st):
     _need(st)
     rp.log_feedback(st, fb_dir(), "perfect")
-    return "Thanks, noted.", gr.update(visible=False)
+    return "Thanks, noted.", gr.update(visible=False), gr.update(variant="primary")
 
 
 def on_fix_open(st):
@@ -809,7 +809,8 @@ def on_fix_open(st):
     left = sorted(g for r in (st.get("selfcheck") or {}).values() for g in r.get("left", []))
     i = left[0] if left else 0
     return (gr.update(visible=True), _out_frame(st, i),
-            gr.update(maximum=st["n"] - 1, value=i), "")
+            gr.update(maximum=st["n"] - 1, value=i), "",
+            gr.update(variant="secondary"))  # Redo is the main button while fixing
 
 
 def on_fb_slide(st, i):
@@ -863,7 +864,7 @@ with gr.Blocks(title="Keep One Person") as demo:
             gr.Markdown("### Continue an unfinished video")
             with gr.Row():
                 resume_dd = gr.Dropdown(show_label=False, choices=[], scale=4)
-                resume_btn = gr.Button("Continue this video", variant="primary", scale=1)
+                resume_btn = gr.Button("Continue this video", scale=1)
         gr.Markdown("### Step 1 · Your video", elem_classes="step-head")
         mode_in = gr.Radio(MODES, value=MODES[0], show_label=False)
         with gr.Group(visible=False) as drive_box:
@@ -932,7 +933,7 @@ with gr.Blocks(title="Keep One Person") as demo:
         gr.Markdown("### Is it right?", elem_classes="step-head")
         with gr.Row():
             ok_btn = gr.Button("The video is right")
-            fix_btn = gr.Button("Fix something", variant="primary")
+            fix_btn = gr.Button("Fix something")
         thanks_md = gr.Markdown()
         with gr.Column(visible=False) as fb_box:
             gr.Markdown("**1.** Move the slider to the problem. **2.** Choose what is wrong. "
@@ -978,8 +979,8 @@ with gr.Blocks(title="Keep One Person") as demo:
     resume_btn.click(on_continue, [resume_dd],
                      [state, view, frame_sl, head1, note1, next2] + steps).then(
         on_maybe_start, [state], run_outs)
-    ok_btn.click(on_perfect, [state], [thanks_md, fb_box])
-    fix_btn.click(on_fix_open, [state], [fb_box, fb_view, fb_sl, thanks_md])
+    ok_btn.click(on_perfect, [state], [thanks_md, fb_box, dl_btn])
+    fix_btn.click(on_fix_open, [state], [fb_box, fb_view, fb_sl, thanks_md, dl_btn])
     fb_sl.release(on_fb_slide, [state, fb_sl], [fb_view])
     fb_view.select(on_fb_click, [state, fb_sl, fb_kind, fb_note],
                    [state, fb_view, fb_list, redo_btn, fb_note])
