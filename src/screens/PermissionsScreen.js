@@ -103,10 +103,10 @@ export function UnlockHelp() {
       <Text style={styles.cardDesc}>3. Come back here and tap Grant again. Updates keep it unlocked.</Text>
       <View style={styles.testActions}>
         <PressScale
-          style={styles.grantBtn}
+          style={styles.plainBtn}
           accessibilityRole="button"
           onPress={() => openAppInfo().catch(reportTo('permissions.appInfo'))}>
-          <Text style={styles.grantBtnText}>Open App info</Text>
+          <Text style={styles.plainBtnText}>Open App info</Text>
         </PressScale>
       </View>
     </View>
@@ -114,7 +114,8 @@ export function UnlockHelp() {
 }
 
 // One permission with its Grant button; the first-run guide shows them too.
-export function PermissionCard({permission: p, granted, onGrant}) {
+// Only the one to do next has a filled button (main).
+export function PermissionCard({permission: p, granted, onGrant, main = false}) {
   return (
     <View style={styles.card}>
       <View style={styles.cardBody}>
@@ -135,14 +136,14 @@ export function PermissionCard({permission: p, granted, onGrant}) {
         </View>
       ) : (
         <PressScale
-          style={styles.grantBtn}
+          style={main ? styles.grantBtn : styles.plainBtn}
           accessibilityRole="button"
           accessibilityLabel={`Grant ${p.title}`}
           onPress={() => {
             onGrant?.(p.key);
             p.open().catch(reportTo('permissions'));
           }}>
-          <Text style={styles.grantBtnText}>Grant</Text>
+          <Text style={main ? styles.grantBtnText : styles.plainBtnText}>Grant</Text>
         </PressScale>
       )}
     </View>
@@ -156,6 +157,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
   const [launching, setLaunching] = useState(false);
   const [tried, setTried] = useState([]);
   const active = state === 'active';
+  const next = testStep === 'confirm' ? null : PERMISSIONS.find(p => !permissions[p.key]);
 
   const chooseTestApp = async () => {
     setLoading(true);
@@ -225,8 +227,8 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
                 <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('passed')}>
                   <Text style={styles.grantBtnText}>I saw it</Text>
                 </PressScale>
-                <PressScale style={styles.grantBtn} accessibilityRole="button" onPress={() => setTestStep('missed')}>
-                  <Text style={styles.grantBtnText}>It did not show</Text>
+                <PressScale style={styles.plainBtn} accessibilityRole="button" onPress={() => setTestStep('missed')}>
+                  <Text style={styles.plainBtnText}>It did not show</Text>
                 </PressScale>
               </View>
             </View>
@@ -247,6 +249,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
               key={p.key}
               permission={p}
               granted={!!permissions[p.key]}
+              main={p === next}
               onGrant={key => setTried(old => [...old, key])}
             />
           ))}
@@ -272,8 +275,8 @@ const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: colors.bg},
   scroll: {paddingHorizontal: GUTTER, paddingBottom: 48},
   statusText: {color: colors.gold, fontSize: 16, marginBottom: 20},
-  statusBanner: {backgroundColor: colors.gold, borderRadius: radius.md, padding: 18, marginBottom: 20},
-  statusWarn: {color: colors.onGold, fontWeight: '600', marginBottom: 0},
+  statusBanner: {backgroundColor: colors.raised, borderRadius: radius.md, padding: 18, marginBottom: 20},
+  statusWarn: {color: colors.text, fontWeight: '600', marginBottom: 0},
   card: {flexDirection: 'row', alignItems: 'center', paddingVertical: 18},
   testCard: {backgroundColor: colors.raised, borderRadius: radius.md, padding: 20, marginBottom: 16},
   testMessage: {color: colors.text, fontSize: 15, marginBottom: 16, lineHeight: 22},
@@ -292,6 +295,16 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   grantBtnText: {color: colors.onGold, fontSize: 15, fontWeight: '600'},
+  plainBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.gold,
+    borderRadius: radius.pill,
+    paddingHorizontal: 21,
+    paddingVertical: 8,
+  },
+  plainBtnText: {color: colors.gold, fontSize: 15, fontWeight: '600'},
   grantedPill: {width: 32, height: 32, alignItems: 'center', justifyContent: 'center'},
   footnote: {color: colors.dim, fontSize: 13, marginTop: 20, lineHeight: 19},
 });
