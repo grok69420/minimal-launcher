@@ -25,6 +25,8 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk app-debug.apk
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk app-debug-androidTest.apk
       - run: |
+          sed '/^grep -q "signature does not match"/,/^grep -q "sync: up to date"/d' tests/emulator-test.sh > check.sh
+          pip install -q pillow
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -39,7 +41,7 @@ jobs:
           heap-size: 576M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: sed -i '/^grep -q "signature does not match"/,/^grep -q "sync: up to date"/d' tests/emulator-test.sh && pip install -q pillow; bash tests/emulator-test.sh
+          script: bash check.sh
       - name: Contact sheet
         if: always()
         run: |
