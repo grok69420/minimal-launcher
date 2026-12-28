@@ -145,11 +145,11 @@ class BlockScreenTest {
 
     private fun launchBlockedApp() = launch(blockedPkg)
 
-    private fun launch(app: String, flags: Int = Intent.FLAG_ACTIVITY_NEW_TASK) {
+    private fun launch(app: String) {
         // From the shell, like a tap on its icon. Android ignores an app that
         // opens another one from the background just after Home was pressed.
         val component = context.packageManager.getLaunchIntentForPackage(app)!!.component!!
-        shell("am start -n ${component.flattenToShortString()} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f $flags")
+        shell("am start -n ${component.flattenToShortString()} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
     }
 
     private fun assertBlockedAppCovered(afterAction: String) {
@@ -270,41 +270,48 @@ class BlockScreenTest {
         shell("dumpsys activity activities").lineSequence().filter { "ResumedActivity" in it }
             .mapNotNull { Regex("""\bu\d+ ([\w.]+)/""").find(it)?.groupValues?.get(1) }.toSet()
 
-    /** The blocked app is on screen, but the other half was used last. */
+    /**
+     * The blocked app is on screen, but the other half was used last. That half
+     * is Android's settings, which also count as a home app on some phones.
+     */
     @Test
     fun splitScreenDoesNotUnblockApp() {
         assumeTrue("Before Android 10 only one half runs at a time", Build.VERSION.SDK_INT >= 29)
         val prefs = context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE)
         prefs.edit().putStringSet("blockedApps", emptySet()).commit()
-        val other = testApp(context, except = setOf(blockedPkg))
-        val both = setOf(blockedPkg, other)
+        val settings = Intent(android.provider.Settings.ACTION_SETTINGS)
+        val both = setOf(blockedPkg, settings.resolveActivity(context.packageManager).packageName)
+        fun openSettings(flags: Int) =
+            shell("am start -a ${settings.action} -f ${Intent.FLAG_ACTIVITY_NEW_TASK or flags}")
         launchBlockedApp()
         checkDevice("Test app did not open", waitFor(10_000) { topPackage() == blockedPkg })
         val task = shell("dumpsys activity activities").lineSequence()
             .first { "ResumedActivity" in it && blockedPkg in it }.let { Regex(""" t(\d+)""").find(it)!!.groupValues[1] }
         val wmShell = "dumpsys activity service SystemUIService WMShell"
-        Log.i(TAG, "split help: " + shell("$wmShell help"))
-        Log.i(TAG, "split: " + shell("$wmShell splitscreen moveToSideStage $task 0"))
+        shell("$wmShell splitscreen moveToSideStage $task 0")
         SystemClock.sleep(2_000)
-        launch(other, Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        openSettings(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
         if (!waitFor(5_000) { resumedPackages().containsAll(both) }) {
             Log.i(TAG, "no split with the shell command: ${resumedPackages()}")
-            saveDeviceScreenshot(ui, context, TAG, "split_1")
             shell("input keyevent KEYCODE_HOME")
             SystemClock.sleep(1_000)
             launchBlockedApp()
             SystemClock.sleep(2_000)
             val toggled = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
             SystemClock.sleep(3_000)
-            saveDeviceScreenshot(ui, context, TAG, "split_2")
-            launch(other)
+            openSettings(0)
             waitFor(5_000) { resumedPackages().containsAll(both) }
             Log.i(TAG, "split toggled=$toggled: ${resumedPackages()}")
         }
-        saveDeviceScreenshot(ui, context, TAG, "split_3")
-        assumeTrue("This phone did not open two apps side by side", resumedPackages().containsAll(both))
-        prefs.edit().putStringSet("blockedApps", setOf(blockedPkg)).commit()
-        checkDevice("Blocked app stayed open in split screen", waitFor(40_000) { overlayWindowVisible() })
+        try {
+            assumeTrue("This phone did not open two apps side by side", resumedPackages().containsAll(both))
+            prefs.edit().putStringSet("blockedApps", setOf(blockedPkg)).commit()
+            checkDevice("Blocked app stayed open in split screen", waitFor(40_000) { overlayWindowVisible() })
+        } finally {
+            // Android would open the pair again for the next test.
+            shell("$wmShell splitscreen exitSplitScreen $task")
+            shell("input keyevent KEYCODE_HOME")
+        }
     }
 
     /** Changing the phone's clock must not end a timed block or blind the blocker. */

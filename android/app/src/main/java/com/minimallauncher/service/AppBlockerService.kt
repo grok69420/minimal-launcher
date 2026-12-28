@@ -300,7 +300,11 @@ class AppBlockerService : Service() {
         removeOverlay()
     }
 
-    private val homeApps by lazy { EssentialApps.homeApps(this) }
+    // Android's settings hold a stand-in home screen too, but are an app here.
+    private val homeApps by lazy {
+        val settings = Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(packageManager)
+        EssentialApps.homeApps(this) - setOfNotNull(settings?.packageName)
+    }
 
     // Asked again only when the app or the settings change, not on every poll.
     private var essentialsKey: Pair<LauncherConfig, String>? = null
