@@ -10,7 +10,6 @@ import PressScale from '../components/PressScale';
 import ScreenHeader from '../components/ScreenHeader';
 import AppPickerSheet from '../components/AppPickerSheet';
 import useBlockingStatus, {BLOCKING_STATUS} from '../utils/useBlockingStatus';
-import FadeInView from '../components/FadeInView';
 import {reportTo} from '../utils/report';
 import {colors, GUTTER, radius} from '../theme';
 import {MODES} from '../utils/modes';
@@ -203,7 +202,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}>
-        <FadeInView>
+        <View>
           <View style={!active && styles.statusBanner}>
             <Text style={[styles.statusText, !active && styles.statusWarn]} accessibilityLiveRegion="polite">
               {BLOCKING_STATUS[state]}
@@ -257,7 +256,7 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
           <Text style={styles.footnote}>
             The blocking check and your answer stay on this device.
           </Text>
-        </FadeInView>
+        </View>
       </ScrollView>
       <AppPickerSheet
         visible={active && !!testApps}

@@ -25,7 +25,6 @@ import PermissionsScreen from './src/screens/PermissionsScreen';
 import PinScreen from './src/screens/PinScreen';
 import GuideScreen from './src/screens/GuideScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
-import FadeInView from './src/components/FadeInView';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import SystemBarsFrame from './src/components/SystemBarsFrame';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
@@ -388,9 +387,9 @@ function Launcher() {
     <SystemBarsFrame color={colors.bg}>
       <StatusBar barStyle="light-content" />
       <ErrorBoundary onRestart={() => setStack(HOME_ONLY)}>
-        <FadeInView key={onHomeLayer ? 'home' : screen} style={styles.fill}>
+        <View key={onHomeLayer ? 'home' : screen} style={styles.fill}>
           {content}
-        </FadeInView>
+        </View>
       </ErrorBoundary>
     </SystemBarsFrame>
   );

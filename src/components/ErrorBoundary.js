@@ -29,7 +29,7 @@ export default class ErrorBoundary extends React.Component {
     if (!this.state.hasError) return this.props.children;
     return (
       <View style={styles.root}>
-        <Text style={styles.title}>Something went wrong</Text>
+        <Text style={styles.title}>This screen stopped working</Text>
         <Text style={styles.body}>
           Your blocked apps are still blocked. Restart the launcher to continue.
         </Text>

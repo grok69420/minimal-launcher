@@ -40,7 +40,7 @@ test('shows a restart screen and reports the crash instead of going blank', () =
       </ErrorBoundary>,
     );
   });
-  expect(allText(tree)).toContain('Something went wrong');
+  expect(allText(tree)).toContain('This screen stopped working');
   expect(getRecentErrors()[0]).toMatchObject({
     context: 'render',
     message: 'render failed',
