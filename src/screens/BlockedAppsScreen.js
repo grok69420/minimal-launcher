@@ -189,13 +189,9 @@ export default function BlockedAppsScreen({
     } catch (e) {
       setBlocked(blocked);
       reportTo('blocklist.defaults')(e);
-      Alert.alert('Couldn’t block the apps', 'Try again.');
+      Alert.alert('Blocklist not saved', 'No apps were added. Try again.');
       return;
     }
-    Alert.alert(
-      `Blocked ${added} app${added > 1 ? 's' : ''}`,
-      'Common distracting apps are now blocked.',
-    );
   }, [blocked, apps]);
 
   const handlePinAction = useCallback(() => {
