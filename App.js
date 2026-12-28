@@ -31,12 +31,13 @@ import SystemBarsFrame from './src/components/SystemBarsFrame';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {reportTo} from './src/utils/report';
 import {PANEL_SPRING} from './src/utils/motion';
-import {MODES, currentMode, pickMode as pickedFor, scheduledMode, timeOfDay} from './src/utils/modes';
-import {needsPin} from './src/utils/blocks';
+import {MODES, currentMode, pickMode as pickedFor, pickStrictMode, scheduledMode, timeOfDay} from './src/utils/modes';
+import {needsPin, stopNeedsPin} from './src/utils/blocks';
 import {HOME_ONLY, HOME_PRESSED_EVENT, goBack, openScreen} from './src/utils/navigation';
 import {DEFAULT_SETTINGS, loadSettings, saveSettings} from './src/utils/settings';
 import {
   hasPin,
+  isBlockingEnabled,
   getBlockedApps,
   getFocusState,
   startFocusTimer,
@@ -74,6 +75,7 @@ function Launcher() {
 
   const settingsRef = useRef(null);
   const pendingSettings = useRef(Promise.resolve());
+  // patch: the changed settings, or a function that makes them from the saved ones.
   const updateSettings = useCallback(patch => {
     const apply = async () => {
       try {
@@ -83,7 +85,7 @@ function Launcher() {
           setSettings(saved);
           return true;
         }
-        const next = {...saved, ...patch};
+        const next = {...saved, ...(typeof patch === 'function' ? patch(saved) : patch)};
         await saveSettings(next);
         settingsRef.current = next;
         setSettings(next);
@@ -120,7 +122,14 @@ function Launcher() {
       .then(f => setFocusUntil((f && f.focusUntil) || 0))
       .catch(reportTo('focus.state'));
   }, []);
-  useEffect(refreshFocus, [refreshFocus]);
+  useEffect(() => {
+    refreshFocus();
+    // The end moves when the phone's clock is changed.
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') refreshFocus();
+    });
+    return () => sub.remove();
+  }, [refreshFocus]);
   const startTimer = useCallback(
     minutes => startFocusTimer(minutes)
       .then(until => {
@@ -130,16 +139,6 @@ function Launcher() {
       .catch(reportTo('focus.start')),
     [updateSettings],
   );
-  const stopTimer = useCallback(
-    () =>
-      stopFocusTimer()
-        .then(() => setFocusUntil(0))
-        .catch(e => {
-          if (!explainStrict(e)) reportTo('focus.stop')(e);
-        }),
-    [],
-  );
-
   // Tick the clock and re-evaluate the focus-mode schedule.
   // Ticks right as each minute starts, and when a focus timer ends.
   useEffect(() => {
@@ -209,11 +208,23 @@ function Launcher() {
     setStack(s => (s[s.length - 1] === 'pinVerify' ? goBack(s) : s));
   }, []);
 
+  const stopTimer = useCallback(async () => {
+    const stop = () =>
+      stopFocusTimer()
+        .then(() => setFocusUntil(0))
+        .catch(e => {
+          if (!explainStrict(e)) reportTo('focus.stop')(e);
+        });
+    const enabled = await isBlockingEnabled().catch(() => true);
+    return stopNeedsPin(settingsRef.current || DEFAULT_SETTINGS, enabled) ? withPin(stop) : stop();
+  }, [withPin]);
+
   // Saves settings, asking for the PIN first if they would loosen blocking.
   const changeSettings = useCallback(
     patch => {
       const old = settingsRef.current;
-      if (old && needsPin(old, patch)) return withPin(() => updateSettings(patch));
+      const next = typeof patch === 'function' ? patch(old || DEFAULT_SETTINGS) : patch;
+      if (old && needsPin(old, next)) return withPin(() => updateSettings(patch));
       return updateSettings(patch);
     },
     [updateSettings, withPin],
@@ -222,13 +233,11 @@ function Launcher() {
   const pickMode = useCallback(
     key => {
       const at = new Date();
-      const pickedMode = pickedFor(key, at, settings.modeSchedule);
-      const save = () => changeSettings({pickedMode});
       const strict = m => settings.strictModes.includes(m);
+      const pickedMode = (strict(key) ? pickStrictMode : pickedFor)(key, at, settings.modeSchedule);
+      const save = () => changeSettings({pickedMode});
       if (!pickedMode || !strict(key) || strict(currentMode(settings, at))) return save();
-      const until = pickedMode.until
-        ? `until ${timeOfDay(new Date(pickedMode.until), settings.clock12)}`
-        : 'until you change the schedule';
+      const until = `until ${timeOfDay(new Date(pickedMode.until), settings.clock12)}`;
       return Alert.alert(
         `Start ${MODES[key].name} with strict mode?`,
         `You won’t be able to unblock apps or leave this mode ${until}.`,

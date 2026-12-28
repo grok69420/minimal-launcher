@@ -98,6 +98,14 @@ export function pickMode(key, date, schedule = DEFAULT_SCHEDULE) {
   return {mode: key, until: end ? end.getTime() : 0};
 }
 
+// A strict mode picked by hand can't be left, so it lasts a day at most, also
+// when the schedule never changes.
+export function pickStrictMode(key, date, schedule = DEFAULT_SCHEDULE) {
+  const picked = pickMode(key, date, schedule);
+  const day = date.getTime() + dayMinutes * 60_000;
+  return picked && {...picked, until: picked.until ? Math.min(picked.until, day) : day};
+}
+
 export const currentMode = (settings, date) =>
   pickedNow(settings.pickedMode, date.getTime()) || scheduledMode(date, settings.modeSchedule);
 

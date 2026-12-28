@@ -14,9 +14,14 @@ import com.minimallauncher.service.saveDeviceScreenshot
 import com.minimallauncher.service.skipGuide
 import org.junit.After
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * The home screen fits the screen in portrait and landscape: every text sits
@@ -171,5 +176,34 @@ class HomeLayoutTest {
         if (!turned) fail("The home screen did not turn to landscape")
         if (!waitFor(10_000) { onHome() }) fail("Home screen did not show in landscape")
         checkFits("landscape")
+    }
+
+    /** After a flight the clock shows the new local time without a restart. */
+    @Test
+    fun clockFollowsTheTimeZone() {
+        val before = shell("getprop persist.sys.timezone").trim()
+        fun shows(zone: String): Boolean {
+            val now = System.currentTimeMillis()
+            val clocks = listOf("HH:mm", "h:mm").flatMap { pattern ->
+                val format = SimpleDateFormat(pattern, Locale.US).apply { timeZone = TimeZone.getTimeZone(zone) }
+                listOf(format.format(Date(now)), format.format(Date(now - 60_000)))
+            }
+            return texts().any { it.text in clocks }
+        }
+        try {
+            // Half an hour off every whole-hour zone, so the minutes differ as well.
+            for (zone in listOf("Asia/Kolkata", "America/New_York")) {
+                shell("su 0 cmd alarm set-timezone $zone")
+                assumeTrue("The test can't set this phone's time zone", waitFor(3_000) {
+                    shell("getprop persist.sys.timezone").trim() == zone
+                })
+                if (!waitFor(30_000) { shows(zone) }) {
+                    saveDeviceScreenshot(ui, context, "home", "time_zone")
+                    fail("Home does not show the time in $zone: ${texts().map { it.text }}")
+                }
+            }
+        } finally {
+            shell("su 0 cmd alarm set-timezone ${before.ifEmpty { "GMT" }}")
+        }
     }
 }

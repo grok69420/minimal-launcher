@@ -37,13 +37,16 @@ object EssentialApps {
             Intent(AlarmClock.ACTION_SHOW_ALARMS),
             Intent(Settings.ACTION_SETTINGS),
             Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
         )
         for (intent in intents) {
             pm.queryIntentActivities(intent, 0).forEach { out.add(it.activityInfo.packageName) }
         }
-        return out
+        return out + homeApps(context)
     }
+
+    fun homeApps(context: Context): Set<String> = context.packageManager
+        .queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+        .mapTo(HashSet()) { it.activityInfo.packageName }
 
     /** True if essential apps only is on and leaves this app out. */
     fun blocks(context: Context, config: LauncherConfig, pkg: String): Boolean {

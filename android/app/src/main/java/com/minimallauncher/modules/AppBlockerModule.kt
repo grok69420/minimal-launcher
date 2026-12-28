@@ -34,8 +34,10 @@ import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.UiThreadUtil
 import com.minimallauncher.R
 import com.minimallauncher.service.AppBlockerService
+import com.minimallauncher.service.ClockGuard
 import com.minimallauncher.service.FocusAccessibilityService
 import com.minimallauncher.service.FocusRules
+import com.minimallauncher.service.FocusTimerEnd
 import com.minimallauncher.service.Grayscale
 import com.minimallauncher.service.NotificationFilterService
 import com.minimallauncher.service.LauncherConfig
@@ -53,8 +55,8 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         const val BLOCKING_ENABLED_KEY = "blockingEnabled"
         const val PIN_HASH_KEY = "pinHash"
         const val PIN_FAILURES_KEY = "pinFailures"
-        const val PIN_LOCK_KEY = "pinLock"
-        const val PIN_RESET_KEY = "pinReset"
+        const val PIN_LOCK_KEY = PinSecurity.LOCK_KEY
+        const val PIN_RESET_KEY = PinSecurity.RESET_KEY
         const val SETTING_PREFIX = "setting."
         const val ERR_STRICT = "ERR_STRICT"
         private const val NOTIFICATIONS_ASKED_KEY = "notificationsAsked"
@@ -433,7 +435,9 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     fun getPermissionStatus(promise: Promise) {
         val map = Arguments.createMap().apply {
             putBoolean("usageStats", usageStatsGranted())
-            putBoolean("focusRunning", LauncherConfig.focusUntil(prefs()) > System.currentTimeMillis())
+            // A focus timer or strict hours: blocking is on even if it was paused.
+            putBoolean("focusRunning", LauncherConfig.isStrictNow(prefs()))
+            putBoolean("paused", !LauncherConfig.isBlockingOn(prefs(), System.currentTimeMillis()))
             putBoolean("overlay", overlayGranted())
             putBoolean("mayBeRestricted", mayBeRestricted())
             putBoolean("notifications", notificationsGranted())
@@ -502,14 +506,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
         else promise.resolve(false)
     }
 
-    // Changes on every reboot (API 24+); null where unavailable.
-    private fun bootCount(): Int? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            Settings.Global.getInt(reactApplicationContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
-                .takeIf { it >= 0 }
-        } else {
-            null
-        }
+    private fun bootCount(): Int? = ClockGuard.bootCount(reactApplicationContext)
 
     private fun forgetPin() {
         prefs().edit()
@@ -654,6 +651,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             .putLong(LauncherConfig.FOCUS_UNTIL_KEY, until)
             .putBoolean(LauncherConfig.FOCUS_NOTIFIED_KEY, false)
             .apply()
+        FocusTimerEnd.schedule(reactApplicationContext, until)
         startService()
         promise.resolve(until.toDouble())
     }
@@ -667,6 +665,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
             return
         }
         prefs.edit().putLong(LauncherConfig.FOCUS_UNTIL_KEY, 0L).apply()
+        FocusTimerEnd.cancel(reactApplicationContext)
         promise.resolve(null)
     }
 

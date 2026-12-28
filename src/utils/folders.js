@@ -22,8 +22,14 @@ export const updateFolder = (folders, id, patch) =>
 export const removeFolder = (folders, id) => folders.filter(f => f.id !== id);
 
 // The blocklist after blocking (on) or unblocking (off) every app in a folder.
+// Unblocking leaves the apps that were blocked before the folder was: added
+// lists the others (folders blocked by older versions don't have it).
 export function blocklistForFolder(blocked, folder, on) {
   const next = new Set(blocked);
-  folder.apps.forEach(p => (on ? next.add(p) : next.delete(p)));
+  folder.apps.forEach(p => {
+    if (on) next.add(p);
+    else if (!folder.added || folder.added.includes(p)) next.delete(p);
+  });
   return next;
 }
+export const addedByFolder = (blocked, folder) => folder.apps.filter(p => !blocked.has(p));

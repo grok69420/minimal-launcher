@@ -6,6 +6,7 @@ import {
   TextInput,
   StyleSheet,
   Keyboard,
+  AppState,
   useWindowDimensions,
 } from 'react-native';
 import {useSharedValue} from 'react-native-reanimated';
@@ -15,6 +16,7 @@ import {TOP_ZONE_SHARE} from '../utils/motion';
 import {
   blockFor,
   clearTempBlock,
+  getPermissionStatus,
   getTempBlocks,
   getUsageToday,
   haptic,
@@ -23,6 +25,7 @@ import {knownApps, knownBlocked, loadApps as readApps, loadBlocked, saveBlocked 
 import {setRule, explainStrict, minutesLeft} from '../utils/rules';
 import {reportTo} from '../utils/report';
 import {openApp, appKey} from '../utils/apps';
+import {blockedIn} from '../utils/blocks';
 import {isLeftOut} from '../utils/essentials';
 import Icon from '../components/Icon';
 import AppSheet from '../components/AppSheet';
@@ -35,6 +38,7 @@ import {
   updateFolder,
   removeFolder,
   blocklistForFolder,
+  addedByFolder,
 } from '../utils/folders';
 import {colors, GUTTER, radius} from '../theme';
 import {DEFAULT_SETTINGS, withNames, textStyle} from '../utils/settings';
@@ -100,6 +104,8 @@ export default function AppDrawerScreen({
   const [openFolder, setOpenFolder] = useState(null);
   const [folderSheetId, setFolderSheetId] = useState(null);
   const [temp, setTemp] = useState({});
+  // Blocking is switched off for now: blocked apps open as usual.
+  const [paused, setPaused] = useState(false);
   const loadTemp = useCallback(() => {
     if (typeof getTempBlocks !== 'function') return;
     getTempBlocks()
@@ -115,8 +121,8 @@ export default function AppDrawerScreen({
   }, []);
   // Apps blocked only while the current mode is on.
   const inMode = useMemo(
-    () => new Set(settings.modeBlocks?.[mode.key] || []),
-    [settings.modeBlocks, mode.key],
+    () => blockedIn([], settings, mode.key),
+    [settings, mode.key],
   );
   // How long each app was used today, for the app sheet.
   const [usage, setUsage] = useState({});
@@ -130,6 +136,10 @@ export default function AppDrawerScreen({
   const tempUntil = pkg => (temp[pkg] > Date.now() ? temp[pkg] : 0);
 
   const loadApps = useCallback(() => {
+    Promise.resolve()
+      .then(() => getPermissionStatus())
+      .then(status => setPaused(!!status.paused))
+      .catch(reportTo('drawer.paused'));
     Promise.all([readApps(), loadBlocked()])
       .then(([appList, blockedList]) => {
         setApps(appList);
@@ -164,6 +174,17 @@ export default function AppDrawerScreen({
       if (listRef.current) listRef.current.scrollToOffset({offset: 0, animated: false});
     }
   }, [visible, autoFocus, loadApps, loadTemp]);
+
+  // Back from an app opened here: it may be blocked now, or uninstalled.
+  useEffect(() => {
+    if (!visible) return undefined;
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      loadApps();
+      loadTemp();
+    });
+    return () => sub.remove();
+  }, [visible, loadApps, loadTemp]);
 
   const hiddenSet = useMemo(() => new Set(settings.hidden), [settings.hidden]);
   const named = useMemo(
@@ -209,9 +230,14 @@ export default function AppDrawerScreen({
 
   const moveApp = useCallback(
     (app, folderId, list = folders) => {
-      updateSettings({folders: moveToFolder(list, app.packageName, folderId)});
       const target = list.find(f => f.id === folderId);
-      if (target && target.blocked && !blocked.has(app.packageName)) {
+      const joins = target && target.blocked && !blocked.has(app.packageName);
+      let next = moveToFolder(list, app.packageName, folderId);
+      if (joins && target.added) {
+        next = updateFolder(next, folderId, {added: [...target.added, app.packageName]});
+      }
+      updateSettings({folders: next});
+      if (joins) {
         saveBlocked(new Set([...blocked, app.packageName]), 'drawer.folderBlock');
       }
       setSheetApp(null);
@@ -233,7 +259,14 @@ export default function AppDrawerScreen({
       const on = !folder.blocked;
       const save = () =>
         saveBlocked(blocklistForFolder(blocked, folder, on), 'drawer.folderBlock').then(
-          ok => ok && updateSettings({folders: updateFolder(folders, folder.id, {blocked: on})}),
+          ok =>
+            ok &&
+            updateSettings({
+              folders: updateFolder(folders, folder.id, {
+                blocked: on,
+                added: on ? addedByFolder(blocked, folder) : [],
+              }),
+            }),
         );
       return on ? save() : withPin(save);
     },
@@ -266,14 +299,14 @@ export default function AppDrawerScreen({
   const open = useCallback(
     app => {
       const pkg = app.packageName;
-      if (blocked.has(pkg) || inMode.has(pkg) || temp[pkg] > Date.now()) {
+      if (!paused && (blocked.has(pkg) || inMode.has(pkg) || temp[pkg] > Date.now())) {
         setSheetApp(app);
         return;
       }
       setSheetApp(null);
       openApp(app).catch(reportTo('drawer.launch'));
     },
-    [blocked, inMode, temp],
+    [blocked, inMode, temp, paused],
   );
 
   const toggleBlock = useCallback(
@@ -290,8 +323,10 @@ export default function AppDrawerScreen({
 
   const changeRule = useCallback(
     (app, key, value) =>
-      updateSettings({appRules: setRule(settings.appRules || {}, app.packageName, key, value)}),
-    [settings.appRules, updateSettings],
+      updateSettings(saved => ({
+        appRules: setRule(saved.appRules || {}, app.packageName, key, value),
+      })),
+    [updateSettings],
   );
 
   const blockAWhile = useCallback(
@@ -446,6 +481,7 @@ export default function AppDrawerScreen({
       />
       <AppSheet
         app={sheetApp}
+        paused={paused}
         blocked={!!sheetApp && blocked.has(sheetApp.packageName)}
         hidden={!!sheetApp && hiddenSet.has(sheetApp.packageName)}
         customName={!!sheetApp && !!settings.names[sheetApp.packageName]}

@@ -52,6 +52,14 @@ class LauncherConfig(
         return 0L
     }
 
+    /**
+     * Whether a focus timer or a strict mode is on. Not a strict mode picked by
+     * hand without an end: the schedule never changes then, and strict mode would
+     * lock itself in for good.
+     */
+    fun strictNow(now: Long, focusUntil: Long = 0L): Boolean =
+        focusUntil > now || currentMode(now) in strictModes && !(pickedMode != null && pickedUntil == 0L)
+
     /** True if [next] would leave a strict mode, or block less, than this does now. */
     fun loosenedBy(next: LauncherConfig, now: Long): Boolean {
         val from = currentMode(now)
@@ -69,6 +77,7 @@ class LauncherConfig(
 
     companion object {
         const val PREFS_NAME = "AppBlocker"
+        const val BLOCKING_ENABLED_KEY = "blockingEnabled"
         const val SETTINGS_KEY = "setting.launcher"
         const val TEMP_BLOCKS_KEY = "tempBlocks"
         const val FOCUS_UNTIL_KEY = "focusUntil"
@@ -174,9 +183,33 @@ class LauncherConfig(
         fun modeNow(prefs: SharedPreferences, now: Long): String =
             if (focusUntil(prefs) > now) "focus" else read(prefs).currentMode(now)
 
-        fun isStrictNow(prefs: SharedPreferences, now: Long = System.currentTimeMillis()): Boolean {
+        /** Apps on the blocklists of the modes on now. */
+        fun modeBlocksNow(prefs: SharedPreferences, now: Long): Set<String> {
             val config = read(prefs)
-            return FocusRules.isStrict(config.strictModes, config.currentMode(now), focusUntil(prefs), now)
+            return FocusRules.activeModes(config.currentMode(now), focusUntil(prefs) > now)
+                .flatMapTo(HashSet()) { config.modeBlocks[it] ?: emptySet() }
+        }
+
+        /** Paused blocking comes back on during strict hours and focus timers. */
+        fun isBlockingOn(prefs: SharedPreferences, now: Long): Boolean =
+            prefs.getBoolean(BLOCKING_ENABLED_KEY, true) || isStrictNow(prefs, now)
+
+        fun isStrictNow(prefs: SharedPreferences, now: Long = System.currentTimeMillis()): Boolean {
+            return read(prefs).strictNow(now, focusUntil(prefs))
+        }
+
+        /**
+         * A mode picked by hand lasts until the schedule next changes. In a new
+         * time zone that is another moment. Strict modes never get shorter.
+         */
+        fun timeZoneChanged(prefs: SharedPreferences, now: Long) {
+            val config = read(prefs)
+            if (config.pickedMode == null || now >= config.pickedUntil) return
+            val next = LauncherConfig(emptySet(), emptyMap(), modeSchedule = config.modeSchedule).modeEnds(now)
+            if (next == 0L || config.strictNow(now) && next < config.pickedUntil) return
+            val json = JSONObject(prefs.getString(SETTINGS_KEY, null) ?: return)
+            json.getJSONObject("pickedMode").put("until", next)
+            prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
         }
     }
 }

@@ -5,7 +5,8 @@ test('package names never leave the device', () => {
   expect(scrubText('No activity for com.instagram.android found')).toBe(
     'No activity for [app] found',
   );
-  expect(scrubText('plain message')).toBe('plain message');
+  expect(scrubText('App not found: com.discord')).toBe('App not found: [app]');
+  expect(scrubText('plain message. Next one')).toBe('plain message. Next one');
 });
 
 test('events lose package names, breadcrumbs and user data', () => {

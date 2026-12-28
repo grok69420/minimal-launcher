@@ -1,9 +1,15 @@
 import {currentMode} from './modes';
 import {RULES} from './rules';
 
-// The apps blocked while a mode is on: the main list plus that mode's own.
-export const blockedIn = (blocked, settings, modeKey) =>
-  new Set([...blocked, ...(settings.modeBlocks?.[modeKey] || [])]);
+// The apps blocked while a mode is on: the main list plus that mode's own. A
+// focus timer (modeKey is then 'focus') adds to the mode it runs in, so that
+// mode's apps stay blocked too. LauncherConfig.modeBlocksNow does the same.
+export const blockedIn = (blocked, settings, modeKey, date = new Date()) =>
+  new Set([
+    ...blocked,
+    ...(settings.modeBlocks?.[modeKey] || []),
+    ...(settings.modeBlocks?.[currentMode(settings, date)] || []),
+  ]);
 
 export function setModeBlock(modeBlocks, modeKey, pkg, on) {
   const list = (modeBlocks[modeKey] || []).filter(p => p !== pkg);
@@ -20,6 +26,12 @@ function weakerRule(was, now = {}) {
     return key === 'timer' || key === 'daily' ? a > 0 && (b === 0 || b > a) : b < a;
   });
 }
+
+// Whether ending a focus timer early opens anything: apps only Focus blocks, or
+// everything when blocking was paused before. That asks for the PIN too.
+export const stopNeedsPin = (settings, enabled, date = new Date()) =>
+  !enabled ||
+  dropsAny(settings.modeBlocks.focus, settings.modeBlocks[currentMode(settings, date)]);
 
 // Whether saving patch over old should ask for the PIN first: any change to
 // strict mode or the schedule, and anything that blocks less than before.
