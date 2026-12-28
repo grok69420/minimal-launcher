@@ -4,7 +4,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
-import com.abhi.startuplaw.ui.components.appear
 import com.abhi.startuplaw.ui.components.pressScale
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
