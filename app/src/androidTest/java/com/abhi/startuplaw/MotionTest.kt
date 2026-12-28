@@ -1,6 +1,7 @@
 package com.abhi.startuplaw
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -55,7 +56,15 @@ class MotionTest {
     private fun SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick)
     private fun settle() { clock.autoAdvance = true; rule.waitForIdle() }
     private fun freeze() { rule.waitForIdle(); clock.autoAdvance = false }
-    private fun waitTag(tag: String) { settle(); rule.waitUntil(15_000) { count(tag) > 0 } }
+    /** Not rule.waitUntil: see until() in AppFlowTest. */
+    private fun waitTag(tag: String) {
+        val end = SystemClock.uptimeMillis() + 15_000
+        settle()
+        while (count(tag) == 0) {
+            assertTrue("$tag did not appear", SystemClock.uptimeMillis() < end)
+            Thread.sleep(20); settle()
+        }
+    }
 
     @Test
     fun animationsPlay() {

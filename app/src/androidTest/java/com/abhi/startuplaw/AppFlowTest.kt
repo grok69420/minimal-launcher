@@ -2,6 +2,7 @@ package com.abhi.startuplaw
 
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
@@ -22,7 +23,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,19 +36,28 @@ import java.io.File
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AppFlowTest {
-    /**
-     * The screen's own work (collecting data, effects) is queued and runs with the next frame on the main thread, as
-     * on a real phone. Without a dispatcher this rule resumes it on whatever thread finished the work, so now and then
-     * two threads touched the screen at once and the test died with "Detected multithreaded access".
-     */
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>(StandardTestDispatcher())
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val shots by lazy {
         File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "shots").apply { mkdirs() }
     }
 
     private fun idle() = rule.waitForIdle()
-    private fun until(ms: Long, ready: () -> Boolean) = rule.waitUntil(ms) { ready() }
+
+    /**
+     * Waits like rule.waitUntil, but the screen only moves on inside waitForIdle, which does that work on the main
+     * thread. rule.waitUntil draws the next frame from this thread: if the main thread was preparing list rows at that
+     * moment, the test died with "Detected multithreaded access".
+     */
+    private fun until(ms: Long, ready: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + ms
+        while (true) {
+            idle()
+            if (ready()) return
+            if (SystemClock.uptimeMillis() > end) throw AssertionError("Still not there after $ms ms")
+            Thread.sleep(20)
+        }
+    }
 
     private fun shot(name: String) {
         idle()

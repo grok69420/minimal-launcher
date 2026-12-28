@@ -24,18 +24,30 @@ jobs:
         with:
           gradle-version: "8.10.2"
       - run: |
-          if [ "${{ matrix.rule }}" = old ]; then sed -i 's/(StandardTestDispatcher())/()/' app/src/androidTest/java/com/abhi/startuplaw/AppFlowTest.kt; fi
-          grep -n "createAndroidComposeRule<" app/src/androidTest/java/com/abhi/startuplaw/AppFlowTest.kt
+          F=app/src/androidTest/java/com/abhi/startuplaw/AppFlowTest.kt
+          if [ "${{ matrix.rule }}" = old ]; then sed -i 's/private fun until(ms: Long, ready: () -> Boolean) {/&\n        if (ms > 0) { rule.waitUntil(ms) { ready() }; return }/' $F; fi
+          sed -i 's/take(80)/take(400)/g; s/fun everyCaseAndLoopholeOpens() {/&\n        android.util.Log.i("TESTTHREAD", "id=" + Thread.currentThread().id)/' $F
+          grep -n "rule.waitUntil(ms)\|TESTTHREAD" $F
           gradle assembleDebug assembleDebugAndroidTest --no-daemon -q
-          cat > loop.sh <<'S'
+          P=com.abhi.startuplaw.debug
+          cat > loop.sh <<S
+          P=$P; N=${{ matrix.rule == 'old' && 6 || 10 }}
+          S
+          cat >> loop.sh <<'S'
           adb shell settings put global hide_error_dialogs 1
           sleep 45; adb shell input keyevent KEYCODE_HOME
           adb install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
-          run() { adb shell am instrument -w -r -e class "com.abhi.startuplaw.$1" com.abhi.startuplaw.debug.test/androidx.test.runner.AndroidJUnitRunner > out.txt 2>&1; echo "RESULT $1 $2: $(grep -oE '^OK \([0-9]+ tests?\)|^Tests run.*|Process crashed.*' out.txt | head -1) | $(grep -oE 'Detected multithreaded access[^.]{0,120}|AssertionError.{0,200}|Exception: .{0,160}' out.txt | sort -u | head -2 | tr '\n' ' ')"; }
-          for i in 1 2 3 4 5 6 7 8; do run AppFlowTest $i; done
+          run() {
+            adb shell am force-stop $P; adb shell pm clear $P >/dev/null; adb logcat -c; T=$(date +%s)
+            timeout 300 adb shell am instrument -w -r -e class "com.abhi.startuplaw.$1" $P.test/androidx.test.runner.AndroidJUnitRunner > out.txt 2>&1
+            echo "RESULT $1 $2 $(($(date +%s)-T))s: $(grep -oE '^OK \([0-9]+ tests?\)|^Tests run.*|Process crashed.*' out.txt | head -1) $(adb logcat -d -s TESTTHREAD | grep -o 'id=.*') | $(grep -E '(Error|Exception)(:|$)' out.txt | sort -u | head -3 | cut -c1-420 | tr '\n' ' ')"
+          }
+          for i in $(seq 1 $N); do run AppFlowTest $i; done
+          adb shell settings put global animator_duration_scale 1
           run MotionTest 1
           S
+          cat loop.sh | head -5
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
