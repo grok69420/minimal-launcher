@@ -1,0 +1,53 @@
+name: Check the test's thread fix
+on:
+  push:
+    branches: [law-test-threads]
+permissions:
+  contents: read
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        rule: [old, new]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: "8.10.2"
+      - run: |
+          if [ "${{ matrix.rule }}" = old ]; then sed -i 's/(StandardTestDispatcher())/()/' app/src/androidTest/java/com/abhi/startuplaw/AppFlowTest.kt; fi
+          grep -n "createAndroidComposeRule<" app/src/androidTest/java/com/abhi/startuplaw/AppFlowTest.kt
+          gradle assembleDebug assembleDebugAndroidTest --no-daemon -q
+          cat > loop.sh <<'S'
+          adb shell settings put global hide_error_dialogs 1
+          sleep 45; adb shell input keyevent KEYCODE_HOME
+          adb install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
+          run() { adb shell am instrument -w -r -e class "com.abhi.startuplaw.$1" com.abhi.startuplaw.debug.test/androidx.test.runner.AndroidJUnitRunner > out.txt 2>&1; echo "RESULT $1 $2: $(grep -oE '^OK \([0-9]+ tests?\)|^Tests run.*|Process crashed.*' out.txt | head -1) | $(grep -oE 'Detected multithreaded access[^.]{0,120}|AssertionError.{0,200}|Exception: .{0,160}' out.txt | sort -u | head -2 | tr '\n' ' ')"; }
+          for i in 1 2 3 4 5 6 7 8; do run AppFlowTest $i; done
+          run MotionTest 1
+          S
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          ram-size: 4096M
+          heap-size: 576M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash loop.sh

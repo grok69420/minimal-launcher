@@ -22,6 +22,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,28 +36,19 @@ import java.io.File
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class AppFlowTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    /**
+     * The screen's own work (collecting data, effects) is queued and runs with the next frame on the main thread, as
+     * on a real phone. Without a dispatcher this rule resumes it on whatever thread finished the work, so now and then
+     * two threads touched the screen at once and the test died with "Detected multithreaded access".
+     */
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>(StandardTestDispatcher())
 
     private val shots by lazy {
         File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "shots").apply { mkdirs() }
     }
 
-    /**
-     * The test tool looks at the screen from its own thread. If the main thread is drawing at that very moment,
-     * Compose stops the look with "Detected multithreaded access". The app itself only draws on the main thread,
-     * so look again. Only looks are repeated, never taps, and any other failure still fails the test.
-     */
-    private fun <T> look(read: () -> T): T {
-        repeat(3) {
-            try { return read() } catch (e: Exception) {
-                if (!e.message.orEmpty().contains("Detected multithreaded access")) throw e
-                Thread.sleep(200)
-            }
-        }
-        return read()
-    }
-    private fun idle() = look { rule.waitForIdle() }
-    private fun until(ms: Long, ready: () -> Boolean) = look { rule.waitUntil(ms) { ready() } }
+    private fun idle() = rule.waitForIdle()
+    private fun until(ms: Long, ready: () -> Boolean) = rule.waitUntil(ms) { ready() }
 
     private fun shot(name: String) {
         idle()
@@ -77,7 +69,7 @@ class AppFlowTest {
 
     private fun scrollTo(m: SemanticsMatcher) {
         idle()
-        look { rule.onNodeWithTag("list").performScrollToNode(m) }
+        rule.onNodeWithTag("list").performScrollToNode(m)
     }
 
     // Taps via the accessibility click action, so a node partly under the floating bottom bar still works.
