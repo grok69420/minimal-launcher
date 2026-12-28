@@ -72,7 +72,7 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
             if (i >= 0) state.scrollToItem(i + 1)
         }
     }
-    Screen(title = "Founder playbook", hud = "Stories · term sheets", onBack = null, state = state) {
+    Screen(title = "Playbook", hud = "Stories · term sheets", onBack = null, state = state) {
         item(key = "tabs") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterPill("Stories · ${lib.stories.size}", tab == 0, { tab = 0 })
