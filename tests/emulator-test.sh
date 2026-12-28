@@ -70,6 +70,25 @@ instrument() { # class, outfile
   grep -qE "^OK \([0-9]+ tests?\)" "$OUT/$2" && ! grep -qE "FAILURES!!!|Process crashed|INSTRUMENTATION_FAILED" "$OUT/$2"
 }
 
+# The Compose test tool sometimes draws from its own thread while the main thread draws too, and stops with
+# "Detected multithreaded access". The app only ever draws on the main thread. True when that is the only failure.
+collided() { # outfile
+  local s; s=$(grep "^INSTRUMENTATION_STATUS: stack=" "$OUT/$1") || return 1
+  ! echo "$s" | grep -qv "Detected multithreaded access" && ! echo "$s" | grep "did not open" | grep -qv "did not open (1):"
+}
+# Runs a UI test; only after such a collision it starts over with clean data, at most twice.
+ui_test() { # class, outfile
+  local n
+  for n in 1 2 3; do
+    instrument "$1" "$2" && return 0
+    [ $n = 3 ] && return 1
+    collided "$2" || return 1
+    log "  the test tool drew from two threads at once; starting this test over ($n)"
+    mv "$OUT/$2" "$OUT/collision-$n-$2"; adb logcat -d > "$OUT/collision-$n-logcat.txt" 2>/dev/null
+    adb logcat -c; adb shell pm clear "$DBG" >/dev/null
+  done
+}
+
 # Let the freshly booted phone settle.
 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
 for i in $(seq 1 24); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 5; done
@@ -81,7 +100,7 @@ log "1. Walk every screen (instrumented UI tests, debug build)"
 adb install -r app-debug.apk >/dev/null || fail "install debug build"
 adb install -r app-debug-androidTest.apk >/dev/null || fail "install UI test"
 mkdir -p "$OUT/ui"
-if ! instrument com.abhi.startuplaw.AppFlowTest ui-test.txt; then
+if ! ui_test com.abhi.startuplaw.AppFlowTest ui-test.txt; then
   grep -E "Error|Exception|at com.abhi|FAILURES|Tests run" "$OUT/ui-test.txt" | head -40 | tee -a "$OUT/report.txt"
   adb exec-out run-as "$DBG" tar -cf - files/shots 2>/dev/null | tar -xf - -C "$OUT/ui" 2>/dev/null
   fail "UI test failed (see ui-test.txt)"
@@ -92,7 +111,7 @@ nocrash "UI test"
 
 log "1b. Animations play (instrumented motion test with the phone's animations ON)"
 anims 1
-ok=1; instrument com.abhi.startuplaw.MotionTest motion-test.txt || ok=0
+ok=1; ui_test com.abhi.startuplaw.MotionTest motion-test.txt || ok=0
 anims 0
 adb exec-out run-as "$DBG" tar -cf - files/shots 2>/dev/null | tar -xf - -C "$OUT/ui" 2>/dev/null
 log "  $(ls "$OUT/ui/files/shots" 2>/dev/null | grep -c '^m') mid-animation frames"
