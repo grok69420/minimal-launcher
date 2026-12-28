@@ -13,6 +13,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.ConnectException
+import java.net.UnknownHostException
 import java.util.Base64
 
 enum class Source { Bundled, Saved, Synced }
@@ -66,13 +68,15 @@ class ContentStore(private val context: Context) {
             _state.update { it.copy(syncing = true) }
             val result = runCatching { fetchVerified() }
             val installed = result.getOrNull()
+            val why = result.exceptionOrNull()
             val msg = when {
-                result.exceptionOrNull() is SecurityException -> "Rejected a download that failed the security check"
-                result.isFailure -> "Could not reach the update server"
+                why is SecurityException -> "Rejected a download that failed the security check. Your library is unchanged"
+                why is UnknownHostException || why is ConnectException -> "No internet connection. Connect, then tap Sync now"
+                why != null -> "The update server did not answer. Try again later"
                 installed != null -> "Updated to the latest library"
                 else -> "Library is up to date"
             }
-            result.exceptionOrNull()?.let { Log.w(TAG, "sync failed: ${it.javaClass.simpleName}: ${it.message}") }
+            why?.let { Log.w(TAG, "sync failed: ${it.javaClass.simpleName}: ${it.message}") }
             if (result.isSuccess) prefs.edit().putLong("lastSyncAt", now).apply()
             _state.update {
                 it.copy(

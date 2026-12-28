@@ -4,7 +4,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
-import com.abhi.startuplaw.ui.components.appear
 import com.abhi.startuplaw.ui.components.pressScale
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -90,7 +89,7 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
         item(key = "search") {
             val source = remember { MutableInteractionSource() }
             Row(
-                Modifier.fillMaxWidth().appear().pressScale(source, to = 0.98f).heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth().pressScale(source, to = 0.98f).heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
                     .background(Ice.Glass).border(1.dp, Ice.Edge, RoundedCornerShape(16.dp))
                     .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button) { go("search") }.testTag("open_search")
                     .padding(horizontal = 16.dp),
@@ -112,10 +111,10 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
             }
             // Four across normally; two by two when the phone's text is large.
             val gap = Arrangement.spacedBy(8.dp)
-            if (com.abhi.startuplaw.ui.components.bigText()) Column(Modifier.appear(), verticalArrangement = gap) {
+            if (com.abhi.startuplaw.ui.components.bigText()) Column(verticalArrangement = gap) {
                 Row(horizontalArrangement = gap) { first(Modifier.weight(1f)) }
                 Row(horizontalArrangement = gap) { second(Modifier.weight(1f)) }
-            } else Row(Modifier.appear(), horizontalArrangement = gap) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
+            } else Row(horizontalArrangement = gap) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
         }
         item(key = "volhead") { Hud("Volumes", color = Ice.Dim, modifier = Modifier.padding(top = 8.dp)) }
         items(lib.modulesSorted, key = { "m-" + it.id }, contentType = { "volume" }) { m ->

@@ -41,10 +41,27 @@ class AppFlowTest {
         File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "shots").apply { mkdirs() }
     }
 
+    /**
+     * The test tool looks at the screen from its own thread. If the main thread is drawing at that very moment,
+     * Compose stops the look with "Detected multithreaded access". The app itself only draws on the main thread,
+     * so look again. Only looks are repeated, never taps, and any other failure still fails the test.
+     */
+    private fun <T> look(read: () -> T): T {
+        repeat(3) {
+            try { return read() } catch (e: Exception) {
+                if (!e.message.orEmpty().contains("Detected multithreaded access")) throw e
+                Thread.sleep(200)
+            }
+        }
+        return read()
+    }
+    private fun idle() = look { rule.waitForIdle() }
+    private fun until(ms: Long, ready: () -> Boolean) = look { rule.waitUntil(ms) { ready() } }
+
     private fun shot(name: String) {
-        rule.waitForIdle()
+        idle()
         Thread.sleep(250)
-        rule.waitForIdle()
+        idle()
         // What the screen shows, read from the system. Asking Compose for the picture (captureToImage) makes it
         // draw again on the main thread while this thread may still be applying changes, which now and then
         // stopped the test with "Detected multithreaded access".
@@ -53,25 +70,25 @@ class AppFlowTest {
     }
 
     private fun waitTag(tag: String, ms: Long = 15_000) =
-        rule.waitUntil(ms) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        until(ms) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
     private fun waitText(text: String, ms: Long = 15_000, substring: Boolean = false) =
-        rule.waitUntil(ms) { rule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
+        until(ms) { rule.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun scrollTo(m: SemanticsMatcher) {
-        rule.waitForIdle()
-        rule.onNodeWithTag("list").performScrollToNode(m)
+        idle()
+        look { rule.onNodeWithTag("list").performScrollToNode(m) }
     }
 
     // Taps via the accessibility click action, so a node partly under the floating bottom bar still works.
     private fun SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick)
 
-    private fun tapTag(tag: String) { scrollTo(hasTestTag(tag)); rule.onNodeWithTag(tag).tap(); rule.waitForIdle() }
-    private fun tapText(text: String) { scrollTo(hasText(text)); rule.onNodeWithText(text).tap(); rule.waitForIdle() }
-    private fun tab(route: String) { rule.onNodeWithTag("tab_$route").tap(); rule.waitForIdle() }
+    private fun tapTag(tag: String) { scrollTo(hasTestTag(tag)); rule.onNodeWithTag(tag).tap(); idle() }
+    private fun tapText(text: String) { scrollTo(hasText(text)); rule.onNodeWithText(text).tap(); idle() }
+    private fun tab(route: String) { rule.onNodeWithTag("tab_$route").tap(); idle() }
     /** Home keeps its scroll position; jump back to the top so the search bar is on screen. */
-    private fun top() { rule.waitForIdle(); rule.onNodeWithTag("list").performScrollToIndex(0); rule.waitForIdle() }
-    private fun back() { rule.onNodeWithTag("back").tap(); rule.waitForIdle() }
+    private fun top() { idle(); rule.onNodeWithTag("list").performScrollToIndex(0); idle() }
+    private fun back() { rule.onNodeWithTag("back").tap(); idle() }
 
     @Test
     fun everyScreenWorks() {
@@ -91,14 +108,14 @@ class AppFlowTest {
         // Tap an everyday word: explains it isn't a legal term
         scrollTo(hasTestTag("kp_0")); rule.onNodeWithTag("kp_0").performTouchInput { click(Offset(10f, 20f)) }
         waitTag("term_popup"); shot("03b-word-popup")
-        rule.onNodeWithTag("term_close").tap(); rule.waitForIdle()
+        rule.onNodeWithTag("term_close").tap(); idle()
         tapTag("mark_learned"); waitText("Learned, tap to undo")
         shot("04-lesson-learned")
         tapTag("next_lesson"); waitText("Choosing the entity: private company, LLP or OPC"); shot("05-next-lesson")
         // Tap a legal term ("LLPs") and get its plain meaning
         scrollTo(hasTestTag("kp_1")); rule.onNodeWithTag("kp_1").performTouchInput { click(Offset(10f, 20f)) }
         waitText("LLP (limited liability partnership)"); shot("05b-term-popup")
-        rule.onNodeWithTag("term_scrim").tap(); rule.waitForIdle()
+        rule.onNodeWithTag("term_scrim").tap(); idle()
         back(); waitTag("lesson_f1")
         back(); waitTag("open_search")
 
@@ -119,16 +136,16 @@ class AppFlowTest {
         tapTag("story_byjus"); waitText("What happened"); shot("09-story")
         tapTag("mark_studied"); waitText("Studied, tap to undo")
         back(); waitTag("tab_playbook")
-        scrollTo(hasText("Term-sheet traps ·", substring = true)); rule.onNodeWithText("Term-sheet traps ·", substring = true).tap(); rule.waitForIdle()
+        scrollTo(hasText("Term-sheet traps ·", substring = true)); rule.onNodeWithText("Term-sheet traps ·", substring = true).tap(); idle()
         tapTag("trap_participating-pref"); waitText("Ask for instead"); shot("10-trap-open")
         // Practice: quiz + flashcards
         tab("practice"); waitTag("quiz_question"); shot("11-quiz")
-        rule.onNodeWithTag("opt_0").tap(); rule.waitForIdle()
+        rule.onNodeWithTag("opt_0").tap(); idle()
         waitTag("quiz_next"); shot("12-quiz-answered")
         tapTag("quiz_next"); waitTag("quiz_question")
-        scrollTo(hasText("Flashcards ·", substring = true)); rule.onNodeWithText("Flashcards ·", substring = true).tap(); rule.waitForIdle()
+        scrollTo(hasText("Flashcards ·", substring = true)); rule.onNodeWithText("Flashcards ·", substring = true).tap(); idle()
         waitTag("flashcard"); shot("13-card-front")
-        rule.onNodeWithTag("flashcard").tap(); rule.waitForIdle(); Thread.sleep(600)
+        rule.onNodeWithTag("flashcard").tap(); idle(); Thread.sleep(600)
         waitText("Answer"); shot("14-card-back")
         tapTag("card_know")
 
@@ -156,7 +173,7 @@ class AppFlowTest {
         tapTag("chip_glossary"); waitTag("glossary_field"); shot("20a-glossary")
         rule.onNodeWithTag("glossary_field").performTextInput("sweat")
         waitTag("term_sweat-equity"); rule.onNodeWithTag("term_sweat-equity").tap(); waitTag("term_popup"); shot("20b-glossary-term")
-        rule.onNodeWithTag("term_close").tap(); rule.waitForIdle()
+        rule.onNodeWithTag("term_close").tap(); idle()
         back(); waitTag("open_search")
         tapText("Tutor"); waitTag("tutor_field")
         rule.onNodeWithTag("tutor_field").performTextInput("Can investors stop me starting another company?")
@@ -164,7 +181,7 @@ class AppFlowTest {
         back(); waitTag("open_search")
 
         // Sync & app screen
-        rule.onNodeWithTag("status_chip").tap(); rule.waitForIdle()
+        rule.onNodeWithTag("status_chip").tap(); idle()
         waitTag("sync_now"); shot("21-about")
         back(); waitTag("open_search")
 
@@ -210,9 +227,9 @@ class AppFlowTest {
         lib.gapsSorted.forEach { g ->
             runCatching {
                 tapTag("gap_${g.id}")
-                rule.waitUntil(8_000) { !gone("How it was closed") }
+                until(8_000) { !gone("How it was closed") }
                 tapTag("gap_${g.id}")
-                rule.waitUntil(8_000) { gone("How it was closed") }
+                until(8_000) { gone("How it was closed") }
             }.onFailure { failed += "loophole ${g.id}: ${it.message?.take(80)}" }
         }
         shot("30-every-item-opened")
@@ -227,28 +244,28 @@ class AppFlowTest {
         // Learned can be undone, and undo really clears it.
         tapTag("continue"); waitTag("plain")
         tapTag("mark_learned"); waitText("Learned, tap to undo")
-        tapTag("mark_learned"); rule.waitUntil(8_000) { gone("tap to undo") }
+        tapTag("mark_learned"); until(8_000) { gone("tap to undo") }
         back(); waitTag("open_search")
 
         // Search: nonsense gives a clear empty state; hostile input does not crash.
         tapTag("open_search"); waitTag("search_field")
         rule.onNodeWithTag("search_field").performTextInput("zzzzqqqxx")
-        rule.waitUntil(8_000) { !gone("No matches") }
+        until(8_000) { !gone("No matches") }
         shot("31-search-empty")
         rule.onNodeWithTag("search_field").performTextInput(" ((( \\ .* 😀 ई-कॉमर्स " + "x".repeat(400))
-        rule.waitForIdle()
+        idle()
         back(); waitTag("open_search")
 
         // Tutor with an empty question does not crash or open anything.
         tapText("Tutor"); waitTag("tutor_field")
         runCatching { rule.onNodeWithTag("tutor_find").tap() } // may be disabled while empty: either way, no crash
-        rule.waitForIdle()
+        idle()
         back(); waitTag("open_search")
 
         // 40 rapid tab switches end on the right tab with the app still responsive.
         val routes = listOf("cases", "playbook", "practice", "map", "home")
         repeat(40) { rule.onNodeWithTag("tab_${routes[it % routes.size]}").tap() }
-        rule.waitForIdle()
+        idle()
         waitTag("open_search")
         tab("cases"); waitTag("case_tiger-global-2026")
         shot("32-after-rapid-tabs")
@@ -262,7 +279,7 @@ class AppFlowTest {
                 .getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.joinToString { it.text }
             if (q.isNotBlank()) assertTrue("question repeated in one round: $q", seen.add(q))
             if (rule.onAllNodesWithTag("opt_0").fetchSemanticsNodes().isEmpty()) return@repeat
-            rule.onNodeWithTag("opt_0").tap(); rule.waitForIdle()
+            rule.onNodeWithTag("opt_0").tap(); idle()
             if (rule.onAllNodesWithTag("quiz_next").fetchSemanticsNodes().isEmpty()) return@repeat
             tapTag("quiz_next")
         }

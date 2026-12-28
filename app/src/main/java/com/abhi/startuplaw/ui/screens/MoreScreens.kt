@@ -224,7 +224,7 @@ fun TutorScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -
     var q by rememberSaveable { mutableStateOf("") }
     var asked by rememberSaveable { mutableStateOf("") }
     val answer = remember(asked, lib) { if (asked.isBlank()) null else Study.tutor(lib, vm.index(lib), asked) }
-    Screen(title = "Ask the tutor", hud = "Notes first · then Claude", onBack = back) {
+    Screen(title = "Tutor", hud = "Notes first · then Claude", onBack = back) {
         item(key = "field") { QueryField(q, { q = it }, "Your question", { if (q.isNotBlank()) asked = q.trim() }, "tutor_field", autoFocus = false, singleLine = false) }
         item(key = "ask") {
             IceButton("Find in library", onClick = { if (q.isNotBlank()) asked = q.trim() }, enabled = q.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("tutor_find"))
@@ -290,7 +290,7 @@ fun AboutScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
                 Hud("App")
                 Spacer(Modifier.height(6.dp))
                 Row { Text("Version", Modifier.weight(1f), color = Ice.Mist); Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Ice.Frost) }
-                Row { Text("Newer build", Modifier.weight(1f), color = Ice.Mist); Text(if (up.available > 0) "Build ${up.available} ready" else "None found", color = Ice.Frost) }
+                Row { Text("Newer build", Modifier.weight(1f), color = Ice.Mist); Text(if (up.available > 0) "Build ${up.available} ready" else if (up.failed) "Could not check" else "None found", color = Ice.Frost) }
                 Spacer(Modifier.height(12.dp))
                 IceButton("Check for app update", onClick = { vm.syncNow() }, primary = false, enabled = online, modifier = Modifier.fillMaxWidth())
             }

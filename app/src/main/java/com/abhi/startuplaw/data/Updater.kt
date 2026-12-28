@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 data class UpdateState(
     val available: Int = 0,          // versionCode of a newer published build, 0 if none
     val lastCheck: Long = 0L,
+    val failed: Boolean = false,     // the last check got no answer, so "none" would be a guess
 )
 
 /**
@@ -41,8 +42,11 @@ class Updater(context: Context) {
             Log.i(TAG, "latest build $latest (this ${BuildConfig.VERSION_CODE})")
             val avail = if (latest > BuildConfig.VERSION_CODE) latest else 0
             prefs.edit().putLong("lastCheck", now).putInt("available", avail).apply()
-            _state.update { it.copy(available = avail, lastCheck = now) }
-        }.onFailure { Log.w(TAG, "update check failed: ${it.message}") }
+            _state.update { it.copy(available = avail, lastCheck = now, failed = false) }
+        }.onFailure { e ->
+            Log.w(TAG, "update check failed: ${e.message}")
+            _state.update { it.copy(failed = true) }
+        }
     }
 
     companion object { private const val TAG = "StartupLaw" }

@@ -58,7 +58,7 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
     var kindKey by rememberSaveable { mutableStateOf<String?>(null) }
     val kind = kindKey?.let { StatusKind.of(it) }
     val list = lib.casesSorted.filter { (module == null || it.module == module) && (kind == null || it.kind == kind) }
-    Screen(title = "Cases & precedents", hud = "${lib.cases.size} judgments · no tag means good law", onBack = null) {
+    Screen(title = "Cases", hud = "${lib.cases.size} judgments · no tag means good law", onBack = null) {
         item(key = "filter") { ModuleFilter(lib, module, { module = it }, lib.cases.map { it.module }.toSet()) }
         item(key = "status") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
