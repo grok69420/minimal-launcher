@@ -57,6 +57,8 @@ class AppBlockerService : Service() {
 
         private const val CHANNEL_ID = "launcher_blocker"
         private const val NOTIFICATION_ID = 1
+        // Long enough for a slow phone to show the block screen.
+        private const val HIDDEN_AFTER_MS = 4_000L
         private const val POLL_INTERVAL_MS = 400L
         private const val PREFS_NAME = "AppBlocker"
         private const val FIRST_LOOKBACK_MS = 60 * 60 * 1000L
@@ -526,6 +528,7 @@ class AppBlockerService : Service() {
             box.addView(spacer(48))
             box.addView(pillButton("Return Home", true) { goHomeAndClear() })
         }
+        leaveIfHidden()
     }
 
     private fun removeOverlay() {
@@ -661,6 +664,18 @@ class AppBlockerService : Service() {
         }
     }
 
+    /**
+     * Android's settings, and any app that asks for it, make Android hide other
+     * apps' windows while they are on screen. A window that is hidden never gets
+     * the focus: then leave the app instead of covering it.
+     */
+    private fun leaveIfHidden() {
+        val shown = overlayView ?: return
+        var focused = shown.hasWindowFocus()
+        shown.viewTreeObserver.addOnWindowFocusChangeListener { focused = focused || it }
+        handler.postDelayed({ if (!focused && overlayView === shown) goHomeAndClear() }, HIDDEN_AFTER_MS)
+    }
+
     private fun promptText(text: String, size: Float, title: Boolean, topDp: Int) = TextView(this).apply {
         this.text = text
         setTextColor(Color.parseColor(if (title) Palette.TEXT else Palette.DIM))
@@ -742,6 +757,7 @@ class AppBlockerService : Service() {
             box.addView(spacer(48))
             box.addView(pillButton("Return Home", true) { goHomeAndClear() })
         }
+        leaveIfHidden()
     }
 
     // ---- In-app timer bar ---------------------------------------------------
