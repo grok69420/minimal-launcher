@@ -8,6 +8,7 @@ import android.app.UiAutomation
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
@@ -154,6 +155,14 @@ class PermissionFlowTest {
         shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
         prefs.edit().clear().commit()
         shell("input keyevent KEYCODE_HOME")
+        // Home opens a moment after the key press. If the next test starts the
+        // launcher while that is going on, the phone's own home ends up on top.
+        val home = context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,
+        )?.activityInfo?.packageName
+        val end = SystemClock.uptimeMillis() + 5_000
+        while (ui.rootInActiveWindow?.packageName != home && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
+        SystemClock.sleep(500)
     }
 
     @Test
