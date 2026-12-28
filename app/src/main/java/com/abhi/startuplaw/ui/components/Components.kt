@@ -7,10 +7,8 @@ import android.net.Uri
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -57,7 +55,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -93,7 +90,6 @@ fun FrostCard(
     val source = remember { MutableInteractionSource() }
     Column(
         modifier
-            .appear()
             .pressScale(source, enabled = onClick != null, to = 0.975f)
             .clip(CardShape)
             .background(Brush.verticalGradient(listOf(Ice.GlassHi, Ice.Glass)))
@@ -210,9 +206,8 @@ fun IceButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
     ) {
         val ink = if (primary) Ice.OnCyan else c
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (icon != null && icon != Glyph.Chevron) Icon(icon, ink, 18.dp)
+            if (icon != null) Icon(icon, ink, 18.dp)
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1)
-            if (icon == Glyph.Chevron) Icon(icon, ink, 18.dp) // "forward" points out of the button
         }
     }
 }

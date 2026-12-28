@@ -1,10 +1,6 @@
 package com.abhi.startuplaw.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -124,12 +120,10 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
 private fun TrapCard(t: Trap, expanded: Boolean, checked: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier, toggle: () -> Unit) {
     FrostCard(modifier.fillMaxWidth().testTag("trap_${t.id}"), onClick = toggle, accent = if (checked) Ice.Mint else if (expanded) Ice.Cyan else null, expanded = expanded) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Hud("Trap ${t.order.toString().padStart(2, '0')}", color = Ice.Dim, modifier = Modifier.weight(1f))
+            Text(t.clause, style = MaterialTheme.typography.titleMedium, color = Ice.Frost, modifier = Modifier.weight(1f))
             if (checked) { Icon(Glyph.Check, Ice.Mint, 16.dp); Spacer(Modifier.width(8.dp)) }
             ExpandMark(expanded)
         }
-        Spacer(Modifier.height(6.dp))
-        Text(t.clause, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
         AnimatedVisibility(expanded, enter = Reveal, exit = Conceal) {
             Column(Modifier.padding(top = 8.dp)) {
                 if (t.looks.isNotBlank()) {

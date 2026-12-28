@@ -290,7 +290,7 @@ fun AboutScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
                 Hud("App")
                 Spacer(Modifier.height(6.dp))
                 Row { Text("Version", Modifier.weight(1f), color = Ice.Mist); Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = Ice.Frost) }
-                Row { Text("Newer build", Modifier.weight(1f), color = Ice.Mist); Text(if (up.available > 0) "Build ${up.available} ready" else "None found", color = Ice.Frost) }
+                Row { Text("Newer build", Modifier.weight(1f), color = Ice.Mist); Text(if (up.available > 0) "Build ${up.available} ready" else if (up.failed) "Could not check" else "None found", color = Ice.Frost) }
                 Spacer(Modifier.height(12.dp))
                 IceButton("Check for app update", onClick = { vm.syncNow() }, primary = false, enabled = online, modifier = Modifier.fillMaxWidth())
             }

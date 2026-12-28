@@ -32,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,11 +119,9 @@ fun Screen(
     particles: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
-    val entrance = remember { Entrance() }
     IceBackground(particles) {
         Column(Modifier.fillMaxSize()) {
             TopBar(title, hud, onBack, actions)
-            androidx.compose.runtime.CompositionLocalProvider(LocalEntrance provides entrance) {
             LazyColumn(
                 modifier.fillMaxSize().testTag("list"),
                 state = state,
@@ -132,7 +129,6 @@ fun Screen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
-            }
         }
     }
 }
@@ -160,7 +156,7 @@ fun TopBar(title: String, hud: String, onBack: (() -> Unit)?, actions: @Composab
 }
 
 /** Hand-drawn line glyphs (no icon font needed, crisp at any size). */
-enum class Glyph { Back, Library, Cases, Playbook, Practice, Map, Search, Sync, Check, Close, Open, Chevron, Glossary, Gap, News, Tutor, Info }
+enum class Glyph { Back, Library, Cases, Playbook, Practice, Map, Search, Sync, Check, Close, Open, Glossary, Gap, News, Tutor, Info }
 
 @Composable
 fun Icon(g: Glyph, color: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
@@ -178,7 +174,6 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.Back -> drawPath(p(0.62f to 0.2f, 0.32f to 0.5f, 0.62f to 0.8f), c, style = s)
         Glyph.Close -> { drawPath(p(0.24f to 0.24f, 0.76f to 0.76f), c, style = s); drawPath(p(0.76f to 0.24f, 0.24f to 0.76f), c, style = s) }
         Glyph.Open -> { drawPath(p(0.24f to 0.76f, 0.76f to 0.24f), c, style = s); drawPath(p(0.36f to 0.24f, 0.76f to 0.24f, 0.76f to 0.64f), c, style = s) }
-        Glyph.Chevron -> drawPath(p(0.4f to 0.22f, 0.68f to 0.5f, 0.4f to 0.78f), c, style = s)
         Glyph.Library -> {
             drawPath(p(0.2f to 0.18f, 0.2f to 0.82f), c, style = s)
             drawPath(p(0.42f to 0.26f, 0.42f to 0.82f), c, style = s)
