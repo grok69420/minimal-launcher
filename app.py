@@ -5,6 +5,7 @@ Google Drive > Keep One Person > Finished  finished videos appear here
 
 Steps: 1 your video (+ photos) -> 2 who to keep (skipped when photos work) -> 3 check
 scenes -> working (live view) -> done. Unfinished videos can be continued later."""
+import errno
 import hmac
 import os
 import secrets
@@ -248,9 +249,34 @@ def _progress_to(progress):
     rp.set_progress(lambda f, t: progress(f, desc=t.strip()))
 
 
+SAID = ("Click on ", "Could not download the video", "No frames decoded", "ProPainter ran out of memory")
+
+
+def _why(e, again="try again"):
+    """What went wrong and what to do, in plain words. The technical text is in the log."""
+    if isinstance(e, gr.Error):  # already says it in plain words
+        return e.message
+    t = str(e).strip()
+    if isinstance(e, OSError) and e.errno == errno.ENOSPC or "no space left" in t.lower():
+        return f"The disk is full. Delete files you no longer need, then {again}."
+    if t.startswith("Could not download the video"):
+        return t.split(" (")[0]  # the downloaders' own messages stay in the log
+    if t.startswith("No frames decoded"):
+        return "This part of the video has no pictures. Check the start and end times and the video file."
+    if t.startswith("Could not read the video"):
+        return "This file could not be read as a video. Please choose another file."
+    if t.startswith(SAID):
+        return t.replace("ProPainter ran", "The graphics card ran").replace(
+            " at every fallback size. Choose the Fast quality setting.",
+            ". Start again and choose Fast under More options, Speed.")
+    if "out of memory" in t.lower():
+        return f"The graphics card ran out of memory. Close other notebooks that use it, then {again}."
+    return f"The app hit a problem it did not expect. Please {again}. The details are in the notebook's log."
+
+
 def _fail(e):
     traceback.print_exc()
-    raise gr.Error(str(e) or e.__class__.__name__)
+    raise gr.Error(_why(e))
 
 
 def _need(st):
@@ -433,7 +459,7 @@ def run_live(fn, *args):
         yield _status(box, t0), box["img"]
     rp.set_preview(None)
     if box["err"] is not None:
-        raise gr.Error(str(box["err"]) or box["err"].__class__.__name__)
+        raise gr.Error(_why(box["err"], "press Try again: finished parts are kept"))
     return box["res"]
 
 
@@ -536,7 +562,7 @@ def on_next1(video, path, start, end, photos=None, fill=None, mode=None, progres
             progress(0.01, desc="Downloading the video from the link ...")
             src = rp.fetch_link(src, os.path.join(CACHE, "links"))
         except Exception as e:
-            raise gr.Error(str(e))
+            _fail(e)
     elif src and src != video and not own_file(src):
         raise gr.Error("For safety the app only opens files from its own folder. Move the video to "
                        "Google Drive > Keep One Person, or upload it.")
