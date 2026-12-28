@@ -22,8 +22,8 @@ latest signed library and, if a newer build is published, offers a one-tap updat
   release, downloads, verifies it is this app signed with the same key, then installs over itself.
 
 ## Release process
-Every push: unit tests → build → virtual Pixel 6 (Android 14) test (`tests/emulator-test.sh`:
-instrumented walk through every screen with screenshots, install over the current published
-build, release-build tabs, online sync, offline mode, reconnect, rotation, resume, scrolling,
-2000-event monkey test). A motion test (`MotionTest`) then runs with animations ON, freezes the
-clock mid-animation and checks each animation really plays, saving the mid-animation frames. Only if all pass is the APK published.
+Every push that changes the app: unit tests → build → two virtual Pixel 6 phones (Android 14) at the same time
+(`tests/emulator-test.sh`), about 12 minutes in all. `walk`: every screen with screenshots, a motion test
+(`MotionTest`) that freezes the clock mid-animation and checks each animation really plays, 3000 random taps and
+swipes with a new seed for every build, memory. `release`: install over the current published build, every tab,
+online sync, offline mode, reconnect, rotation, resume, process death, largest text. Only if all pass is the APK published.
