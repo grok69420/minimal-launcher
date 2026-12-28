@@ -53,9 +53,36 @@ object FocusRules {
     fun scheduledMode(cal: Calendar, schedule: List<Map<String, ScheduleSlot?>>): String =
         scheduledMode(cal.get(Calendar.DAY_OF_WEEK), cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE), schedule)
 
-    /** Strict: blocking can't be paused or loosened right now. */
-    fun isStrict(strictModes: Set<String>, mode: String, focusUntil: Long, now: Long): Boolean =
-        mode in strictModes || focusUntil > now
+    /**
+     * The modes whose own blocklists apply. A focus timer adds Focus to the
+     * current mode; it must not open what that mode blocks.
+     */
+    fun activeModes(mode: String, timerRunning: Boolean): Set<String> =
+        if (timerRunning) setOf(mode, "focus") else setOf(mode)
+
+    /**
+     * True if the phone's clock was changed between two looks: [wallMs] passed
+     * on it, but [elapsedMs] on the clock nobody can set. Two seconds is where
+     * Android starts to move past usage events too.
+     */
+    fun clockMoved(wallMs: Long, elapsedMs: Long): Boolean = kotlin.math.abs(wallMs - elapsedMs) > 2_000L
+
+    /**
+     * A deadline after the phone's clock moved by [moved]: as much time left as
+     * before, and one that had passed stays passed. No timer runs for more than a
+     * day, so if more seemed left, the old clock was the wrong one (a phone that
+     * started with a flat clock battery) and the deadline is right as it is.
+     */
+    fun moveDeadline(until: Long, moved: Long, now: Long): Long {
+        val left = until - (now - moved)
+        return when {
+            left > DAY_MS -> until
+            left > 0 -> until + moved
+            else -> minOf(until, now)
+        }
+    }
+
+    private const val DAY_MS = 24 * 60 * 60_000L
 
     /** True if going from old to new would unblock or relax anything. */
     fun relaxes(old: Set<String>, new: Set<String>): Boolean = !new.containsAll(old)
@@ -96,15 +123,21 @@ object FocusRules {
     const val PAUSED = 2
     /** Screen off or phone shut down: nothing is being used. */
     const val OFF = 3
+    /** A screen was closed, also by a crash that skipped its pause. */
+    const val STOPPED = 4
 
     /**
      * Time each app was in front between [from] and [until]. Only one app
      * counts at a time, so overlapping or missing events never count twice.
+     * When that one closes and an earlier one never did, the earlier one is in
+     * front again: on some phones Recents opens and closes over an app that way.
      * [steps] may start before [from]; that time isn't counted.
      */
     fun timeInFront(steps: List<UsageStep>, from: Long, until: Long): Map<String, Long> {
         val out = HashMap<String, Long>()
         var open: UsageStep? = null
+        val under = mutableListOf<UsageStep>()
+        fun same(a: UsageStep, b: UsageStep) = a.pkg == b.pkg && a.screen == b.screen
         fun close(at: Long) {
             open?.let {
                 val spent = at - maxOf(from, it.time)
@@ -112,16 +145,28 @@ object FocusRules {
             }
             open = null
         }
-        steps.forEachIndexed { i, step ->
+        var first = true
+        steps.forEach { step ->
             when (step.kind) {
-                RESUMED -> { close(step.time); open = step }
+                RESUMED -> {
+                    open?.let { if (!same(it, step)) under.add(it) }
+                    under.removeAll { same(it, step) }
+                    close(step.time)
+                    open = step
+                }
                 PAUSED -> {
                     // Already open at the start of the period.
-                    if (i == 0) open = step.copy(time = from)
-                    if (open?.pkg == step.pkg && open?.screen == step.screen) close(step.time)
+                    if (first) open = step.copy(time = from)
+                    under.removeAll { same(it, step) }
+                    if (open?.let { same(it, step) } == true) {
+                        close(step.time)
+                        open = under.removeLastOrNull()?.copy(time = step.time)
+                    }
                 }
-                else -> close(step.time)
+                STOPPED -> under.removeAll { same(it, step) }
+                else -> { close(step.time); under.clear() }
             }
+            if (step.kind != STOPPED) first = false
         }
         close(until)
         return out

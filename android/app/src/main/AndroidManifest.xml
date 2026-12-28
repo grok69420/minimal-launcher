@@ -84,5 +84,10 @@
             </intent-filter>
         </receiver>
 
+        <!-- Wakes up when a focus timer ends, also with the screen off -->
+        <receiver
+            android:name=".service.FocusTimerEndReceiver"
+            android:exported="false" />
+
     </application>
 </manifest>

@@ -5,6 +5,7 @@ import {
   updateFolder,
   removeFolder,
   blocklistForFolder,
+  addedByFolder,
 } from '../src/utils/folders';
 import {appKey} from '../src/utils/apps';
 
@@ -27,6 +28,15 @@ test('blocking a folder blocks its apps, unblocking takes them off', () => {
   const on = blocklistForFolder(new Set(['z']), folder, true);
   expect([...on].sort()).toEqual(['a', 'b', 'z']);
   expect([...blocklistForFolder(on, folder, false)]).toEqual(['z']);
+});
+
+test('unblocking a folder leaves apps that were blocked before it', () => {
+  const folder = {id: 'f', name: 'F', apps: ['a', 'b'], blocked: false};
+  const before = new Set(['a']);
+  const added = addedByFolder(before, folder);
+  expect(added).toEqual(['b']);
+  const on = blocklistForFolder(before, folder, true);
+  expect([...blocklistForFolder(on, {...folder, added}, false)]).toEqual(['a']);
 });
 
 test('folders can be renamed and removed', () => {

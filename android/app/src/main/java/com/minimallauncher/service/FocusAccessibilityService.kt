@@ -53,8 +53,7 @@ class FocusAccessibilityService : AccessibilityService() {
         val prefs = getSharedPreferences(LauncherConfig.PREFS_NAME, Context.MODE_PRIVATE)
         val config = LauncherConfig.read(prefs)
         if (!config.blockShorts && !config.blockSites) return
-        val enabled = prefs.getBoolean("blockingEnabled", true) || LauncherConfig.focusUntil(prefs) > now
-        if (!enabled) return
+        if (!LauncherConfig.isBlockingOn(prefs, now)) return
         val root = rootInActiveWindow ?: return
 
         if (config.blockShorts) {
@@ -73,7 +72,7 @@ class FocusAccessibilityService : AccessibilityService() {
             // Skip while the user is typing in the address bar.
             if (bar.isFocused) return
             val blocked = (prefs.getStringSet("blockedApps", emptySet()) ?: emptySet()) +
-                (config.modeBlocks[LauncherConfig.modeNow(prefs, now)] ?: emptySet()) +
+                LauncherConfig.modeBlocksNow(prefs, now) +
                 LauncherConfig.tempBlocks(prefs, now).keys
             val host = SiteRules.hostOf(bar.text)
             val site = SiteRules.matches(host, SiteRules.sitesFor(blocked))

@@ -29,10 +29,10 @@ class FocusRulesTest {
 
     @Test
     fun strictDuringStrictModesOrARunningTimer() {
-        assertTrue(FocusRules.isStrict(setOf("focus"), "focus", 0, 100))
-        assertFalse(FocusRules.isStrict(setOf("focus"), "evening", 0, 100))
-        assertTrue(FocusRules.isStrict(emptySet(), "free", 200, 100))
-        assertFalse(FocusRules.isStrict(emptySet(), "free", 50, 100))
+        assertTrue(config(setOf("focus"), picked = "focus", until = noon + hour).strictNow(noon))
+        assertFalse(config(setOf("focus")).strictNow(noon))
+        assertTrue(config().strictNow(noon, focusUntil = noon + 1))
+        assertFalse(config().strictNow(noon, focusUntil = noon - 1))
     }
 
     @Test
@@ -159,5 +159,77 @@ class FocusRulesTest {
         assertTrue(strict.loosenedBy(config(setOf("focus"), blocks = strict.modeBlocks), noon))
         assertTrue(strict.loosenedBy(config(setOf("focus"), "focus", noon + hour), noon))
         assertFalse(strict.loosenedBy(config(setOf("focus"), "focus", noon + hour, mapOf("focus" to setOf("a", "b"))), noon))
+    }
+
+    @Test
+    fun aFocusTimerAddsToTheModeItRunsIn() {
+        assertEquals(setOf("sleep"), FocusRules.activeModes("sleep", false))
+        assertEquals(setOf("sleep", "focus"), FocusRules.activeModes("sleep", true))
+        assertEquals(setOf("focus"), FocusRules.activeModes("focus", true))
+    }
+
+    @Test
+    fun aChangedClockIsNoticedBothWays() {
+        assertFalse(FocusRules.clockMoved(400, 410))
+        assertFalse(FocusRules.clockMoved(3_600_000, 3_600_500)) // polling paused for an hour
+        assertTrue(FocusRules.clockMoved(-2 * hour, 400))
+        assertTrue(FocusRules.clockMoved(2 * hour, 400))
+    }
+
+    @Test
+    fun screenOffTimeIsNotTimeInTheApp() {
+        val session = AppSession()
+        assertEquals(0L, session.elapsed(100, 600))
+        assertEquals(600L, session.limitMs)
+        session.screenOn(200) // screen was never off
+        session.screenOff(300)
+        session.screenOff(350)
+        session.screenOn(5_000)
+        assertEquals(300L, session.elapsed(5_100, 600))
+    }
+
+    @Test
+    fun moreTimeCountsFromWhenItIsAskedFor() {
+        val session = AppSession()
+        session.elapsed(0, 100)
+        // The reminder stayed open far longer than the extra time.
+        session.extend(1_000, 50)
+        assertTrue(session.elapsed(1_040, 100) < session.limitMs)
+        assertTrue(session.elapsed(1_050, 100) >= session.limitMs)
+        session.reset()
+        assertEquals(0L, session.elapsed(2_000, 100))
+        assertEquals(100L, session.limitMs)
+    }
+
+    @Test
+    fun aModePickedWithoutAnEndIsNotStrict() {
+        assertTrue(config(setOf("evening"), picked = "evening", until = noon + hour).strictNow(noon))
+        // The schedule never ends it, so strict mode could never be left again.
+        assertFalse(config(setOf("evening"), picked = "evening").strictNow(noon))
+        assertFalse(config(setOf("focus"), picked = "evening", until = noon + hour).strictNow(noon))
+    }
+
+    @Test
+    fun aDeadlineKeepsItsTimeLeftWhenTheClockIsChanged() {
+        // Two hours forward with one hour left, and two hours back.
+        assertEquals(noon + 3 * hour, FocusRules.moveDeadline(noon + hour, 2 * hour, noon + 2 * hour))
+        assertEquals(noon - hour, FocusRules.moveDeadline(noon + hour, -2 * hour, noon - 2 * hour))
+        // Over since an hour: setting the clock back doesn't start it again.
+        assertEquals(noon - 2 * hour, FocusRules.moveDeadline(noon - hour, -2 * hour, noon - 2 * hour))
+        // The phone started in 1970 and then learned the time.
+        assertEquals(noon + hour, FocusRules.moveDeadline(noon + hour, noon, noon))
+    }
+
+    @Test
+    fun timeGoesOnAfterRecentsClosesOverAnApp() {
+        val steps = listOf(
+            step(0, FocusRules.RESUMED, "a"),
+            step(20, FocusRules.RESUMED, "recents"),
+            step(30, FocusRules.PAUSED, "recents"),
+        )
+        assertEquals(mapOf("a" to 90L, "recents" to 10L), FocusRules.timeInFront(steps, 0, 100))
+        // a crashed under Recents: it isn't in front again.
+        val crashed = steps.toMutableList().apply { add(2, step(25, FocusRules.STOPPED, "a")) }
+        assertEquals(mapOf("a" to 20L, "recents" to 10L), FocusRules.timeInFront(crashed, 0, 100))
     }
 }

@@ -13,6 +13,8 @@ import {button, buttonText, colors, field} from '../theme';
 export default function AppSheet({
   app: current,
   blocked,
+  // Blocking is switched off for now, so blocked apps open too.
+  paused = false,
   hidden = false,
   customName,
   onOpen,
@@ -46,6 +48,8 @@ export default function AppSheet({
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState('');
   const pkg = current ? current.packageName : null;
+  // Android would open a shortcut in the personal copy of a work app.
+  const noShortcuts = blocked || (!!current && !!current.work);
 
   useEffect(() => {
     setRenaming(false);
@@ -55,7 +59,7 @@ export default function AppSheet({
     setNewFolder('');
     setNaming(false);
     setShortcuts([]);
-    if (!pkg || blocked || typeof getShortcuts !== 'function') return;
+    if (!pkg || noShortcuts || typeof getShortcuts !== 'function') return;
     let live = true;
     getShortcuts(pkg)
       .then(list => live && setShortcuts(list || []))
@@ -63,7 +67,7 @@ export default function AppSheet({
     return () => {
       live = false;
     };
-  }, [pkg, blocked]);
+  }, [pkg, noShortcuts]);
 
   if (!app) return null;
   const used = usedToday >= 60000 ? ` Used for ${duration(usedToday)} today.` : '';
@@ -138,7 +142,9 @@ export default function AppSheet({
       onClose={onClose}
       title={app.appName}
       subtitle={
-        blocked
+        paused && (blocked || tempUntil || modeName)
+          ? `On your blocklist, but blocking is paused.${used}`
+          : blocked
           ? `Blocked. Opening it shows the block screen.${used}`
           : tempUntil
           ? `Blocked for ${minutesLeft(tempUntil)} more min.${used}`
@@ -148,7 +154,7 @@ export default function AppSheet({
           ? `Daily limit used up. It starts over at midnight.${used}`
           : `Not blocked.${used}`
       }>
-      {!blocked && !tempUntil && !modeName ? <SheetRow label="Open" onPress={onOpen} /> : null}
+      {paused || (!blocked && !tempUntil && !modeName) ? <SheetRow label="Open" onPress={onOpen} /> : null}
       {shortcuts.map(s => (
         <SheetRow
           key={s.id}

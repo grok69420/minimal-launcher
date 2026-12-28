@@ -1,5 +1,6 @@
 package com.minimallauncher.service
 
+import android.accessibilityservice.AccessibilityService
 import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.rules.TestName
@@ -141,10 +143,12 @@ class BlockScreenTest {
         checkDevice("Block screen did not appear over the blocked app", waitFor(20_000) { blockedAppCovered() })
     }
 
-    private fun launchBlockedApp() {
+    private fun launchBlockedApp() = launch(blockedPkg)
+
+    private fun launch(app: String) {
         // From the shell, like a tap on its icon. Android ignores an app that
         // opens another one from the background just after Home was pressed.
-        val component = context.packageManager.getLaunchIntentForPackage(blockedPkg)!!.component!!
+        val component = context.packageManager.getLaunchIntentForPackage(app)!!.component!!
         shell("am start -n ${component.flattenToShortString()} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
     }
 
@@ -230,6 +234,137 @@ class BlockScreenTest {
         checkDevice("Block screen stayed after the mode ended", waitFor(10_000) {
             topPackage() == blockedPkg && overlayWindowGone()
         })
+    }
+
+    /** A focus timer adds to the mode it runs in, and blocks although blocking is paused. */
+    @Test
+    fun focusTimerKeepsTheModesBlocksWhilePaused() {
+        val prefs = context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean("blockingEnabled", false)
+            .putLong(LauncherConfig.FOCUS_UNTIL_KEY, System.currentTimeMillis() + 60 * 60_000L)
+            .commit()
+        saveSettings("""{"pickedMode":{"mode":"evening","until":0},"modeBlocks":{"evening":["$blockedPkg"]}}""")
+        openBlockedApp()
+        prefs.edit().putLong(LauncherConfig.FOCUS_UNTIL_KEY, 0L).commit()
+        checkDevice("Paused blocking still covered the app after the timer", waitFor(10_000) {
+            topPackage() == blockedPkg && overlayWindowGone()
+        })
+    }
+
+    /** Going from a blocked app straight to another one must not leave the block screen up. */
+    @Test
+    fun anotherAppStaysOpenAfterABlockedOne() {
+        openBlockedApp()
+        // Longer than the blocker waits before it leaves an app it can't cover.
+        SystemClock.sleep(5_000)
+        checkDevice("Block screen went away by itself", blockedAppCovered())
+        val other = testApp(context, except = setOf(blockedPkg))
+        launch(other)
+        // Emulators can take about 22 s to report an opened app.
+        checkDevice("Block screen stayed over another app", waitFor(40_000) {
+            topPackage() == other && overlayWindowGone()
+        })
+        SystemClock.sleep(3_000)
+        checkDevice("Block screen came back over another app", topPackage() == other && overlayWindowGone())
+    }
+
+    private fun resumedPackages(): Set<String> =
+        shell("dumpsys activity activities").lineSequence().filter { "ResumedActivity" in it }
+            .mapNotNull { Regex("""\bu\d+ ([\w.]+)/""").find(it)?.groupValues?.get(1) }.toSet()
+
+    /**
+     * The blocked app is on screen, but the other half was used last. Up to
+     * Android 13 that half is Android's settings, which also count as a home app
+     * and hide the block screen: then the blocker goes home. Newer ones don't
+     * open the settings side by side from a test.
+     */
+    @Test
+    fun splitScreenDoesNotUnblockApp() {
+        assumeTrue("Before Android 10 only one half runs at a time", Build.VERSION.SDK_INT >= 29)
+        val prefs = context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE)
+        prefs.edit().putStringSet("blockedApps", emptySet()).commit()
+        val other = if (Build.VERSION.SDK_INT <= 33) {
+            Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(context.packageManager)
+        } else {
+            context.packageManager.getLaunchIntentForPackage(testApp(context, except = setOf(blockedPkg)))!!.component!!
+        }
+        val both = setOf(blockedPkg, other.packageName)
+        fun openOther(flags: Int) =
+            shell("am start -n ${other.flattenToShortString()} -f ${Intent.FLAG_ACTIVITY_NEW_TASK or flags}")
+        launchBlockedApp()
+        checkDevice("Test app did not open", waitFor(10_000) { topPackage() == blockedPkg })
+        val task = shell("dumpsys activity activities").lineSequence()
+            .first { "ResumedActivity" in it && blockedPkg in it }.let { Regex(""" t(\d+)""").find(it)!!.groupValues[1] }
+        val wmShell = "dumpsys activity service SystemUIService WMShell"
+        shell("$wmShell splitscreen moveToSideStage $task 0")
+        SystemClock.sleep(2_000)
+        openOther(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        fun toggleSplit() = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+        var toggled = false
+        if (!waitFor(5_000) { resumedPackages().containsAll(both) }) {
+            Log.i(TAG, "no split with the shell command: ${resumedPackages()}")
+            shell("input keyevent KEYCODE_HOME")
+            SystemClock.sleep(1_000)
+            launchBlockedApp()
+            SystemClock.sleep(2_000)
+            toggled = toggleSplit()
+            SystemClock.sleep(3_000)
+            openOther(0)
+            waitFor(5_000) { resumedPackages().containsAll(both) }
+            Log.i(TAG, "split toggled=$toggled: ${resumedPackages()}")
+        }
+        try {
+            assumeTrue("This phone did not open two apps side by side", resumedPackages().containsAll(both))
+            prefs.edit().putStringSet("blockedApps", setOf(blockedPkg)).commit()
+            checkDevice("Blocked app stayed open in split screen", waitFor(40_000) {
+                overlayWindowVisible() || blockedPkg !in resumedPackages()
+            })
+        } finally {
+            // Android would open the pair again for the next test.
+            if (toggled) toggleSplit() else shell("$wmShell splitscreen exitSplitScreen $task")
+            SystemClock.sleep(1_000)
+            shell("input keyevent KEYCODE_HOME")
+        }
+    }
+
+    /** Changing the phone's clock must not end a timed block or blind the blocker. */
+    @Test
+    fun changingTheClockDoesNotUnblockApp() {
+        val prefs = context.getSharedPreferences("AppBlocker", Context.MODE_PRIVATE)
+        val wall = System.currentTimeMillis()
+        val uptime = SystemClock.elapsedRealtime()
+        val hour = 60 * 60_000L
+        fun left() = LauncherConfig.tempBlocks(prefs, System.currentTimeMillis())[blockedPkg]
+            ?.minus(System.currentTimeMillis()) ?: 0L
+        fun moveClock(by: Long) {
+            val to = wall + SystemClock.elapsedRealtime() - uptime + by
+            Log.i(TAG, "set-time: " + shell("su 0 cmd alarm set-time $to"))
+            assumeTrue("The test can't set this phone's clock", waitFor(3_000) {
+                Math.abs(System.currentTimeMillis() - wall - SystemClock.elapsedRealtime() + uptime - by) < 10_000
+            })
+            // Android can file an app opened within milliseconds of the change
+            // under the old time. Nobody is that quick, so be as slow as a person.
+            SystemClock.sleep(2_000)
+        }
+        checkDevice("Blocker did not start", waitFor(20_000) { AppBlockerService.lastChecked != null })
+        saveSettings("""{"strictModes":["evening"],"pickedMode":{"mode":"evening","until":${wall + hour}}}""")
+        LauncherConfig.addTempBlock(prefs, blockedPkg, wall + hour, wall)
+        shell("settings put global auto_time 0")
+        try {
+            moveClock(2 * hour)
+            checkDevice("The timed block ended with the clock change", waitFor(5_000) { left() in 50 * 60_000L..hour })
+            checkDevice("The strict mode ended with the clock change", waitFor(5_000) { LauncherConfig.isStrictNow(prefs) })
+            openBlockedApp()
+            key("KEYCODE_HOME")
+            checkDevice("Block screen stayed after Home", waitFor(20_000) { overlayWindowGone() })
+            moveClock(-2 * hour)
+            checkDevice("The timed block changed length", waitFor(5_000) { left() in 50 * 60_000L..hour })
+            openBlockedApp()
+        } finally {
+            shell("su 0 cmd alarm set-time ${wall + SystemClock.elapsedRealtime() - uptime}")
+            shell("settings put global auto_time 1")
+        }
     }
 
     /** Essential apps only: an app the user didn't pick is covered, and opens once picked. */

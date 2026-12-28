@@ -30,7 +30,7 @@ import {colors, field, GUTTER, radius, TITLE_FONT, TITLE_MAX_SCALE} from '../the
 import {MODES, MODE_ORDER} from '../utils/modes';
 import {setModeBlock} from '../utils/blocks';
 import {isLeftOut, pickable, suggestEssentials} from '../utils/essentials';
-import {DEFAULT_SETTINGS} from '../utils/settings';
+import {DEFAULT_SETTINGS, withNames} from '../utils/settings';
 
 const noop = () => {};
 const SWITCH_TRACK = {true: colors.line, false: colors.line};
@@ -65,7 +65,9 @@ export default function BlockedAppsScreen({
   const [search, setSearch] = useState('');
   const [list, setList] = useState('always');
   const byMode = list !== 'always';
-  const [apps, setApps] = useState([]);
+  const [personal, setPersonal] = useState([]);
+  // Under the names the user gave them, as in the app list.
+  const apps = useMemo(() => withNames(personal, settings.names), [personal, settings.names]);
   const [blocked, setBlocked] = useState(new Set());
   const [enabled, setEnabled] = useState(true);
   const [coreReady, setCoreReady] = useState(true);
@@ -84,7 +86,7 @@ export default function BlockedAppsScreen({
     ])
       .then(([appList, blockedList, blockOn, perm, pin]) => {
         setAllApps(appList);
-        setApps(appList.filter(a => !a.work).sort((a, b) => a.appName.localeCompare(b.appName)));
+        setPersonal(appList.filter(a => !a.work));
         setBlocked(new Set(blockedList));
         setEnabled(blockOn);
         setCoreReady(!!(perm.usageStats && perm.overlay));
@@ -108,8 +110,11 @@ export default function BlockedAppsScreen({
   const toggleApp = useCallback(
     async pkg => {
       if (byMode) {
-        const on = !(settings.modeBlocks[list] || []).includes(pkg);
-        await updateSettings({modeBlocks: setModeBlock(settings.modeBlocks, list, pkg, on)});
+        // From what is saved when it's this one's turn, so switching two apps
+        // quickly keeps both.
+        await updateSettings(({modeBlocks}) => ({
+          modeBlocks: setModeBlock(modeBlocks, list, pkg, !(modeBlocks[list] || []).includes(pkg)),
+        }));
         return;
       }
       const next = new Set(blocked);
@@ -121,7 +126,7 @@ export default function BlockedAppsScreen({
         if (!explainStrict(e)) reportTo('blocklist.toggle')(e);
       });
     },
-    [blocked, byMode, list, settings.modeBlocks, updateSettings],
+    [blocked, byMode, list, updateSettings],
   );
 
   // Always the newest toggleApp, in a function that never changes, so the
@@ -142,12 +147,17 @@ export default function BlockedAppsScreen({
 
   // Turning it on starts with the choice of apps; the rest follows from it.
   const saveEssentials = useCallback(
-    async essentialApps => {
+    async picked => {
       setPicking(false);
+      // The picker leaves out apps on the blocklist. They stay essential, for
+      // when they are taken off it.
+      const kept = settings.essentialApps.filter(p => blocked.has(p) && !picked.includes(p));
+      const essentialApps = [...picked, ...kept];
       const ok = await updateSettings({essentialOnly: true, essentialApps});
-      if (ok && !enabled) await toggleEnabled(true);
+      // Only turning it on ends a pause, not a new choice of apps.
+      if (ok && !enabled && !settings.essentialOnly) await toggleEnabled(true);
     },
-    [updateSettings, enabled, toggleEnabled],
+    [updateSettings, enabled, toggleEnabled, settings.essentialApps, settings.essentialOnly, blocked],
   );
   const essentialOnly = settings.essentialOnly;
   const choices = useMemo(

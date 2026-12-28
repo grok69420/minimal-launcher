@@ -14,12 +14,14 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -55,15 +57,14 @@ class AppBlockerService : Service() {
 
         private const val CHANNEL_ID = "launcher_blocker"
         private const val NOTIFICATION_ID = 1
+        // Long enough for a slow phone to show the block screen.
+        private const val HIDDEN_AFTER_MS = 4_000L
         private const val POLL_INTERVAL_MS = 400L
         private const val PREFS_NAME = "AppBlocker"
         private const val FIRST_LOOKBACK_MS = 60 * 60 * 1000L
         private const val QUERY_OVERLAP_MS = 60_000L
         private const val BLOCKED_APPS_KEY = "blockedApps"
-        private const val BLOCKING_ENABLED_KEY = "blockingEnabled"
 
-        private const val DONE_CHANNEL_ID = "launcher_focus_done"
-        private const val DONE_NOTIFICATION_ID = 2
         private val MODE_NAMES = mapOf("focus" to "Focus", "evening" to "Evening", "sleep" to "Sleep", "free" to "Free time")
         private const val KIND_BLOCK = "block"
         private const val KIND_DELAY = "delay"
@@ -87,8 +88,11 @@ class AppBlockerService : Service() {
     private var overlayPackage: String? = null
     private var overlayKind: String? = null
 
-    /** The app in front, and how long it was used today if it has a daily limit. */
-    private class Foreground(val pkg: String?, val usedTodayMs: Long)
+    /**
+     * The app in front, how long it was used today if it has a daily limit, and
+     * the other apps on screen with it in split screen.
+     */
+    private class Foreground(val pkg: String?, val usedTodayMs: Long, val beside: Set<String>)
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -97,7 +101,7 @@ class AppBlockerService : Service() {
             usageHandler.post {
                 val foreground = try {
                     val front = getForegroundPackage()
-                    Result.success(Foreground(front, front?.let { usedToday(it) } ?: 0L))
+                    Result.success(Foreground(front, front?.let { usedToday(it) } ?: 0L, beside))
                 } catch (e: RuntimeException) {
                     Result.failure(e)
                 }
@@ -114,7 +118,7 @@ class AppBlockerService : Service() {
         if (!polling || round != pollRound) return
         try {
             val front = foreground.getOrThrow()
-            checkAndBlock(front.pkg, front.usedTodayMs)
+            checkAndBlock(front.pkg, front.usedTodayMs, front.beside)
             lastChecked = front.pkg
         } catch (e: RuntimeException) {
             // One bad tick (e.g. overlay permission revoked mid-use) must
@@ -140,6 +144,7 @@ class AppBlockerService : Service() {
     private fun startPolling() {
         polling = true
         pollRound++
+        session.screenOn(SystemClock.elapsedRealtime())
         // Time with the screen off is not time in the app.
         usageHandler.post { dailyRead = null }
         // Check at once (screen on, unlock, service restart): the user may be
@@ -151,6 +156,7 @@ class AppBlockerService : Service() {
     private fun stopPolling() {
         polling = false
         pollRound++
+        session.screenOff(SystemClock.elapsedRealtime())
         handler.removeCallbacks(pollRunnable)
     }
 
@@ -163,6 +169,7 @@ class AppBlockerService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         myPackageName = packageName
         createNotificationChannel()
+        FocusTimerEnd.createChannel(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -189,8 +196,10 @@ class AppBlockerService : Service() {
     // What the user is doing in the current app, for the per-app rules.
     private var currentApp: String? = null
     private var delayPassed: String? = null
-    private var sessionStart = 0L
-    private var sessionLimitMs = 0L
+    private val session = AppSession()
+
+    // Whether the current app was really open, not only behind a prompt.
+    private var appOpened = false
 
     // Screens that sit briefly on top of an app (permission prompts) must
     // not count as leaving it. Not "android": that is also the "choose a
@@ -202,16 +211,16 @@ class AppBlockerService : Service() {
         "com.android.permissioncontroller",
     )
 
-    private fun checkAndBlock(foregroundPackage: String?, usedTodayMs: Long) {
+    private fun checkAndBlock(foregroundPackage: String?, usedTodayMs: Long, beside: Set<String>) {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        ClockGuard.check(this)
         val now = System.currentTimeMillis()
-        notifyFocusDone(prefs, now)
-        val focusRunning = LauncherConfig.focusUntil(prefs) > now
+        FocusTimerEnd.notifyIfDone(this, now)
         val config = LauncherConfig.read(prefs)
         if (foregroundPackage != null && foregroundPackage !in passThrough) {
             applyGrayscale(config, foregroundPackage)
         }
-        val paused = !prefs.getBoolean(BLOCKING_ENABLED_KEY, true) && !focusRunning
+        val paused = !LauncherConfig.isBlockingOn(prefs, now)
         if (paused != shownPaused) {
             shownPaused = paused
             getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification())
@@ -232,23 +241,33 @@ class AppBlockerService : Service() {
         }
 
         val always = prefs.getStringSet(BLOCKED_APPS_KEY, emptySet()) ?: emptySet()
-        val mode = LauncherConfig.modeNow(prefs, now)
-        val inMode = config.modeBlocks[mode] ?: emptySet()
+        val inMode = LauncherConfig.modeBlocksNow(prefs, now)
         val timed = LauncherConfig.tempBlocks(prefs, now)
         if (FocusRules.isBlocked(foregroundPackage, always + inMode, timed, now)) {
             removeTimerBar()
             if (overlayPackage != foregroundPackage || overlayKind != KIND_BLOCK) {
-                showBlockOverlay(foregroundPackage, blockReason(prefs, config, foregroundPackage, always, mode, timed, now))
+                showBlockOverlay(foregroundPackage, blockReason(prefs, config, foregroundPackage, always, timed, now))
             }
             return
         }
         if (outsideEssentials(config, foregroundPackage)) {
             removeTimerBar()
             if (overlayPackage != foregroundPackage || overlayKind != KIND_BLOCK) {
-                showBlockOverlay(
-                    foregroundPackage,
-                    "${labelFor(foregroundPackage)} isn’t one of your essential apps. You can change them in the launcher’s blocklist.",
-                )
+                showBlockOverlay(foregroundPackage, blockReason(prefs, config, foregroundPackage, always, timed, now))
+            }
+            return
+        }
+
+        // Split screen: tapping the other half doesn't tell us anything, so a
+        // blocked app there is covered as well.
+        val other = if (foregroundPackage in homeApps) null else beside.firstOrNull {
+            it != myPackageName && it !in passThrough && it !in homeApps &&
+                (FocusRules.isBlocked(it, always + inMode, timed, now) || outsideEssentials(config, it))
+        }
+        if (other != null) {
+            removeTimerBar()
+            if (overlayPackage != other || overlayKind != KIND_BLOCK) {
+                showBlockOverlay(other, blockReason(prefs, config, other, always, timed, now))
             }
             return
         }
@@ -264,47 +283,52 @@ class AppBlockerService : Service() {
             return
         }
         if (rule.timerMin > 0) {
-            if (sessionLimitMs == 0L) {
-                sessionStart = now
-                sessionLimitMs = rule.timerMin * minuteMs
-            }
-            val elapsed = now - sessionStart
-            if (elapsed >= sessionLimitMs) {
+            val elapsed = session.elapsed(SystemClock.elapsedRealtime(), rule.timerMin * minuteMs)
+            if (elapsed >= session.limitMs) {
                 removeTimerBar()
                 showTimeUpOverlay(foregroundPackage, elapsed)
                 return
             }
+            appOpened = true
             removeOverlay()
-            showTimerBar(FocusRules.timerFraction(elapsed, sessionLimitMs))
+            showTimerBar(FocusRules.timerFraction(elapsed, session.limitMs))
             return
         }
+        appOpened = true
         removeTimerBar()
         removeOverlay()
     }
 
+    // Android's settings hold a stand-in home screen too, but are an app here.
+    private val homeApps by lazy {
+        val settings = Intent(android.provider.Settings.ACTION_SETTINGS).resolveActivity(packageManager)
+        EssentialApps.homeApps(this) - setOfNotNull(settings?.packageName)
+    }
+
     // Asked again only when the app or the settings change, not on every poll.
-    private var essentialsKey: Pair<LauncherConfig, String>? = null
-    private var essentialsBlock = false
+    private var essentialsConfig: LauncherConfig? = null
+    private val essentialsBlock = HashMap<String, Boolean>()
 
     private fun outsideEssentials(config: LauncherConfig, pkg: String): Boolean {
-        val key = essentialsKey
-        if (key == null || key.first !== config || key.second != pkg) {
-            essentialsBlock = EssentialApps.blocks(this, config, pkg)
-            essentialsKey = config to pkg
+        if (essentialsConfig !== config || pkg !in essentialsBlock && essentialsBlock.size > 2) {
+            essentialsBlock.clear()
+            essentialsConfig = config
         }
-        return essentialsBlock
+        return essentialsBlock.getOrPut(pkg) { EssentialApps.blocks(this, config, pkg) }
     }
 
     private fun onAppChanged(prefs: android.content.SharedPreferences, config: LauncherConfig, next: String, now: Long) {
         val left = currentApp
-        if (left != null && left != myPackageName) {
+        // Not after only seeing a prompt: trying a blocked app must not start
+        // its wait all over again.
+        if (left != null && left != myPackageName && appOpened) {
             val exit = config.rules[left]?.exitBlockMin ?: 0
             if (exit > 0) LauncherConfig.addTempBlock(prefs, left, now + exit * 60_000L, now)
         }
         currentApp = next
         delayPassed = null
-        sessionStart = 0L
-        sessionLimitMs = 0L
+        appOpened = false
+        session.reset()
     }
 
     // Last grayscale state this service set, so the setting is only written
@@ -323,24 +347,6 @@ class AppBlockerService : Service() {
         if (Grayscale.set(this, wanted)) grayApplied = wanted
     }
 
-    private fun notifyFocusDone(prefs: android.content.SharedPreferences, now: Long) {
-        val until = LauncherConfig.focusUntil(prefs)
-        if (until == 0L || until > now || prefs.getBoolean(LauncherConfig.FOCUS_NOTIFIED_KEY, true)) return
-        prefs.edit().putBoolean(LauncherConfig.FOCUS_NOTIFIED_KEY, true).apply()
-        val notification = NotificationCompat.Builder(this, DONE_CHANNEL_ID)
-            .setContentTitle("Focus session done")
-            .setContentText("Nice work. Take a short break.")
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-        try {
-            getSystemService(NotificationManager::class.java)?.notify(DONE_NOTIFICATION_ID, notification)
-        } catch (e: SecurityException) {
-            // notifications not allowed
-        }
-    }
-
     // Activities currently resumed: "package/class" -> (open instances, time
     // last resumed), kept across polls. Usage events only report changes, so
     // an app opened before this service (re)started, or one that comes back
@@ -354,11 +360,14 @@ class AppBlockerService : Service() {
     // count can stay above zero after the app has left. An entry paused after
     // its last resume therefore only counts as the foreground when no entry
     // without such a pause is left.
-    private class Resumed(var count: Int, var since: Long, var pausedAt: Long = 0L)
+    private class Resumed(var count: Int, var since: Long, var pausedAt: Long = 0L, var goneAt: Long = 0L)
     // Everything from here to getForegroundPackage is used on usageThread only.
     private val resumed = HashMap<String, Resumed>()
     private var lastQueryEnd = 0L
+    private var lastQueryElapsed = 0L
     private var lastTop: String? = null
+    private var lastTopKey: String? = null
+    private var beside = emptySet<String>()
     // Events can be recorded long after their time stamp (seen on Android
     // 13 and 14 emulators: up to about 22 s, so an app opened just before the
     // blocker started was never covered), so each query overlaps the last one by
@@ -367,6 +376,18 @@ class AppBlockerService : Service() {
 
     private fun getForegroundPackage(): String? {
         val now = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
+        // The phone's clock was changed, and Android moves the times of past
+        // events along with it. Look back afresh: carrying on from the old time
+        // would see nothing until the clock got there again.
+        var before: String? = null
+        if (lastQueryEnd != 0L && FocusRules.clockMoved(now - lastQueryEnd, elapsed - lastQueryElapsed)) {
+            before = lastTopKey
+            resumed.clear()
+            seen = HashSet()
+            lastQueryEnd = 0L
+        }
+        lastQueryElapsed = elapsed
         val start = if (lastQueryEnd == 0L) now - FIRST_LOOKBACK_MS else lastQueryEnd - QUERY_OVERLAP_MS
         val events = usageStatsManager.queryEvents(start, now)
         val event = UsageEvents.Event()
@@ -376,7 +397,13 @@ class AppBlockerService : Service() {
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             val type = event.eventType
-            if (type != UsageEvents.Event.ACTIVITY_RESUMED && type != UsageEvents.Event.ACTIVITY_PAUSED) continue
+            if (type !in setOf(
+                    UsageEvents.Event.ACTIVITY_RESUMED,
+                    UsageEvents.Event.ACTIVITY_PAUSED,
+                    UsageEvents.Event.ACTIVITY_STOPPED,
+                    UsageEvents.Event.SCREEN_NON_INTERACTIVE,
+                )
+            ) continue
             val id = "${event.timeStamp}/$type/${activityKey(event)}"
             if (event.timeStamp >= keepFrom) nowSeen.add(id)
             if (id in seen) continue
@@ -391,13 +418,24 @@ class AppBlockerService : Service() {
                     val entry = resumed[key] ?: continue
                     if (--entry.count <= 0) resumed.remove(key) else entry.pausedAt = maxOf(entry.pausedAt, event.timeStamp)
                 }
+                // Only for split screen: such an entry is not on screen any more,
+                // even if its pause was never reported (a crash).
+                UsageEvents.Event.ACTIVITY_STOPPED -> resumed[activityKey(event)]?.goneAt = event.timeStamp
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> resumed.values.forEach { it.goneAt = event.timeStamp }
             }
         }
+        // Nothing since: the app in front then still is.
+        if (before != null && resumed.isEmpty()) resumed[before] = Resumed(1, now)
         val first = lastQueryEnd == 0L
         lastQueryEnd = now
         seen = nowSeen
         val clean = resumed.filter { it.value.pausedAt <= it.value.since }.ifEmpty { resumed }
-        val top = clean.maxByOrNull { it.value.since }?.key?.substringBefore('/')
+        lastTopKey = clean.maxByOrNull { it.value.since }?.key
+        val top = lastTopKey?.substringBefore('/')
+        // Android pauses the app you leave before it resumes the next one, so two
+        // apps resumed at once are both on screen.
+        beside = clean.filter { it.value.pausedAt <= it.value.since && it.value.goneAt < it.value.since }
+            .mapTo(HashSet()) { it.key.substringBefore('/') }.apply { remove(top) }
         if (first || top != lastTop) {
             android.util.Log.i("AppBlockerService", "foreground=$top resumed=" +
                 resumed.entries.sortedBy { it.value.since }.joinToString { "${it.key}x${it.value.count}@${now - it.value.since}ms" })
@@ -406,7 +444,7 @@ class AppBlockerService : Service() {
         return top
     }
 
-    private class DailyRead(val pkg: String, val usedMs: Long, val at: Long)
+    private class DailyRead(val pkg: String, val usedMs: Long, val at: Long, val day: Long)
     private var dailyRead: DailyRead? = null
 
     /**
@@ -421,8 +459,9 @@ class AppBlockerService : Service() {
             return 0L
         }
         val now = System.currentTimeMillis()
-        val read = dailyRead?.takeIf { it.pkg == pkg && now - it.at in 0 until DAILY_REREAD_MS }
-            ?: DailyRead(pkg, UsageToday.read(usageStatsManager, now)[pkg] ?: 0L, now).also { dailyRead = it }
+        val day = UsageToday.midnight(now)
+        val read = dailyRead?.takeIf { it.pkg == pkg && it.day == day && now - it.at in 0 until DAILY_REREAD_MS }
+            ?: DailyRead(pkg, UsageToday.read(usageStatsManager, now)[pkg] ?: 0L, now, day).also { dailyRead = it }
         return read.usedMs + now - read.at
     }
 
@@ -451,16 +490,24 @@ class AppBlockerService : Service() {
         config: LauncherConfig,
         pkg: String,
         always: Set<String>,
-        mode: String,
         timed: Map<String, Long>,
         now: Long,
     ): String {
         val label = labelFor(pkg)
         if (pkg in always) return "$label is blocked. You set it aside to protect your attention."
-        val byMode = pkg in (config.modeBlocks[mode] ?: emptySet())
+        val current = config.currentMode(now)
         val timer = LauncherConfig.focusUntil(prefs)
-        val modeEnds = if (!byMode) 0L else if (timer > now) timer else config.modeEnds(now)
+        // The timer adds Focus to the current mode. If both block the app, the current mode is named.
+        val byCurrent = pkg in (config.modeBlocks[current] ?: emptySet())
+        val byMode = byCurrent || pkg in LauncherConfig.modeBlocksNow(prefs, now)
+        val mode = if (byCurrent) current else "focus"
+        val modeEnds = when {
+            !byMode -> 0L
+            !byCurrent -> timer
+            else -> config.modeEnds(now).let { if (it != 0L && current == "focus") maxOf(it, timer) else it }
+        }
         val until = maxOf(modeEnds, timed[pkg] ?: 0L)
+        if (!byMode && until <= now) return "$label isn’t one of your essential apps. You can change them in the launcher’s blocklist."
         // A mode without a known end outlasts any timed block.
         if (byMode && modeEnds == 0L || until <= now) return "$label is blocked while ${MODE_NAMES[mode]} is on."
         // The mode after this one may block the app too, so promise nothing more for a mode.
@@ -477,6 +524,7 @@ class AppBlockerService : Service() {
             box.addView(spacer(48))
             box.addView(pillButton("Return Home", true) { goHomeAndClear() })
         }
+        leaveIfHidden()
     }
 
     private fun removeOverlay() {
@@ -612,6 +660,18 @@ class AppBlockerService : Service() {
         }
     }
 
+    /**
+     * Android's settings, and any app that asks for it, make Android hide other
+     * apps' windows while they are on screen. A window that is hidden never gets
+     * the focus: then leave the app instead of covering it.
+     */
+    private fun leaveIfHidden() {
+        val shown = overlayView ?: return
+        var focused = shown.hasWindowFocus()
+        shown.viewTreeObserver.addOnWindowFocusChangeListener { focused = focused || it }
+        handler.postDelayed({ if (!focused && overlayView === shown) goHomeAndClear() }, HIDDEN_AFTER_MS)
+    }
+
     private fun promptText(text: String, size: Float, title: Boolean, topDp: Int) = TextView(this).apply {
         this.text = text
         setTextColor(Color.parseColor(if (title) Palette.TEXT else Palette.DIM))
@@ -676,7 +736,7 @@ class AppBlockerService : Service() {
             box.addView(pillButton("Close $label", true) { goHomeAndClear() })
             box.addView(spacer(12))
             box.addView(pillButton("5 more minutes", false) {
-                sessionLimitMs += 5 * 60_000L
+                session.extend(SystemClock.elapsedRealtime(), 5 * 60_000L)
                 removeOverlay()
             })
         }
@@ -693,6 +753,7 @@ class AppBlockerService : Service() {
             box.addView(spacer(48))
             box.addView(pillButton("Return Home", true) { goHomeAndClear() })
         }
+        leaveIfHidden()
     }
 
     // ---- In-app timer bar ---------------------------------------------------
@@ -726,6 +787,10 @@ class AppBlockerService : Service() {
                 gravity = Gravity.TOP
                 // Just below the status bar, which draws over app overlays.
                 y = statusBarHeight()
+                // Android 12 and newer drop touches under a more solid overlay.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    alpha = getSystemService(InputManager::class.java)?.maximumObscuringOpacityForTouch ?: 0.8f
+                }
             }
             try {
                 windowManager.addView(bar, params)
@@ -791,14 +856,6 @@ class AppBlockerService : Service() {
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
-            val done = NotificationChannel(
-                DONE_CHANNEL_ID,
-                "Focus timer",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Tells you when a focus session ends"
-            }
-            getSystemService(NotificationManager::class.java)?.createNotificationChannel(done)
         }
     }
 

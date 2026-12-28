@@ -3,9 +3,9 @@ import {SENTRY_DSN, TELEMETRY} from '../config';
 
 let started = false;
 
-// Android package names look like com.example.app. Replace any such token
+// Android package names look like com.example.app or com.example. Replace any such token
 // so no installed or blocked app ever leaves the device.
-const PACKAGE_RE = /\b[a-zA-Z][\w]*(?:\.[a-zA-Z_][\w]*){2,}\b/g;
+const PACKAGE_RE = /\b[a-zA-Z][\w]*(?:\.[a-zA-Z_][\w]*)+\b/g;
 export const scrubText = text =>
   typeof text === 'string' ? text.replace(PACKAGE_RE, '[app]') : text;
 

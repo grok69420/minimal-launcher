@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {BackHandler, View, Text, ScrollView, StyleSheet, useWindowDimensions} from 'react-native';
 import PressScale from '../components/PressScale';
 import AppPickerSheet from '../components/AppPickerSheet';
@@ -43,6 +43,7 @@ export default function GuideScreen({onDone}) {
   const [blocked, setBlocked] = useState([]);
   const [picked, setPicked] = useState([]);
   const [choosing, setChoosing] = useState(false);
+  const added = useRef(false);
   const [error, setError] = useState('');
   const [tried, setTried] = useState([]);
   const step = STEPS[at];
@@ -76,11 +77,12 @@ export default function GuideScreen({onDone}) {
 
   const next = async () => {
     setError('');
-    if (step.apps && picked.length) {
+    // Going back and unticking an app takes off what this step added.
+    if (step.apps && (picked.length || added.current)) {
       try {
         const all = [...new Set([...blocked, ...picked])];
         await saveBlocked(all);
-        setBlocked(all);
+        added.current = picked.length > 0;
       } catch (e) {
         reportTo('guide.block')(e);
         setError('Couldn’t save the blocklist. Try again.');
