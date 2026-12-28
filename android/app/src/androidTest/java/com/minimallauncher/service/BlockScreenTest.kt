@@ -291,13 +291,15 @@ class BlockScreenTest {
         shell("$wmShell splitscreen moveToSideStage $task 0")
         SystemClock.sleep(2_000)
         openSettings(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+        fun toggleSplit() = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+        var toggled = false
         if (!waitFor(5_000) { resumedPackages().containsAll(both) }) {
             Log.i(TAG, "no split with the shell command: ${resumedPackages()}")
             shell("input keyevent KEYCODE_HOME")
             SystemClock.sleep(1_000)
             launchBlockedApp()
             SystemClock.sleep(2_000)
-            val toggled = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+            toggled = toggleSplit()
             SystemClock.sleep(3_000)
             openSettings(0)
             waitFor(5_000) { resumedPackages().containsAll(both) }
@@ -309,7 +311,8 @@ class BlockScreenTest {
             checkDevice("Blocked app stayed open in split screen", waitFor(40_000) { overlayWindowVisible() })
         } finally {
             // Android would open the pair again for the next test.
-            shell("$wmShell splitscreen exitSplitScreen $task")
+            if (toggled) toggleSplit() else shell("$wmShell splitscreen exitSplitScreen $task")
+            SystemClock.sleep(1_000)
             shell("input keyevent KEYCODE_HOME")
         }
     }
