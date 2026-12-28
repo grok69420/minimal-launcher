@@ -473,6 +473,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
      */
     @ReactMethod
     fun verifyPin(pin: String, promise: Promise) {
+        ClockGuard.check(reactApplicationContext)
         val prefs = prefs()
         val now = System.currentTimeMillis()
         val elapsed = SystemClock.elapsedRealtime()
@@ -526,6 +527,7 @@ class AppBlockerModule(reactContext: ReactApplicationContext) :
     // A forgotten PIN: removable a day after asking, long enough that it is
     // no quick way around a block. Null if nobody asked.
     private fun resetWait(): Long? {
+        ClockGuard.check(reactApplicationContext)
         val asked = PinSecurity.decodeLock(prefs().getString(PIN_RESET_KEY, null)) ?: return null
         return PinSecurity.remainingLockMs(
             asked, System.currentTimeMillis(), SystemClock.elapsedRealtime(), bootCount(),

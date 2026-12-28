@@ -207,9 +207,14 @@ class LauncherConfig(
             if (config.pickedMode == null || now >= config.pickedUntil) return
             val next = LauncherConfig(emptySet(), emptyMap(), modeSchedule = config.modeSchedule).modeEnds(now)
             if (next == 0L || config.strictNow(now) && next < config.pickedUntil) return
+            prefs.edit().also { movePick(prefs, it, next) }.apply()
+        }
+
+        /** Puts another end time on the mode picked by hand. */
+        fun movePick(prefs: SharedPreferences, edit: SharedPreferences.Editor, until: Long) {
             val json = JSONObject(prefs.getString(SETTINGS_KEY, null) ?: return)
-            json.getJSONObject("pickedMode").put("until", next)
-            prefs.edit().putString(SETTINGS_KEY, json.toString()).apply()
+            json.getJSONObject("pickedMode").put("until", until)
+            edit.putString(SETTINGS_KEY, json.toString())
         }
     }
 }

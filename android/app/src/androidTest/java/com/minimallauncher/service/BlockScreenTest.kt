@@ -343,14 +343,18 @@ class BlockScreenTest {
             assumeTrue("The test can't set this phone's clock", waitFor(3_000) {
                 Math.abs(System.currentTimeMillis() - wall - SystemClock.elapsedRealtime() + uptime - by) < 10_000
             })
+            // Android can file an app opened within milliseconds of the change
+            // under the old time. Nobody is that quick, so be as slow as a person.
+            SystemClock.sleep(2_000)
         }
         checkDevice("Blocker did not start", waitFor(20_000) { AppBlockerService.lastChecked != null })
-        prefs.edit().putStringSet("blockedApps", emptySet()).commit()
+        saveSettings("""{"strictModes":["evening"],"pickedMode":{"mode":"evening","until":${wall + hour}}}""")
         LauncherConfig.addTempBlock(prefs, blockedPkg, wall + hour, wall)
         shell("settings put global auto_time 0")
         try {
             moveClock(2 * hour)
             checkDevice("The timed block ended with the clock change", waitFor(5_000) { left() in 50 * 60_000L..hour })
+            checkDevice("The strict mode ended with the clock change", waitFor(5_000) { LauncherConfig.isStrictNow(prefs) })
             openBlockedApp()
             key("KEYCODE_HOME")
             checkDevice("Block screen stayed after Home", waitFor(20_000) { overlayWindowGone() })

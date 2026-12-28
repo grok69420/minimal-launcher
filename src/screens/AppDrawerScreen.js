@@ -121,8 +121,8 @@ export default function AppDrawerScreen({
   }, []);
   // Apps blocked only while the current mode is on.
   const inMode = useMemo(
-    () => blockedIn([], settings, mode.key),
-    [settings, mode.key],
+    () => blockedIn([], settings, mode.key, now || new Date()),
+    [settings, mode.key, now],
   );
   // How long each app was used today, for the app sheet.
   const [usage, setUsage] = useState({});

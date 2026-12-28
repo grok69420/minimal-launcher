@@ -131,9 +131,7 @@ class AppBlockerService : Service() {
     // No app can be opened while the screen is off, so poll only while it
     // is on. Not gated on the lock screen: apps can show over it.
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_TIME_CHANGED) ClockGuard.check(context) else updatePolling()
-        }
+        override fun onReceive(context: Context, intent: Intent) = updatePolling()
     }
     private var receiverRegistered = false
     private var polling = false
@@ -176,7 +174,6 @@ class AppBlockerService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
-            addAction(Intent.ACTION_TIME_CHANGED)
         }
         // Protected system broadcasts still reach a not-exported receiver.
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -265,7 +262,7 @@ class AppBlockerService : Service() {
         // blocked app there is covered as well.
         val other = if (foregroundPackage in homeApps) null else beside.firstOrNull {
             it != myPackageName && it !in passThrough && it !in homeApps &&
-                (FocusRules.isBlocked(it, always + inMode, timed, now) || EssentialApps.blocks(this, config, it))
+                (FocusRules.isBlocked(it, always + inMode, timed, now) || outsideEssentials(config, it))
         }
         if (other != null) {
             removeTimerBar()
@@ -309,16 +306,15 @@ class AppBlockerService : Service() {
     }
 
     // Asked again only when the app or the settings change, not on every poll.
-    private var essentialsKey: Pair<LauncherConfig, String>? = null
-    private var essentialsBlock = false
+    private var essentialsConfig: LauncherConfig? = null
+    private val essentialsBlock = HashMap<String, Boolean>()
 
     private fun outsideEssentials(config: LauncherConfig, pkg: String): Boolean {
-        val key = essentialsKey
-        if (key == null || key.first !== config || key.second != pkg) {
-            essentialsBlock = EssentialApps.blocks(this, config, pkg)
-            essentialsKey = config to pkg
+        if (essentialsConfig !== config || pkg !in essentialsBlock && essentialsBlock.size > 2) {
+            essentialsBlock.clear()
+            essentialsConfig = config
         }
-        return essentialsBlock
+        return essentialsBlock.getOrPut(pkg) { EssentialApps.blocks(this, config, pkg) }
     }
 
     private fun onAppChanged(prefs: android.content.SharedPreferences, config: LauncherConfig, next: String, now: Long) {

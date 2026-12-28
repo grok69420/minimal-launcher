@@ -3,10 +3,11 @@ package com.minimallauncher.service
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
+import com.minimallauncher.MainApplication
 import com.minimallauncher.security.PinSecurity
 
 /**
- * Focus timers, timed blocks and PIN waits are saved with the phone's clock, so
+ * Focus timers, timed blocks, picked strict modes and PIN waits are saved with the phone's clock, so
  * they survive a restart. When that clock is changed this moves them along, so
  * setting it forward ends none of them early and setting it back revives none.
  */
@@ -47,6 +48,11 @@ object ClockGuard {
             if (lock.wallStart > now - moved) continue
             edit.putString(key, PinSecurity.encodeLock(lock.copy(wallStart = lock.wallStart + moved)))
         }
+        // Other picked modes end when the schedule says, whatever the clock did.
+        val config = LauncherConfig.read(prefs)
+        val strictPick = config.pickedMode in config.strictModes && config.pickedUntil > now - moved
+        if (strictPick) LauncherConfig.movePick(prefs, edit, FocusRules.moveDeadline(config.pickedUntil, moved, now))
         edit.apply()
+        if (strictPick) (context.applicationContext as? MainApplication)?.reload("clock changed")
     }
 }
