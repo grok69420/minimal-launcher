@@ -3,6 +3,10 @@
 # Harsh by design: any crash, ANR, blank or wrong screen, stale bundled library, slow cold start
 # or memory blow-up fails the run, and nothing is published.
 set -uo pipefail
+# Two phones share the work, so it takes half the time: "walk" (every screen, animations, random taps, memory) and
+# "release" (update, offline, rotation, big text). Without a name everything runs on one phone.
+PART=${1:-all}
+part() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 PKG=com.abhi.startuplaw
 DBG=com.abhi.startuplaw.debug
 OUT=test-shots
@@ -92,10 +96,11 @@ ui_test() { # class, outfile
 # Let the freshly booted phone settle.
 adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1
 for i in $(seq 1 24); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 5; done
-sleep 45; quiet; adb shell input keyevent KEYCODE_HOME
+sleep 20; quiet; adb shell input keyevent KEYCODE_HOME
 adb logcat -c
 log "Device: $(adb shell getprop ro.product.model) / Android $(adb shell getprop ro.build.version.release)"
 
+if part walk; then
 log "1. Walk every screen (instrumented UI tests, debug build)"
 adb install -r app-debug.apk >/dev/null || fail "install debug build"
 adb install -r app-debug-androidTest.apk >/dev/null || fail "install UI test"
@@ -122,7 +127,9 @@ fi
 log "  motion test passed"
 adb uninstall "$DBG.test" >/dev/null 2>&1; adb uninstall "$DBG" >/dev/null 2>&1
 adb logcat -c
+fi
 
+if part release; then
 log "2. Install over the build phones have now"
 if [ -f previous.apk ]; then
   adb install previous.apk >/dev/null || fail "install previous build"
@@ -223,34 +230,30 @@ for t in Cases Playbook Practice Progress; do tap "$t"; alive "big text $t"; noc
 tap "Library"
 adb shell settings put system font_scale 1.0; adb shell cmd uimode night no >/dev/null 2>&1; sleep 3
 alive "text size reset"; nocrash "text size reset"
+fi
 
-log "8. Scroll smoothness with animations ON (informational on a software-rendered emulator)"
+if part walk; then
+# A new seed for every build finds more over time than the same taps again; repeat one with SEED=<number>.
+SEED=${SEED:-${GITHUB_RUN_NUMBER:-4242}}
+log "8. Random taps, swipes and rotations with animations ON (3000, seed $SEED)"
+if [ "$PART" = walk ]; then adb install -r StartupLawLibrary.apk >/dev/null || fail "install"; launch; sleep 5; alive "launch"; fi
 anims 1
-adb shell cmd package compile -m speed-profile -f "$PKG" >/dev/null 2>&1; launch >/dev/null; sleep 3
-adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
-for i in 1 2 3 4 5 6; do adb shell input swipe 540 1800 540 500 250; sleep 0.5; done
-for i in 1 2 3; do adb shell input swipe 540 600 540 1900 250; sleep 0.5; done
-adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|Slow UI thread|Slow issue draw|Frame deadline missed|Number High input" | sed 's/^/  /' | tee -a "$OUT/report.txt"
-
-log "9. Monkey test with animations ON (3 seeds x 3000 random taps, swipes and rotations)"
-for seed in 4242 777 31337; do
-  adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 2 --pct-rotation 3 --throttle 40 -s $seed -v 3000 > "$OUT/monkey-$seed.txt" 2>&1
-  grep -qE "CRASH|ANR in|NOT RESPONDING" "$OUT/monkey-$seed.txt" && { grep -A20 -E "CRASH|ANR|NOT RESPONDING" "$OUT/monkey-$seed.txt" | head -40 | tee -a "$OUT/report.txt"; fail "monkey (seed $seed) found a crash or freeze"; }
-  grep -q "Monkey finished" "$OUT/monkey-$seed.txt" || fail "monkey (seed $seed) did not finish"
-  nocrash "monkey seed $seed"
-  log "  seed $seed: 3000 events, no crash"
-done
+adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 2 --pct-rotation 3 --throttle 40 -s "$SEED" -v 3000 > "$OUT/monkey.txt" 2>&1
+grep -qE "CRASH|ANR in|NOT RESPONDING" "$OUT/monkey.txt" && { grep -A20 -E "CRASH|ANR|NOT RESPONDING" "$OUT/monkey.txt" | head -40 | tee -a "$OUT/report.txt"; fail "random taps (seed $SEED) found a crash or freeze"; }
+grep -q "Monkey finished" "$OUT/monkey.txt" || fail "random taps (seed $SEED) did not finish"
+nocrash "random taps, seed $SEED"
 adb shell settings put system user_rotation 0
 launch; sleep 2; alive "after monkey"; check_shot after-monkey
 
-log "10. Memory after heavy use"
+log "9. Memory after heavy use"
 mb=$(pss_mb)
 log "  total PSS ${mb:-?} MB (limit ${MAX_PSS_MB} MB)"
 [ -n "$mb" ] || fail "could not read memory use"
 [ "$mb" -le "$MAX_PSS_MB" ] || fail "app uses ${mb} MB after heavy use (limit ${MAX_PSS_MB} MB): possible leak"
+fi
 
 adb logcat -d > "$OUT/logcat.txt"
 # Any warning/error from the app that is not a plain network failure (expected in the offline steps) is a bug.
 grep -E " [EW] StartupLaw" "$OUT/logcat.txt" | grep -vE "UnknownHost|Unable to resolve|Connect|Timeout|Socket|SSL|Network|unreachable|EOF|IOException|Interrupted|CancellationException" | head -5 > "$OUT/app-errors.txt"
 [ -s "$OUT/app-errors.txt" ] && { cat "$OUT/app-errors.txt" | tee -a "$OUT/report.txt"; fail "the app logged unexpected errors"; }
-log "ALL PHONE TESTS PASSED"
+log "ALL PHONE TESTS PASSED ($PART)"
