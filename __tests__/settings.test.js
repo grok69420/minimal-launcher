@@ -155,6 +155,10 @@ test('settings opens on a short list, and each page shows its options', async ()
     press('Back to settings');
   });
   expect(texts(tree)).toContain('Setup guide');
+  // A row that is a switch says so, and whether it is on, to TalkBack.
+  press('Look');
+  const clock = tree.root.findAll(n => n.type === PressScale && n.props.accessibilityLabel === '12-hour clock')[0];
+  expect(clock.props).toMatchObject({accessibilityRole: 'switch', accessibilityState: {checked: false}});
   act(() => tree.unmount());
 });
 

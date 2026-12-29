@@ -253,7 +253,7 @@ export default function HomeScreen({
         <View style={styles.dot} />
         <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {mode.name}
-          {ends ? ` · until ${ends}` : ''}
+          {ends ? ` until ${ends}` : ''}
         </Text>
       </PressScale>
       {topStatus ? (
@@ -283,13 +283,16 @@ export default function HomeScreen({
         allowFontScaling={false}>
         {hh}:{mm}
       </Text>
-      <Text
-        style={[styles.date, dateSize]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.6}>
-        {clock12 ? `${timeNow.slice(-2)} · ${dateStr}` : dateStr}
-      </Text>
+      <View style={styles.dateRow}>
+        {clock12 ? <Text style={[styles.date, dateSize]}>{timeNow.slice(-2)}</Text> : null}
+        <Text
+          style={[styles.date, styles.day, dateSize]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}>
+          {dateStr}
+        </Text>
+      </View>
     </PressScale>
   );
 
@@ -445,7 +448,9 @@ const styles = StyleSheet.create({
   meta: {color: colors.gold, fontSize: 15, flexShrink: 1, textAlign: 'right'},
   clockBox: {alignSelf: 'flex-start', maxWidth: '100%'},
   clock: {color: colors.text, includeFontPadding: false},
-  date: {color: colors.dim, fontSize: 16, marginTop: 10},
+  dateRow: {flexDirection: 'row', gap: 14, marginTop: 10},
+  date: {color: colors.dim, fontSize: 16},
+  day: {flexShrink: 1},
   warn: {
     marginTop: 24,
     borderRadius: radius.md,

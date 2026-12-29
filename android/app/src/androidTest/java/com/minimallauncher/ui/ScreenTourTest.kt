@@ -313,7 +313,7 @@ class ScreenTourTest {
             tap(label)
             if (waitFor(25_000) { overlayUp() }) {
                 SystemClock.sleep(500); shoot("block_screen")
-                expect("Return Home")
+                expect("Go home")
             } else problems.add("block screen did not show")
             home(); tap("Settings"); tap("Permissions and setup", scroll = true)
             expect("Did you see"); shoot("permissions_check"); tap("I saw it", scroll = true)
@@ -334,7 +334,7 @@ class ScreenTourTest {
         if (problems.isNotEmpty()) fail("$name: ${problems.joinToString("; ")}")
     }
 
-    private fun overlayUp() = find("Return Home") != null || find("Take a breath") != null 
+    private fun overlayUp() = find("Go home") != null || find("Take a breath") != null 
 
     @Test
     fun normal() = walk("normal")

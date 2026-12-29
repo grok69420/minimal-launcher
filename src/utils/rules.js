@@ -12,12 +12,10 @@ export const RULES = {
 // so it gets a list.
 export const RULE_ORDER = ['delay', 'timer', 'exitBlock'];
 
-export const BLOCK_FOR = [
-  {minutes: 5, label: '5 minutes'},
-  {minutes: 30, label: '30 minutes'},
-  {minutes: 60, label: '1 hour'},
-  {minutes: 120, label: '2 hours'},
-];
+export const BLOCK_FOR = [5, 30, 60, 120].map(minutes => ({
+  minutes,
+  label: duration(minutes * 60000),
+}));
 
 export const ruleLabel = (key, value) => {
   if (!value) return 'Off';

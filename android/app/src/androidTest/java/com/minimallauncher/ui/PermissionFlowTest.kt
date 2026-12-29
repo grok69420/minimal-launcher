@@ -169,11 +169,11 @@ class PermissionFlowTest {
     fun usageAccessOpensOnThisAppsOwnSwitch() {
         if (Build.VERSION.SDK_INT >= 35) shell("appops set $pkg ACCESS_RESTRICTED_SETTINGS allow")
         openPermissions()
-        click("Grant Usage Access")
+        click("Grant Usage access")
         click("Permit usage access", "Allow usage")
         waitUntil("Usage access was not granted") { usageAccess() }
         backToLauncher()
-        waitUntil("The launcher missed the grant") { find("Usage Access granted") != null }
+        waitUntil("The launcher missed the grant") { find("Usage access granted") != null }
     }
 
     /** What a phone does when the app was installed from a browser. */
@@ -183,7 +183,7 @@ class PermissionFlowTest {
         shell("appops set $pkg ACCESS_RESTRICTED_SETTINGS deny")
         openPermissions()
         waitUntil("The unlock steps are missing") { find("If Android says") != null }
-        click("Grant Usage Access")
+        click("Grant Usage access")
         click("Permit usage access", "Allow usage")
         click("Close", "OK")
         assertTrue("Android did not refuse", !usageAccess())
@@ -192,7 +192,7 @@ class PermissionFlowTest {
         click("More options")
         click("Allow restricted settings")
         backToLauncher()
-        click("Grant Usage Access")
+        click("Grant Usage access")
         click("Permit usage access", "Allow usage")
         waitUntil("Usage access is still refused") { usageAccess() }
     }
@@ -207,7 +207,7 @@ class PermissionFlowTest {
         val source = InstrumentationRegistry.getArguments().getString("installSource")
         assumeTrue("Only runs when the script picks an install source", source != null)
         openPermissions()
-        click("Grant Usage Access")
+        click("Grant Usage access")
         click("Permit usage access", "Allow usage")
         if (source == "browser") {
             click("Close", "OK")
@@ -221,12 +221,12 @@ class PermissionFlowTest {
     @SdkSuppress(minSdkVersion = 29)
     fun defaultLauncherIsAskedOverTheApp() {
         openPermissions()
-        click("Grant Set as Default Launcher")
+        click("Grant Set as default launcher")
         waitUntil("Android's home app question did not open") {
             ui.rootInActiveWindow?.packageName?.endsWith("permissioncontroller") == true
         }
         backToLauncher()
-        waitUntil("The answer should lead back here") { find("Grant Set as Default Launcher") != null }
+        waitUntil("The answer should lead back here") { find("Grant Set as default launcher") != null }
     }
 
     /** Android ignores a third request, so the button has to open the settings. */
@@ -252,18 +252,18 @@ class PermissionFlowTest {
     @Test
     fun batteryIsAllowedInOneDialog() {
         openPermissions()
-        click("Grant Ignore Battery Optimization")
+        click("Grant Ignore battery optimization")
         click("Allow")
         waitUntil("The battery exemption was not given") { batteryExempt() }
         backToLauncher()
-        waitUntil("The launcher missed the grant") { find("Ignore Battery Optimization granted") != null }
+        waitUntil("The launcher missed the grant") { find("Ignore battery optimization granted") != null }
     }
 
     @Test
     fun batteryListOpensWithoutTheDialog() {
         without { it.action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS }
         openPermissions()
-        click("Grant Ignore Battery Optimization")
+        click("Grant Ignore battery optimization")
         waitForSettings("The battery list")
     }
 
@@ -271,10 +271,10 @@ class PermissionFlowTest {
     fun listsOpenWithoutThisAppsOwnPages() {
         without { it.data?.scheme == "package" }
         openPermissions()
-        click("Grant Usage Access")
+        click("Grant Usage access")
         waitForSettings("The usage access list")
         backToLauncher()
-        click("Grant Display Over Other Apps")
+        click("Grant Display over other apps")
         waitForSettings("The overlay list")
     }
 
@@ -286,7 +286,7 @@ class PermissionFlowTest {
             if (it.action == "android.app.role.action.REQUEST_ROLE") ActivityResult(Activity.RESULT_CANCELED, null) else null
         }
         openPermissions()
-        click("Grant Set as Default Launcher")
+        click("Grant Set as default launcher")
         waitUntil("The home app settings did not open") { ui.rootInActiveWindow?.packageName != pkg && ui.rootInActiveWindow != null }
     }
 }

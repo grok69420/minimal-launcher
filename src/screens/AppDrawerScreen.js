@@ -430,7 +430,7 @@ export default function AppDrawerScreen({
           accessibilityRole="button"
           accessibilityLabel="Back to home"
           style={styles.back}>
-          <Text style={styles.backText} allowFontScaling={false}>‹</Text>
+          <Icon name="down" size={24} />
         </Pressable>
         <TextInput
           ref={searchRef}
@@ -461,7 +461,6 @@ export default function AppDrawerScreen({
         keyExtractor={item => (item.type === 'folder' ? `folder:${item.folder.id}` : appKey(item))}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           loading ? (
@@ -552,7 +551,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backText: {color: colors.gold, fontSize: 34, lineHeight: 36, transform: [{rotate: '-90deg'}]},
   // Filled, with no outline: the quietest thing that still looks like a field.
   search: {
     flex: 1,

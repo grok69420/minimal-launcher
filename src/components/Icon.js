@@ -4,7 +4,7 @@ import {colors} from '../theme';
 
 // The app's few marks, drawn with plain views: text characters change shape
 // with the phone's font. Decorative: the row around it carries the label.
-const TURN = {right: '-45deg', down: '45deg', check: '45deg'};
+const TURN = {right: '-45deg', left: '135deg', down: '45deg', check: '45deg'};
 
 const Icon = ({name, size = 18, color = colors.gold, style}) => {
   if (name === 'more') {

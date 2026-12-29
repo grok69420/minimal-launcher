@@ -76,7 +76,7 @@ test('blocklist switches say which app they block', async () => {
 test('permission buttons name the permission they grant', async () => {
   const tree = render(<PermissionsScreen navigate={jest.fn()} />);
   await flush();
-  expect(tree.root.findByProps({accessibilityLabel: 'Grant Display Over Other Apps'})).toBeTruthy();
-  expect(tree.root.findByProps({accessibilityLabel: 'Usage Access granted'})).toBeTruthy();
+  expect(tree.root.findByProps({accessibilityLabel: 'Grant Display over other apps'})).toBeTruthy();
+  expect(tree.root.findByProps({accessibilityLabel: 'Usage access granted'})).toBeTruthy();
   expect(unlabelled(tree)).toHaveLength(0);
 });

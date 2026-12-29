@@ -46,7 +46,7 @@ test('a phone that may refuse the permissions shows how to unlock them', async (
 
 test('a store install or older Android never shows the unlock steps', async () => {
   await open({mayBeRestricted: false, usageStats: false, overlay: false});
-  await act(async () => button('Grant Usage Access').props.onPress());
+  await act(async () => button('Grant Usage access').props.onPress());
   expect(openUsageStatsSettings).toHaveBeenCalled();
   expect(shows(HELP)).toBe(false);
 });
@@ -54,7 +54,7 @@ test('a store install or older Android never shows the unlock steps', async () =
 test('once one is granted, the steps only return for one that was tried', async () => {
   await open({mayBeRestricted: true, usageStats: false, overlay: true});
   expect(shows(HELP)).toBe(false);
-  await act(async () => button('Grant Usage Access').props.onPress());
+  await act(async () => button('Grant Usage access').props.onPress());
   expect(shows(HELP)).toBe(true);
   expect(needsUnlockHelp({mayBeRestricted: true, usageStats: true, overlay: true}, ['usageStats'])).toBe(false);
 });
