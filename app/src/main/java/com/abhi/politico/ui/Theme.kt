@@ -2,6 +2,7 @@ package com.abhi.politico.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -75,6 +76,6 @@ fun PoliticoTheme(shade: Shade, size: TextSize, content: @Composable () -> Unit)
     )
     val d = LocalDensity.current
     CompositionLocalProvider(LocalPalette provides p, LocalDensity provides Density(d.density, d.fontScale * size.scale)) {
-        MaterialTheme(colorScheme = scheme) { CompositionLocalProvider(LocalTextStyle provides Type.body.copy(color = p.text), content = content) }
+        MaterialTheme(colorScheme = scheme) { CompositionLocalProvider(LocalTextStyle provides Type.body, LocalContentColor provides p.text, content = content) }
     }
 }

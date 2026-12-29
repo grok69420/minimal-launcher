@@ -54,14 +54,19 @@ class ContentStore(private val context: Context) {
 
     /** Keeps the code's key on the phone and fetches the news with it. The code itself is not kept. */
     suspend fun enter(code: String) = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val saved = runCatching { KeyVault.put(ReaderCode.key(code)) }.isSuccess
-            _state.update {
-                if (saved) it.copy(hasKey = true, codeRefused = false, problem = null)
-                else it.copy(problem = "The phone could not store the code. Restart the phone and enter it again.")
+        val saved = lock.withLock {
+            runCatching { KeyVault.put(ReaderCode.key(code)) }.isSuccess.also { ok ->
+                _state.update {
+                    if (ok) it.copy(checking = true, codeRefused = false, problem = null)
+                    else it.copy(problem = "The phone could not store the code. Restart the phone and enter it again.")
+                }
             }
         }
-        if (_state.value.hasKey) refresh(force = true)
+        if (saved) {
+            refresh(force = true)
+            // The code screen stays until the answer is in, so a refused code can be corrected where it was typed.
+            if (!_state.value.codeRefused) _state.update { it.copy(hasKey = true) }
+        }
     }
 
     suspend fun forgetCode() = withContext(Dispatchers.IO) {

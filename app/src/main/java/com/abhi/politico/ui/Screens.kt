@@ -92,7 +92,7 @@ fun CodeScreen(state: ContentState, enter: (String) -> Unit) {
         item {
             OutlinedTextField(
                 typed, { typed = it.take(60); wrong = null }, Modifier.fillMaxWidth().padding(horizontal = Edge).testTag("code"),
-                label = { Text("Reader code", style = Type.small) }, textStyle = Type.body, isError = wrong != null,
+                label = { Text("Reader code", style = Type.small) }, textStyle = Type.body, singleLine = true, isError = wrong != null,
                 supportingText = { Text(wrong ?: state.problem.orEmpty(), Modifier.testTag("code_problem"), style = Type.small) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { send() }), shape = Block, colors = fieldColors(),
