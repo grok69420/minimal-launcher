@@ -183,31 +183,26 @@ export default function BlockedAppsScreen({
 
   const blockDefaults = useCallback(async () => {
     const installedPkgs = new Set(apps.map(a => a.packageName));
-    const next = new Set(blocked);
-    let added = 0;
-    DEFAULT_BLOCKED_APPS.forEach(pkg => {
-      if (installedPkgs.has(pkg) && !next.has(pkg)) {
-        next.add(pkg);
-        added++;
-      }
-    });
-    if (added === 0) {
+    const was = latestBlocked.current;
+    const added = DEFAULT_BLOCKED_APPS.filter(pkg => installedPkgs.has(pkg) && !was.has(pkg));
+    if (added.length === 0) {
       Alert.alert(
         'Nothing to add',
         'The common distracting apps are either not installed or already blocked.',
       );
       return;
     }
-    showBlocked(next);
+    showBlocked(new Set([...was, ...added]));
     try {
-      await saveBlocked([...next]);
+      await saveBlocked([...latestBlocked.current]);
     } catch (e) {
-      showBlocked(blocked);
+      // Only these go back: an app may have been switched since.
+      showBlocked(new Set([...latestBlocked.current].filter(pkg => !added.includes(pkg))));
       reportTo('blocklist.defaults')(e);
       Alert.alert('Blocklist not saved', 'No apps were added. Try again.');
       return;
     }
-  }, [blocked, apps, showBlocked]);
+  }, [apps, showBlocked]);
 
   const handlePinAction = useCallback(() => {
     if (pinSet) {

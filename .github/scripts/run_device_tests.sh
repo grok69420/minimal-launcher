@@ -51,7 +51,8 @@ adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runne
 # Where the time went, slowest test first.
 awk '/TestRunner: started: /  { split($2, t, ":"); from = t[1] * 3600 + t[2] * 60 + t[3] }
      /TestRunner: finished: / { split($2, t, ":"); name = $0; sub(/.*finished: /, "", name); sub(/\(.*/, "", name)
-                               printf "%4d s  %s\n", t[1] * 3600 + t[2] * 60 + t[3] - from, name }' blocker.txt |
+                               # + 86400: a test can run past midnight.
+                               printf "%4d s  %s\n", (t[1] * 3600 + t[2] * 60 + t[3] - from + 86400) % 86400, name }' blocker.txt |
   sort -rn | tee times.txt
 
 blocker_running() {

@@ -113,6 +113,23 @@ test('a refused change is undone without undoing the one after it', async () => 
   expect(Alert.alert).toHaveBeenCalledWith('Strict mode', 'Strict');
 });
 
+test('distracting apps that could not be blocked go back, an app switched meanwhile stays', async () => {
+  api.getInstalledApps.mockResolvedValue([...APPS, {packageName: 'com.instagram.android', appName: 'Instagram'}]);
+  await mount(<BlockedAppsScreen navigate={jest.fn()} />);
+  let refuse;
+  api.setBlockedApps.mockReturnValueOnce(new Promise((_, no) => (refuse = no)));
+  const add = tree.root.findAll(n => n.props.onPress
+    && n.findAllByType(Text).some(t => t.props.children === 'Block common distracting apps')).pop();
+  // Not awaited inside: it only ends when saving does.
+  await act(async () => {
+    add.props.onPress();
+  });
+  await act(async () => toggle('Notes')());
+  await act(async () => refuse(new Error('disk full')));
+  const on = tree.root.findAllByType(Switch).filter(s => s.props.value).map(s => s.props.accessibilityLabel);
+  expect([...new Set(on)]).toEqual(['Blocking enabled', 'Block Notes']);
+});
+
 test('during a focus timer, home follows the mode underneath', async () => {
   // Evening turns into Sleep at 22:30 while the timer keeps showing Focus.
   const settings = {...DEFAULT_SETTINGS, modeBlocks: {sleep: ['a.notes']}};
