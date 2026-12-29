@@ -11,7 +11,11 @@ class SiteRulesTest {
         assertEquals("youtube.com", SiteRules.hostOf("m.youtube.com/watch?v=1"))
         assertEquals("reddit.com", SiteRules.hostOf("reddit.com"))
         assertEquals("example.com", SiteRules.hostOf("http://example.com:8080/x"))
+        assertEquals("youtube.com", SiteRules.hostOf("youtube.com./shorts"))
+        assertEquals("youtube.com", SiteRules.hostOf("youtube.com/results?search_query=cute cats"))
         assertNull(SiteRules.hostOf("cute cats"))
+        assertNull(SiteRules.hostOf("what is x.com"))
+        assertNull(SiteRules.hostOf(""))
         assertNull(SiteRules.hostOf("localhost"))
         assertNull(SiteRules.hostOf(null))
     }

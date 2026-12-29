@@ -19,10 +19,11 @@ PHONES = [
 SERVICE = "com.minimallauncher.service"
 TOUR = "com.minimallauncher.ui.ScreenTourTest"
 BLOCKING = f"{SERVICE}.BlockScreenTest,{SERVICE}.FocusPromptTest,{SERVICE}.HelperFeaturesTest"
-# Text size, small size and landscape are about layout, not the Android version,
-# so only the oldest and newest phone walk those tours.
-TOURS = {"large-text": "doubleSizeText", "small": "smallPhone", "landscape": "landscape"}
-TOUR_PHONES = (29, 35)
+# These walk through every screen. They are about layout, not the Android version,
+# so each runs once: large text where Android scales it most (up to 13), the
+# others where the app draws behind the system bars. What fits there also fits at
+# normal size, so that tour only runs for changed colours.
+TOURS = {29: {"large-text": "doubleSizeText"}, 35: {"small": "smallPhone", "landscape": "landscape"}}
 # Has its own emulators, because it needs the app installed without permissions.
 # The oldest phone, the first that asks for notifications, and the first that
 # restricts usage access.
@@ -39,7 +40,8 @@ ALL = {"blocking", "screens", "permissions"}
 # "block-colours": the block screen, on the newest phone only.
 RULES = [
     ("*.md", set()),
-    ("*/__tests__/*", set()),
+    ("__tests__/*", set()),
+    ("jest.setup.js", set()),
     ("android/app/src/test/*", set()),
     (".github/workflows/emulator.yml", {"one-phone"}),
     (".github/scripts/run_device_tests.sh", {"one-phone"}),
@@ -77,14 +79,15 @@ def parts(api, newest, groups):
         groups = ALL
     if "blocking" in groups or newest and "block-colours" in groups:
         yield "blocking", f"-e class {BLOCKING}"
-    screens = "screens" in groups or api in TOUR_PHONES and "layout" in groups
-    if screens or newest and "colours" in groups:
+    if "screens" in groups or api in TOURS and "layout" in groups:
         # Takes every test the other parts don't name, so new tests always run.
-        skipped = ",".join([BLOCKING, PERMISSIONS] + [f"{TOUR}#{test}" for test in TOURS.values()])
+        named = ["normal"] + [test for tours in TOURS.values() for test in tours.values()]
+        skipped = ",".join([BLOCKING, PERMISSIONS] + [f"{TOUR}#{test}" for test in named])
         yield "rest", f"-e notClass {skipped}"
-        if screens and api in TOUR_PHONES:
-            for name, test in TOURS.items():
-                yield name, f"-e class {TOUR}#{test}"
+        for name, test in TOURS.get(api, {}).items():
+            yield name, f"-e class {TOUR}#{test}"
+    elif newest and "colours" in groups:
+        yield "colours", f"-e class {TOUR}#normal"
     if "permissions" in groups and api in PERMISSION_PHONES:
         yield "permissions", f"-e class {PERMISSIONS}"
 

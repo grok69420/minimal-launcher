@@ -52,10 +52,11 @@ object SiteRules {
     /** The host in what an address bar shows, without www. or m. */
     fun hostOf(text: CharSequence?): String? {
         var t = text?.toString()?.trim()?.lowercase() ?: return null
-        if (t.isEmpty() || t.contains(' ')) return null
         t = t.substringAfter("://")
-        var host = t.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':')
-        if (!host.contains('.')) return null
+        // The dot a full host name may end with opens the same site.
+        var host = t.substringBefore('/').substringBefore('?').substringBefore('#').substringBefore(':').trimEnd('.')
+        // Words being searched for. A page's own address may hold spaces after the host.
+        if (host.contains(' ') || !host.contains('.')) return null
         for (prefix in listOf("www.", "m.", "mobile.")) {
             if (host.startsWith(prefix)) host = host.removePrefix(prefix)
         }

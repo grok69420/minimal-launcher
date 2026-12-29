@@ -170,6 +170,7 @@ jobs:
           name: results-api${{ matrix.api }}-${{ matrix.part }}
           path: |
             result.txt
+            times.txt
             crash.txt
             anr.txt
             blocker.txt

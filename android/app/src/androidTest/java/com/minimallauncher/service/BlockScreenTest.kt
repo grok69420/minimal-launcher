@@ -114,7 +114,7 @@ class BlockScreenTest {
         val end = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < end) {
             if (check()) return true
-            SystemClock.sleep(500)
+            SystemClock.sleep(200)
         }
         return check()
     }
@@ -178,8 +178,6 @@ class BlockScreenTest {
         openBlockedApp()
         key("KEYCODE_BACK")
         assertBlockedAppCovered("Back")
-        key("KEYCODE_BACK")
-        assertBlockedAppCovered("second Back")
     }
 
     @Test

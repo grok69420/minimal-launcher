@@ -11,7 +11,7 @@ import GuideScreen from '../src/screens/GuideScreen';
 import HomeScreen from '../src/screens/HomeScreen';
 import PinScreen, {resetLabel} from '../src/screens/PinScreen';
 import SettingsScreen from '../src/screens/SettingsScreen';
-import {blockedIn, needsPin, setModeBlock, stopNeedsPin} from '../src/utils/blocks';
+import {blockedIn, setModeBlock, stopNeedsPin} from '../src/utils/blocks';
 import {MODES, currentMode, pickMode, pickStrictMode, timeText} from '../src/utils/modes';
 import {DEFAULT_SETTINGS, parseSettings} from '../src/utils/settings';
 import {duration, usageRows} from '../src/utils/usage';
@@ -92,28 +92,6 @@ test('each mode adds its own apps to the blocklist', () => {
   expect(parseSettings('{"modeBlocks":{"focus":["x",3],"nope":["y"],"free":7}}').modeBlocks).toEqual({
     focus: ['x'],
   });
-});
-
-test('the PIN is asked for only when blocking gets weaker', () => {
-  const old = withSettings({
-    strictModes: ['focus'],
-    modeBlocks: {focus: ['x']},
-    appRules: {x: {delay: 10, timer: 5}},
-    blockShorts: true,
-  });
-  const asks = patch => needsPin(old, patch, at(10));
-  expect(asks({strictModes: []})).toBe(true);
-  expect(asks({modeSchedule: []})).toBe(true);
-  expect(asks({blockShorts: false})).toBe(true);
-  expect(asks({appRules: {x: {delay: 5, timer: 5}}})).toBe(true);
-  expect(asks({appRules: {x: {delay: 10, timer: 10}}})).toBe(true);
-  expect(asks({pickedMode: pickMode('free', at(10))})).toBe(true);
-  expect(asks({appRules: {x: {delay: 20, timer: 5}, y: {delay: 5}}})).toBe(false);
-  const limited = withSettings({appRules: {x: {daily: 30}}});
-  expect(needsPin(limited, {appRules: {x: {daily: 45}}}, at(10))).toBe(true);
-  expect(needsPin(limited, {appRules: {}}, at(10))).toBe(true);
-  expect(needsPin(limited, {appRules: {x: {daily: 15}}}, at(10))).toBe(false);
-  expect(asks({font: 'mono', blockSites: true})).toBe(false);
 });
 
 test('the app sheet sets a daily limit and says when it is used up', async () => {

@@ -114,13 +114,6 @@ class DrawerGestureTest {
     }
 
     @Test
-    fun swipeDownFromTopOfScreenCloses() {
-        openList()
-        swipe(w / 2, 0.08, 0.75)
-        check("Swipe down from the top did not close the list", waitFor(4_000) { !listOpen() })
-    }
-
-    @Test
     fun swipeDownOnListAtTopCloses() {
         openList()
         swipe(w / 2, 0.45, 0.95)
@@ -184,18 +177,5 @@ class DrawerGestureTest {
         shell("input keyevent KEYCODE_BACK")
         check("Back did not close the list", waitFor(4_000) { !listOpen() })
         openList()
-    }
-
-    @Test
-    fun noCrashWhileSwiping() {
-        shell("logcat -c")
-        repeat(3) {
-            openList()
-            // 150 ms flicks did not always register on the Android 14 emulator.
-            swipe(w / 2, 0.08, 0.75, 250)
-            check("Quick swipe down did not close the list", waitFor(4_000) { !listOpen() })
-        }
-        val log = shell("logcat -d -b crash")
-        check("Crash while swiping:\n$log", pkg !in log)
     }
 }

@@ -95,3 +95,6 @@ logs
 
 # Local development
 *.local
+
+# Jest cache in CI
+.jest-cache/

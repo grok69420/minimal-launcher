@@ -93,6 +93,8 @@ android {
 dependencies {
     implementation("com.facebook.react:react-android")
     testImplementation("junit:junit:4.13.2")
+    // Android's own org.json does nothing in unit tests, and the blocker reads its settings with it.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 

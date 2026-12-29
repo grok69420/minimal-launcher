@@ -43,10 +43,16 @@ adb logcat -d -b events -s am_anr | grep -o 'am_anr.*' | cut -d, -f3 | sort -u |
   adb shell am force-stop "$frozen" < /dev/null
 done || true
 adb logcat -c || true
-adb logcat -s AppBlockerService:I BlockScreenTest:I ScreenTourTest:I ActivityTaskManager:I ReactNativeJS:W > blocker.txt 2>&1 &
+adb logcat -s AppBlockerService:I BlockScreenTest:I ScreenTourTest:I ActivityTaskManager:I ReactNativeJS:W TestRunner:I > blocker.txt 2>&1 &
 logs=$!
 # shellcheck disable=SC2086  # ARGS holds several words
 adb shell am instrument -w -r $ARGS com.minimallauncher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+
+# Where the time went, slowest test first.
+awk '/TestRunner: started: /  { split($2, t, ":"); from = t[1] * 3600 + t[2] * 60 + t[3] }
+     /TestRunner: finished: / { split($2, t, ":"); name = $0; sub(/.*finished: /, "", name); sub(/\(.*/, "", name)
+                               printf "%4d s  %s\n", t[1] * 3600 + t[2] * 60 + t[3] - from, name }' blocker.txt |
+  sort -rn | tee times.txt
 
 blocker_running() {
   adb shell dumpsys activity services com.minimallauncher | grep "isForeground=true" > /dev/null
