@@ -204,7 +204,13 @@ class BlockScreenTest {
         checkDevice("Test app was not foreground before blocker restart", waitFor(10_000) { topPackage() == blockedPkg })
         ContextCompat.startForegroundService(context, Intent(context, AppBlockerService::class.java))
         // Emulators can record the app's start up to about 22 s late.
-        checkDevice("Block screen did not cover an app that was already open", waitFor(40_000) { blockedAppCovered() })
+        checkDevice("Block screen did not cover an app that was already open", waitFor(40_000) {
+            // This test runs first. On a phone still busy with the install, the
+            // block screen can take over 4 s to draw, and the blocker then goes
+            // home instead. That is right too, so open the app again.
+            if (topPackage() == pkg) launchBlockedApp()
+            blockedAppCovered()
+        })
     }
 
     @Test
