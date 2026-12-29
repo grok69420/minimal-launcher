@@ -4,7 +4,6 @@ import PressScale from './PressScale';
 import {pickTime} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import BottomSheet, {SheetRow} from './BottomSheet';
-import Toggle from './Toggle';
 import {
   DEFAULT_SCHEDULE,
   MODES,
@@ -98,8 +97,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = fals
           <View key={key} style={styles.slot}>
             <SheetRow
               label={name}
-              accessibilityState={{checked: slot.enabled}}
-              right={<Toggle on={slot.enabled} />}
+              on={slot.enabled}
               onPress={() => update(key, {enabled: !slot.enabled})}
             />
             {slot.enabled ? (

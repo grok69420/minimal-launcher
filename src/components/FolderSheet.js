@@ -2,7 +2,6 @@ import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
-import Toggle from './Toggle';
 import {button, buttonText, field} from '../theme';
 
 // Folder actions: rename, block every app in it, delete.
@@ -47,8 +46,7 @@ export default function FolderSheet({folder: current, onRename, onToggleBlock, o
           <SheetRow
             label="Block every app in this folder"
             onPress={onToggleBlock}
-            accessibilityState={{checked: !!folder.blocked}}
-            right={<Toggle on={!!folder.blocked} />}
+            on={!!folder.blocked}
           />
           <SheetRow
             label="Rename"
