@@ -68,7 +68,11 @@ export default function HomeScreen({
 }) {
   const [apps, setApps] = useState(knownApps);
   const [always, setBlocked] = useState(knownBlocked);
-  const blocked = useMemo(() => blockedIn(always, settings, mode.key), [always, settings, mode.key]);
+  const blocked = useMemo(
+    // now: a focus timer keeps showing Focus while the mode under it changes.
+    () => blockedIn(always, settings, mode.key, now),
+    [always, settings, mode.key, now],
+  );
   const {state: blockingState} = useBlockingStatus(focusUntil);
   const needsSetup = ['missing', 'failed', 'unknown'].includes(blockingState);
   const [modesOpen, setModesOpen] = useState(false);
@@ -320,7 +324,7 @@ export default function HomeScreen({
       {favs.map(a => (
         <PressScale
           key={a.packageName}
-          onPress={() => openApp(a).catch(reportTo('home.launch'))}
+          onPress={() => openApp(a, 'home.launch')}
           accessibilityRole="button"
           style={[styles.fav, {minHeight: layout.favRow}]}>
           <Text style={[styles.favText, favFont]} numberOfLines={1}>

@@ -47,7 +47,7 @@ class HelperFeaturesTest {
         val end = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < end) {
             if (check()) return true
-            SystemClock.sleep(500)
+            SystemClock.sleep(200)
         }
         return check()
     }
@@ -113,9 +113,10 @@ class HelperFeaturesTest {
     private fun filteredText(): String = prefs.getString(NotificationFilterService.FILTERED_KEY, "") ?: ""
 
     @Test
-    fun notificationFilterHidesAppsNotAllowed() {
+    fun notificationFilterHidesOnlyAppsNotAllowed() {
         // Posting a test notification from the shell needs Android 10.
         assumeTrue(Build.VERSION.SDK_INT >= 29)
+        fun showing(text: String) = shell("dumpsys notification --noredact").contains(text)
         settings("""{"notifFilter":"always","notifAllowed":[]}""")
         shell("cmd notification allow_listener $listener")
         SystemClock.sleep(3_000)
@@ -124,25 +125,15 @@ class HelperFeaturesTest {
             "Filtered notification was not saved for later",
             waitFor(10_000) { filteredText().contains("hidden_by_filter") },
         )
-        assertTrue(
-            "Filtered notification still showing",
-            waitFor(5_000) { !shell("dumpsys notification --noredact").contains("hidden_by_filter") },
-        )
-    }
+        assertTrue("Filtered notification still showing", waitFor(5_000) { !showing("hidden_by_filter") })
 
-    @Test
-    fun notificationFilterKeepsAllowedApps() {
-        assumeTrue(Build.VERSION.SDK_INT >= 29)
         settings("""{"notifFilter":"always","notifAllowed":["com.android.shell"]}""")
-        shell("cmd notification allow_listener $listener")
-        SystemClock.sleep(3_000)
         shell("cmd notification post -t AllowTest AllowTest kept_by_filter")
-        SystemClock.sleep(5_000)
+        assertTrue("Allowed app's notification is missing", waitFor(5_000) { showing("kept_by_filter") })
+        // The filter is running, as the first half showed: it acts within moments.
+        SystemClock.sleep(2_000)
         assertFalse("Allowed app's notification was hidden", filteredText().contains("kept_by_filter"))
-        assertTrue(
-            "Allowed app's notification is missing",
-            shell("dumpsys notification --noredact").contains("kept_by_filter"),
-        )
+        assertTrue("Allowed app's notification went away. Filtered: ${filteredText()}", showing("kept_by_filter"))
         shell("cmd notification unpost AllowTest")
     }
 
@@ -204,7 +195,14 @@ class HelperFeaturesTest {
         assumeTrue(context.packageManager.getLaunchIntentForPackage("com.android.chrome") != null)
         try {
             openInChrome("https://www.wikipedia.org/")
-            SystemClock.sleep(10_000)
+            val shown = waitFor(20_000) {
+                // Chrome can put its one-time notifications question over the page.
+                chromeNode("negative_button")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                chromeNode("url_bar")?.text?.contains("wikipedia.org") == true
+            }
+            assertTrue("Chrome did not show the address. " + (if (shown) "" else dumpWindow("Chrome")), shown)
+            // The helper looks at every change on screen, so it has seen the address by then.
+            SystemClock.sleep(3_000)
             assertTrue("An allowed website was closed", topPackage() == "com.android.chrome")
         } finally {
             shell("am clear-debug-app")
@@ -259,7 +257,7 @@ class HelperFeaturesTest {
         shell("am start -W --activity-clear-task -n $main")
         val opened = waitFor(30_000) { topPackage() == pkg }
         assertTrue("Launcher home did not open. " + (if (opened) "" else dumpWindow("After start")), opened)
-        SystemClock.sleep(5_000)
+        SystemClock.sleep(2_000)
         // The home screen may still be loading its settings: try a few times.
         var locked = false
         var x = 0f

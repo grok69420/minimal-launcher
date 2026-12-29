@@ -6,27 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 
+/** Modes, app rules and blocklists are in SameRulesTest, which the launcher runs too. */
 class FocusRulesTest {
-    @Test
-    fun scheduleMatchesTheJsSchedule() {
-        assertEquals("focus", FocusRules.scheduledMode(Calendar.MONDAY, 9 * 60))
-        assertEquals("free", FocusRules.scheduledMode(Calendar.SATURDAY, 10 * 60))
-        assertEquals("evening", FocusRules.scheduledMode(Calendar.SUNDAY, 18 * 60))
-        assertEquals("sleep", FocusRules.scheduledMode(Calendar.TUESDAY, 22 * 60 + 30))
-        assertEquals("sleep", FocusRules.scheduledMode(Calendar.TUESDAY, 6 * 60 + 59))
-        assertEquals("free", FocusRules.scheduledMode(Calendar.FRIDAY, 8 * 60))
-    }
-
-    @Test
-    fun overnightSlotCarriesOverFromItsStartDay() {
-        val schedule = FocusRules.defaultSchedule.toMutableList()
-        schedule[0] = schedule[0] + ("sleep" to FocusRules.ScheduleSlot(1320, 600))
-        schedule[1] = schedule[1] + ("focus" to FocusRules.ScheduleSlot(480, 660))
-        assertEquals("sleep", FocusRules.scheduledMode(Calendar.MONDAY, 599, schedule))
-        assertEquals("focus", FocusRules.scheduledMode(Calendar.MONDAY, 600, schedule))
-        assertEquals("free", FocusRules.scheduledMode(Calendar.MONDAY, 660, schedule))
-    }
-
     @Test
     fun strictDuringStrictModesOrARunningTimer() {
         assertTrue(config(setOf("focus"), picked = "focus", until = noon + hour).strictNow(noon))
@@ -39,16 +20,6 @@ class FocusRulesTest {
     fun removingAnythingRelaxes() {
         assertTrue(FocusRules.relaxes(setOf("a", "b"), setOf("a")))
         assertFalse(FocusRules.relaxes(setOf("a"), setOf("a", "b")))
-    }
-
-    @Test
-    fun essentialsRelaxWhenTurnedOffOrWidened() {
-        fun config(on: Boolean, vararg apps: String) =
-            LauncherConfig(emptySet(), emptyMap(), essentialOnly = on, essentialApps = apps.toSet())
-        assertTrue(FocusRules.relaxesEssentials(config(true, "a"), config(false, "a")))
-        assertTrue(FocusRules.relaxesEssentials(config(true, "a"), config(true, "a", "b")))
-        assertFalse(FocusRules.relaxesEssentials(config(true, "a", "b"), config(true, "a")))
-        assertFalse(FocusRules.relaxesEssentials(config(false), config(true, "a")))
     }
 
     @Test
@@ -77,28 +48,10 @@ class FocusRulesTest {
     }
 
     @Test
-    fun strictModeSeesWeakerAppRules() {
-        val old = mapOf("a" to AppRule(delaySec = 10, timerMin = 10, exitBlockMin = 15))
-        fun relaxed(rule: AppRule) = FocusRules.relaxesRules(old, mapOf("a" to rule))
-        assertFalse(relaxed(AppRule(10, 10, 15)))
-        assertFalse(relaxed(AppRule(20, 5, 30)))
-        assertTrue(relaxed(AppRule(5, 10, 15)))
-        assertTrue(relaxed(AppRule(10, 15, 15)))
-        assertTrue(relaxed(AppRule(10, 0, 15)))
-        assertTrue(relaxed(AppRule(10, 10, 5)))
-        assertTrue(FocusRules.relaxesRules(old, emptyMap()))
-        assertFalse(FocusRules.relaxesRules(emptyMap(), old))
-    }
-
-    @Test
-    fun dailyLimitBlocksOnceUsedUpAndOnlyRelaxesWhenRaised() {
+    fun dailyLimitBlocksOnceUsedUp() {
         assertFalse(FocusRules.dailyLimitReached(0, 1_000_000_000))
         assertFalse(FocusRules.dailyLimitReached(30, 30 * 60_000L - 1))
         assertTrue(FocusRules.dailyLimitReached(30, 30 * 60_000L))
-        val old = mapOf("a" to AppRule(dailyMin = 30))
-        assertTrue(FocusRules.relaxesRules(old, mapOf("a" to AppRule(dailyMin = 45))))
-        assertTrue(FocusRules.relaxesRules(old, emptyMap()))
-        assertFalse(FocusRules.relaxesRules(old, mapOf("a" to AppRule(dailyMin = 15))))
         assertEquals("45 min", FocusRules.limitText(45))
         assertEquals("1 h", FocusRules.limitText(60))
         assertEquals("1 h 30 min", FocusRules.limitText(90))
@@ -159,13 +112,6 @@ class FocusRulesTest {
         assertTrue(strict.loosenedBy(config(setOf("focus"), blocks = strict.modeBlocks), noon))
         assertTrue(strict.loosenedBy(config(setOf("focus"), "focus", noon + hour), noon))
         assertFalse(strict.loosenedBy(config(setOf("focus"), "focus", noon + hour, mapOf("focus" to setOf("a", "b"))), noon))
-    }
-
-    @Test
-    fun aFocusTimerAddsToTheModeItRunsIn() {
-        assertEquals(setOf("sleep"), FocusRules.activeModes("sleep", false))
-        assertEquals(setOf("sleep", "focus"), FocusRules.activeModes("sleep", true))
-        assertEquals(setOf("focus"), FocusRules.activeModes("focus", true))
     }
 
     @Test

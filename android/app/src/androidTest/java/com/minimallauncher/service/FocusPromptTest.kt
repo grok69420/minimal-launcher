@@ -88,7 +88,7 @@ class FocusPromptTest {
         val end = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < end) {
             if (check()) return true
-            SystemClock.sleep(500)
+            SystemClock.sleep(200)
         }
         return check()
     }
@@ -124,12 +124,12 @@ class FocusPromptTest {
 
     @Test
     fun timesUpPromptAppearsWhenTimerEnds() {
-        // A "minute" of 20 seconds: the wait is not what is tested.
-        AppBlockerService.minuteMs = 20_000L
+        // A "minute" of 10 seconds: the wait is not what is tested.
+        AppBlockerService.minuteMs = 10_000L
         start("""{"timer":1}""")
         SystemClock.sleep(1_000)
         launchApp()
-        SystemClock.sleep(10_000)
+        SystemClock.sleep(5_000)
         assertFalse("Time's up showed before the timer ran out", promptVisible())
         assertTrue("Time's up screen did not appear after the timer", waitFor(50_000) { topPackage() == appPkg && promptVisible() })
         // Let the new prompt window take focus, as a person would.
@@ -140,7 +140,7 @@ class FocusPromptTest {
 
     @Test
     fun dailyLimitBlocksTheAppAndKeepsItBlocked() {
-        AppBlockerService.minuteMs = 20_000L
+        AppBlockerService.minuteMs = 10_000L
         start("""{"daily":1}""")
         SystemClock.sleep(1_000)
         launchApp()

@@ -28,6 +28,7 @@ import {openApp, appKey} from '../utils/apps';
 import {blockedIn} from '../utils/blocks';
 import {isLeftOut} from '../utils/essentials';
 import Icon from '../components/Icon';
+import LoadFailed from '../components/LoadFailed';
 import AppSheet from '../components/AppSheet';
 import FolderSheet from '../components/FolderSheet';
 import SkeletonRows from '../components/SkeletonRows';
@@ -100,6 +101,7 @@ export default function AppDrawerScreen({
   const [blocked, setBlocked] = useState(() => new Set(knownBlocked()));
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(() => !knownApps().length);
+  const [failed, setFailed] = useState(false);
   const [sheetApp, setSheetApp] = useState(null);
   const [openFolder, setOpenFolder] = useState(null);
   const [folderSheetId, setFolderSheetId] = useState(null);
@@ -143,11 +145,15 @@ export default function AppDrawerScreen({
     Promise.all([readApps(), loadBlocked()])
       .then(([appList, blockedList]) => {
         setApps(appList);
+        setFailed(false);
         setBlocked(old =>
           old.size === blockedList.length && blockedList.every(p => old.has(p)) ? old : new Set(blockedList),
         );
       })
-      .catch(reportTo('drawer.load'))
+      .catch(e => {
+        reportTo('drawer.load')(e);
+        setFailed(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -304,7 +310,7 @@ export default function AppDrawerScreen({
         return;
       }
       setSheetApp(null);
-      openApp(app).catch(reportTo('drawer.launch'));
+      openApp(app, 'drawer.launch');
     },
     [blocked, inMode, temp, paused],
   );
@@ -460,6 +466,8 @@ export default function AppDrawerScreen({
         ListEmptyComponent={
           loading ? (
             <SkeletonRows inset={0} />
+          ) : failed && !rawApps.length ? (
+            <LoadFailed onRetry={loadApps} inset={0} />
           ) : (
             <Text style={styles.empty}>
               {q ? `No apps match “${search.trim()}”` : 'No apps to show'}

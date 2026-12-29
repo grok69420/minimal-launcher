@@ -23,6 +23,7 @@ import {
 } from '../utils/nativeApi';
 import {loadApps, loadBlocked, saveBlocked} from '../utils/appList';
 import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
+import LoadFailed from '../components/LoadFailed';
 import SkeletonRows from '../components/SkeletonRows';
 import {reportTo} from '../utils/report';
 import {explainStrict} from '../utils/rules';
@@ -69,10 +70,17 @@ export default function BlockedAppsScreen({
   // Under the names the user gave them, as in the app list.
   const apps = useMemo(() => withNames(personal, settings.names), [personal, settings.names]);
   const [blocked, setBlocked] = useState(new Set());
+  // The newest blocklist, also before it is drawn: two apps can be switched in between.
+  const latestBlocked = useRef(blocked);
+  const showBlocked = useCallback(next => {
+    latestBlocked.current = next;
+    setBlocked(next);
+  }, []);
   const [enabled, setEnabled] = useState(true);
   const [coreReady, setCoreReady] = useState(true);
   const [pinSet, setPinSet] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [allApps, setAllApps] = useState([]); // work apps too
   const [picking, setPicking] = useState(false);
 
@@ -87,17 +95,19 @@ export default function BlockedAppsScreen({
       .then(([appList, blockedList, blockOn, perm, pin]) => {
         setAllApps(appList);
         setPersonal(appList.filter(a => !a.work));
-        setBlocked(new Set(blockedList));
+        showBlocked(new Set(blockedList));
         setEnabled(blockOn);
         setCoreReady(!!(perm.usageStats && perm.overlay));
         setPinSet(pin);
+        setFailed(false);
         setLoading(false);
       })
       .catch(e => {
         reportTo('blocklist.load')(e);
+        setFailed(true);
         setLoading(false);
       });
-  }, []);
+  }, [showBlocked]);
 
   useEffect(() => {
     loadAll();
@@ -117,16 +127,21 @@ export default function BlockedAppsScreen({
         }));
         return;
       }
-      const next = new Set(blocked);
-      if (next.has(pkg)) next.delete(pkg);
-      else next.add(pkg);
-      setBlocked(next);
-      await saveBlocked([...next]).catch(e => {
-        setBlocked(blocked);
+      const was = latestBlocked.current.has(pkg);
+      const withApp = on => {
+        const next = new Set(latestBlocked.current);
+        if (on) next.add(pkg);
+        else next.delete(pkg);
+        return next;
+      };
+      showBlocked(withApp(!was));
+      await saveBlocked([...latestBlocked.current]).catch(e => {
+        // Only this app goes back: another may have been switched since.
+        showBlocked(withApp(was));
         if (!explainStrict(e)) reportTo('blocklist.toggle')(e);
       });
     },
-    [blocked, byMode, list, updateSettings],
+    [showBlocked, byMode, list, updateSettings],
   );
 
   // Always the newest toggleApp, in a function that never changes, so the
@@ -168,31 +183,26 @@ export default function BlockedAppsScreen({
 
   const blockDefaults = useCallback(async () => {
     const installedPkgs = new Set(apps.map(a => a.packageName));
-    const next = new Set(blocked);
-    let added = 0;
-    DEFAULT_BLOCKED_APPS.forEach(pkg => {
-      if (installedPkgs.has(pkg) && !next.has(pkg)) {
-        next.add(pkg);
-        added++;
-      }
-    });
-    if (added === 0) {
+    const was = latestBlocked.current;
+    const added = DEFAULT_BLOCKED_APPS.filter(pkg => installedPkgs.has(pkg) && !was.has(pkg));
+    if (added.length === 0) {
       Alert.alert(
         'Nothing to add',
         'The common distracting apps are either not installed or already blocked.',
       );
       return;
     }
-    setBlocked(next);
+    showBlocked(new Set([...was, ...added]));
     try {
-      await saveBlocked([...next]);
+      await saveBlocked([...latestBlocked.current]);
     } catch (e) {
-      setBlocked(blocked);
+      // Only these go back: an app may have been switched since.
+      showBlocked(new Set([...latestBlocked.current].filter(pkg => !added.includes(pkg))));
       reportTo('blocklist.defaults')(e);
       Alert.alert('Blocklist not saved', 'No apps were added. Try again.');
       return;
     }
-  }, [blocked, apps]);
+  }, [apps, showBlocked]);
 
   const handlePinAction = useCallback(() => {
     if (pinSet) {
@@ -362,6 +372,8 @@ export default function BlockedAppsScreen({
 
       {loading ? (
         <SkeletonRows />
+      ) : failed && !allApps.length ? (
+        <LoadFailed onRetry={loadAll} />
       ) : (
         <FlatList
           data={listData}
