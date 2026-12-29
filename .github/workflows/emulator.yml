@@ -94,7 +94,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - run: npm ci
       # Reanimated and friends compile a lot of C++ that only changes with
       # their version: keep the compiled objects between runs.
