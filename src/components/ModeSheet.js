@@ -56,7 +56,7 @@ export default function ModeSheet({
                   {slot
                     ? `${timeText(slot[0], h12)}–${timeText(slot[1], h12)}${slot[0] > slot[1] ? ' next day' : ''}`
                     : key === 'free' ? 'Outside scheduled hours' : 'No start scheduled today'}
-                  {key === scheduled ? ' · now by schedule' : ''}
+                  {key === scheduled ? ', now by schedule' : ''}
                 </Text>
               </View>
               {selected ? <Icon name="check" /> : null}

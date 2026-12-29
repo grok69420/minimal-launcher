@@ -10,7 +10,8 @@ import Animated, {
 import {haptic} from '../utils/nativeApi';
 import {colors, TITLE_FONT, TITLE_MAX_SCALE} from '../theme';
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+const DELETE = 'Delete';
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', DELETE];
 const PIN_LENGTH = 4;
 const SHAKE = {duration: 50};
 
@@ -49,7 +50,7 @@ export default function PinPad({
 
   const press = useCallback(
     key => {
-      if (key === '⌫') {
+      if (key === DELETE) {
         setDigits(d => d.slice(0, -1));
         return;
       }
@@ -100,9 +101,9 @@ export default function PinPad({
               key={i}
               style={[styles.key, {height: keyHeight}]}
               accessibilityRole="button"
-              accessibilityLabel={key === '⌫' ? 'Delete' : key}
+              accessibilityLabel={key}
               onPress={() => press(key)}>
-              <Text style={styles.keyText} maxFontSizeMultiplier={1.4}>
+              <Text style={key === DELETE ? styles.deleteText : styles.keyText} maxFontSizeMultiplier={1.4}>
                 {key}
               </Text>
             </PressScale>
@@ -154,4 +155,5 @@ const styles = StyleSheet.create({
   key: {width: 80, alignItems: 'center', justifyContent: 'center'},
   // Not the title font: its zero looks like the empty dots above.
   keyText: {color: colors.text, fontSize: 28, fontWeight: '300'},
+  deleteText: {color: colors.gold, fontSize: 16},
 });

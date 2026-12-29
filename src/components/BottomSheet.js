@@ -121,6 +121,7 @@ export default function BottomSheet({visible, onClose, title, subtitle, children
             {scroll ? (
               <ScrollView
                 style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
                 keyboardShouldPersistTaps="handled"
                 requireToFail={swipe}
                 scrollEventThrottle={16}
@@ -150,6 +151,7 @@ export function SheetList(props) {
   return (
     <FlatList
       style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={16}
       {...sheet}
@@ -158,24 +160,17 @@ export function SheetList(props) {
   );
 }
 
-export function SheetRow({label, onPress, right, accessibilityState}) {
+// indent: a row that belongs to the one above it.
+export function SheetRow({label, onPress, right, accessibilityState, indent = false}) {
   return (
     <PressScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={accessibilityState}
-      style={styles.row}>
+      style={indent ? [styles.row, styles.indent] : styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
       {right}
     </PressScale>
-  );
-}
-
-export function Toggle({on}) {
-  return (
-    <View style={[styles.track, on ? styles.trackOn : styles.trackOff]}>
-      <View style={styles.knob} />
-    </View>
   );
 }
 
@@ -202,7 +197,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.line,
     marginBottom: 24,
   },
-  scroll: {flexGrow: 0, flexShrink: 1},
+  // As wide as the sheet, so the scrollbar is at its edge and not over the rows.
+  scroll: {flexGrow: 0, flexShrink: 1, marginHorizontal: -GUTTER},
+  scrollContent: {paddingHorizontal: GUTTER},
   title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 28},
   titleShort: {fontSize: 22},
   subtitle: {color: colors.dim, fontSize: 15, lineHeight: 21, marginTop: 8, marginBottom: 12},
@@ -213,15 +210,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 16,
   },
+  indent: {paddingLeft: 20},
   rowLabel: {color: colors.text, fontSize: 16, flex: 1, paddingVertical: 8},
-  track: {
-    width: 48,
-    height: 28,
-    borderRadius: 14,
-    paddingHorizontal: 3,
-    justifyContent: 'center',
-  },
-  trackOn: {backgroundColor: colors.gold, alignItems: 'flex-end'},
-  trackOff: {backgroundColor: colors.off, alignItems: 'flex-start'},
-  knob: {width: 22, height: 22, borderRadius: 11, backgroundColor: colors.raised},
 });

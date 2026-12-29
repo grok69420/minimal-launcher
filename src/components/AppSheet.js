@@ -2,7 +2,8 @@ import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import Icon from './Icon';
 import PressScale from './PressScale';
-import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
+import BottomSheet, {SheetRow} from './BottomSheet';
+import Toggle from './Toggle';
 import {getShortcuts, startShortcut} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import {duration} from '../utils/usage';
@@ -128,7 +129,7 @@ export default function AppSheet({
               onPress={() => newFolder.trim() && onNewFolder(newFolder)}
               accessibilityRole="button"
               style={styles.save}>
-              <Text style={styles.saveText}>Add</Text>
+              <Text style={styles.saveText}>Add folder</Text>
             </PressScale>
           </View>
         )}
@@ -158,7 +159,8 @@ export default function AppSheet({
       {shortcuts.map(s => (
         <SheetRow
           key={s.id}
-          label={`  ${s.label}`}
+          indent
+          label={s.label}
           onPress={() => {
             onClose();
             startShortcut(pkg, s.id).catch(reportTo('sheet.shortcut'));
@@ -177,14 +179,15 @@ export default function AppSheet({
           label={tempUntil ? 'Block for longer' : 'Block for a while'}
           onPress={() => setPickTime(v => !v)}
           accessibilityState={{expanded: pickTime}}
-          right={<Text style={styles.value}>{pickTime ? '−' : '+'}</Text>}
+          right={<Icon name={pickTime ? 'down' : 'right'} />}
         />
       ) : null}
       {pickTime
         ? BLOCK_FOR.map(o => (
             <SheetRow
               key={o.minutes}
-              label={`    ${o.label}`}
+              indent
+              label={o.label}
               onPress={() => {
                 setPickTime(false);
                 onBlockFor(o.minutes);
@@ -204,7 +207,8 @@ export default function AppSheet({
         ? RULES.daily.steps.map(minutes => (
             <SheetRow
               key={minutes}
-              label={`    ${ruleLabel('daily', minutes)}`}
+              indent
+              label={ruleLabel('daily', minutes)}
               onPress={() => {
                 setPickLimit(false);
                 onRuleChange('daily', minutes);
@@ -246,18 +250,19 @@ export default function AppSheet({
       {pickFolder ? (
         <>
           {folderId ? (
-            <SheetRow label="    Take out of the folder" onPress={() => onMoveToFolder(null)} />
+            <SheetRow indent label="Take out of the folder" onPress={() => onMoveToFolder(null)} />
           ) : null}
           {folders
             .filter(f => f.id !== folderId)
             .map(f => (
               <SheetRow
                 key={f.id}
-                label={`    Move to ${f.name}`}
+                indent
+                label={`Move to ${f.name}`}
                 onPress={() => onMoveToFolder(f.id)}
               />
             ))}
-          <SheetRow label="    New folder" onPress={() => setNaming(true)} />
+          <SheetRow indent label="New folder" onPress={() => setNaming(true)} />
         </>
       ) : null}
       {onToggleHide ? (

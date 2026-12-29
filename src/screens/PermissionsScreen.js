@@ -32,28 +32,28 @@ import {
 export const PERMISSIONS = [
   {
     key: 'usageStats',
-    title: 'Usage Access',
+    title: 'Usage access',
     desc: 'Lets the launcher detect which app is open so it can block it.',
     required: true,
     open: openUsageStatsSettings,
   },
   {
     key: 'overlay',
-    title: 'Display Over Other Apps',
+    title: 'Display over other apps',
     desc: 'Shows the block screen on top of distracting apps. Without this, blocking can’t work on modern Android.',
     required: true,
     open: openOverlaySettings,
   },
   {
     key: 'defaultLauncher',
-    title: 'Set as Default Launcher',
+    title: 'Set as default launcher',
     desc: 'Makes this your home screen so focus stays front and centre.',
     required: false,
     open: openHomeSettings,
   },
   {
     key: 'batteryOptIgnored',
-    title: 'Ignore Battery Optimization',
+    title: 'Ignore battery optimization',
     desc: 'Stops Android from closing the blocker in the background to save power.',
     required: false,
     open: requestIgnoreBatteryOptimization,
@@ -95,7 +95,7 @@ export function UnlockHelp() {
       <Text style={styles.cardDesc}>
         Android locks usage access and display over other apps for apps installed from a browser or file. You unlock it once:
       </Text>
-      <Text style={styles.cardDesc}>1. Tap Grant on Usage Access and try the switch. Close the message Android shows.</Text>
+      <Text style={styles.cardDesc}>1. Tap Grant on Usage access and try the switch. Close the message Android shows.</Text>
       <Text style={styles.cardDesc}>
         2. Tap Open App info below and stay on that page: the option isn’t under Permissions. Tap ⋮ in the top right corner, then “Allow restricted settings”. If there is no ⋮, look at the bottom of the page.
       </Text>
@@ -117,34 +117,35 @@ export function UnlockHelp() {
 export function PermissionCard({permission: p, granted, onGrant, main = false}) {
   return (
     <View style={styles.card}>
-      <View style={styles.cardBody}>
+      <View style={styles.cardTop}>
         <View style={styles.cardTitleRow}>
           <Text style={styles.cardTitle}>{p.title}</Text>
           {p.required && !granted ? (
             <Text style={styles.requiredTag}>Required</Text>
           ) : null}
         </View>
-        <Text style={styles.cardDesc}>{p.desc}</Text>
+        {granted ? (
+          <View
+            style={styles.grantedPill}
+            accessible
+            accessibilityLabel={`${p.title} granted`}>
+            <Icon name="check" size={20} />
+          </View>
+        ) : (
+          <PressScale
+            style={main ? styles.grantBtn : styles.plainBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Grant ${p.title}`}
+            onPress={() => {
+              onGrant?.(p.key);
+              p.open().catch(reportTo('permissions'));
+            }}>
+            <Text style={main ? styles.grantBtnText : styles.plainBtnText}>Grant</Text>
+          </PressScale>
+        )}
       </View>
-      {granted ? (
-        <View
-          style={styles.grantedPill}
-          accessible
-          accessibilityLabel={`${p.title} granted`}>
-          <Icon name="check" size={20} />
-        </View>
-      ) : (
-        <PressScale
-          style={main ? styles.grantBtn : styles.plainBtn}
-          accessibilityRole="button"
-          accessibilityLabel={`Grant ${p.title}`}
-          onPress={() => {
-            onGrant?.(p.key);
-            p.open().catch(reportTo('permissions'));
-          }}>
-          <Text style={main ? styles.grantBtnText : styles.plainBtnText}>Grant</Text>
-        </PressScale>
-      )}
+      {/* Below the button, not beside it, so it gets the full width. */}
+      <Text style={[styles.cardDesc, styles.permissionDesc]}>{p.desc}</Text>
     </View>
   );
 }
@@ -200,7 +201,6 @@ export default function PermissionsScreen({navigate, onBack = () => navigate('ho
       <ScreenHeader title="Permissions" onBack={onBack} />
 
       <ScrollView
-        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}>
         <View>
           <View style={!active && styles.statusBanner}>
@@ -276,14 +276,15 @@ const styles = StyleSheet.create({
   statusText: {color: colors.gold, fontSize: 16, marginBottom: 20},
   statusBanner: {backgroundColor: colors.raised, borderRadius: radius.md, padding: 18, marginBottom: 20},
   statusWarn: {color: colors.text, fontWeight: '600', marginBottom: 0},
-  card: {flexDirection: 'row', alignItems: 'center', paddingVertical: 18},
+  card: {paddingVertical: 14},
+  cardTop: {minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 20},
   testCard: {backgroundColor: colors.raised, borderRadius: radius.md, padding: 20, marginBottom: 16},
   testMessage: {color: colors.text, fontSize: 15, marginBottom: 16, lineHeight: 22},
   testActions: {flexDirection: 'row', gap: 12, marginTop: 16},
-  cardBody: {flex: 1, marginRight: 20},
-  cardTitleRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
+  cardTitleRow: {flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
   cardTitle: {color: colors.text, fontSize: 16, flexShrink: 1, marginRight: 10},
   requiredTag: {color: colors.gold, fontSize: 13},
+  permissionDesc: {marginTop: 0},
   cardDesc: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 6},
   grantBtn: {
     minHeight: 48,

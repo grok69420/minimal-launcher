@@ -1,7 +1,8 @@
 import React, {useState, useEffect, useRef} from 'react';
 import {View, Text, TextInput, StyleSheet} from 'react-native';
 import PressScale from './PressScale';
-import BottomSheet, {SheetRow, Toggle} from './BottomSheet';
+import BottomSheet, {SheetRow} from './BottomSheet';
+import Toggle from './Toggle';
 import {button, buttonText, field} from '../theme';
 
 // Folder actions: rename, block every app in it, delete.

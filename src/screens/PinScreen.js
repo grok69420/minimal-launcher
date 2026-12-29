@@ -20,7 +20,7 @@ export function resetLabel(wait) {
   if (wait === 0) return 'Remove the PIN';
   const hours = Math.ceil(wait / 3600000);
   return hours > 1
-    ? `Can be removed in ${hours} hours`
+    ? `Can be removed in ${hours} h`
     : `Can be removed in ${Math.ceil(wait / 60000)} min`;
 }
 

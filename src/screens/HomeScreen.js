@@ -253,7 +253,7 @@ export default function HomeScreen({
         <View style={styles.dot} />
         <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {mode.name}
-          {ends ? ` · until ${ends}` : ''}
+          {ends ? ` until ${ends}` : ''}
         </Text>
       </PressScale>
       {topStatus ? (
@@ -288,7 +288,8 @@ export default function HomeScreen({
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.6}>
-        {clock12 ? `${timeNow.slice(-2)} · ${dateStr}` : dateStr}
+        {/* One text with a wide space, so both shrink together. */}
+        {clock12 ? `${timeNow.slice(-2)}\u2003${dateStr}` : dateStr}
       </Text>
     </PressScale>
   );

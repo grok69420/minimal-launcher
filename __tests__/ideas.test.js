@@ -129,7 +129,7 @@ test('turning strict mode off in Settings waits for the PIN', async () => {
 
 test('a forgotten PIN can be removed only after the wait', async () => {
   expect(resetLabel(null)).toBe('Forgot PIN?');
-  expect(resetLabel(23.5 * 3600000)).toBe('Can be removed in 24 hours');
+  expect(resetLabel(23.5 * 3600000)).toBe('Can be removed in 24 h');
   expect(resetLabel(90000)).toBe('Can be removed in 2 min');
   const done = jest.fn();
   api.getPinReset.mockResolvedValueOnce(0);
@@ -209,8 +209,8 @@ test('times follow the chosen clock', async () => {
       settings={withSettings({clock12: true})}
     />,
   );
-  expect(texts(tree)).toEqual(expect.arrayContaining(['Focus · until 6:00 PM', '3:05']));
-  expect(texts(tree).some(t => t.startsWith('PM · '))).toBe(true);
+  expect(texts(tree)).toEqual(expect.arrayContaining(['Focus until 6:00 PM', '3:05']));
+  expect(texts(tree).some(t => t.startsWith('PM\u2003'))).toBe(true);
 });
 
 test('time today is listed longest first', () => {

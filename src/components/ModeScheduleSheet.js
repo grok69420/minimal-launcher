@@ -4,6 +4,7 @@ import PressScale from './PressScale';
 import {pickTime} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import BottomSheet, {SheetRow} from './BottomSheet';
+import Toggle from './Toggle';
 import {
   DEFAULT_SCHEDULE,
   MODES,
@@ -98,7 +99,7 @@ export default function ModeScheduleSheet({schedule, onSave, onClose, h12 = fals
             <SheetRow
               label={name}
               accessibilityState={{checked: slot.enabled}}
-              right={<Text style={styles.text}>{slot.enabled ? 'On' : 'Off'}</Text>}
+              right={<Toggle on={slot.enabled} />}
               onPress={() => update(key, {enabled: !slot.enabled})}
             />
             {slot.enabled ? (
@@ -147,7 +148,6 @@ const styles = StyleSheet.create({
   selectedDayText: {color: colors.onGold},
   dayText: {color: colors.text, fontSize: 14},
   slot: {marginBottom: 8},
-  text: {color: colors.gold, fontSize: 15},
   times: {flexDirection: 'row', gap: 12, paddingBottom: 12},
   time: {
     flex: 1,

@@ -2,6 +2,7 @@ import React, {useState, useEffect, useMemo} from 'react';
 import {View, Text, ScrollView, StyleSheet, AppState, Alert, BackHandler} from 'react-native';
 import PressScale from '../components/PressScale';
 import ScreenHeader from '../components/ScreenHeader';
+import Toggle from '../components/Toggle';
 import {colors, GUTTER} from '../theme';
 import {
   getInstalledApps,
@@ -201,12 +202,12 @@ export default function SettingsScreen({
           <>
             <SettingRow
               label="Block short videos"
-              value={settings.blockShorts ? 'On' : 'Off'}
+              on={settings.blockShorts}
               onPress={() => toggleHelper('blockShorts')}
             />
             <SettingRow
               label="Block websites of blocked apps"
-              value={settings.blockSites ? 'On' : 'Off'}
+              on={settings.blockSites}
               onPress={() => toggleHelper('blockSites')}
             />
             <SettingRow
@@ -251,7 +252,7 @@ export default function SettingsScreen({
         {HELPER_FEATURES ? (
           <SettingRow
             label="Double-tap to lock"
-            value={settings.doubleTapLock ? 'On' : 'Off'}
+            on={settings.doubleTapLock}
             onPress={() => toggleHelper('doubleTapLock')}
           />
         ) : null}
@@ -289,7 +290,7 @@ export default function SettingsScreen({
         />
         <SettingRow
           label="12-hour clock"
-          value={settings.clock12 ? 'On' : 'Off'}
+          on={settings.clock12}
           onPress={() => updateSettings({clock12: !settings.clock12})}
         />
         <SettingRow
@@ -485,11 +486,14 @@ export default function SettingsScreen({
   );
 }
 
-function SettingRow({label, value, hint, onPress}) {
+// on: for a row that is a switch itself. value: what the page or sheet it opens is set to.
+function SettingRow({label, value, hint, on, onPress}) {
+  const isSwitch = on !== undefined;
   return (
     <PressScale
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole={isSwitch ? 'switch' : 'button'}
+      accessibilityState={isSwitch ? {checked: !!on} : undefined}
       accessibilityLabel={value ? `${label}: ${value}` : label}
       accessibilityHint={hint}
       style={styles.row}>
@@ -498,6 +502,7 @@ function SettingRow({label, value, hint, onPress}) {
         {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
       </View>
       {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+      {isSwitch ? <Toggle on={on} /> : null}
     </PressScale>
   );
 }

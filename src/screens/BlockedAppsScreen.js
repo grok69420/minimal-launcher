@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import Icon from '../components/Icon';
 import PressScale from '../components/PressScale';
+import {switchColors} from '../components/Toggle';
 import ScreenHeader from '../components/ScreenHeader';
 import AppPickerSheet from '../components/AppPickerSheet';
 import {
@@ -26,6 +27,7 @@ import {DEFAULT_BLOCKED_APPS} from '../utils/defaultBlockedApps';
 import LoadFailed from '../components/LoadFailed';
 import SkeletonRows from '../components/SkeletonRows';
 import {reportTo} from '../utils/report';
+import {BLOCKING_STATUS} from '../utils/useBlockingStatus';
 import {explainStrict} from '../utils/rules';
 import {colors, field, GUTTER, radius, TITLE_FONT, TITLE_MAX_SCALE} from '../theme';
 import {MODES, MODE_ORDER} from '../utils/modes';
@@ -34,7 +36,6 @@ import {isLeftOut, pickable, suggestEssentials} from '../utils/essentials';
 import {DEFAULT_SETTINGS, withNames} from '../utils/settings';
 
 const noop = () => {};
-const SWITCH_TRACK = {true: colors.line, false: colors.line};
 // The first list is blocked all the time; each mode can add its own.
 const LISTS = [['always', 'Always'], ...MODE_ORDER.map(key => [key, MODES[key].name])];
 
@@ -50,8 +51,7 @@ const BlockRow = memo(function BlockRow({pkg, name, isBlocked, onToggle}) {
         accessibilityLabel={`Block ${name}`}
         value={isBlocked}
         onValueChange={toggle}
-        trackColor={SWITCH_TRACK}
-        thumbColor={isBlocked ? colors.gold : colors.off}
+        {...switchColors(isBlocked)}
       />
     </Pressable>
   );
@@ -249,8 +249,11 @@ export default function BlockedAppsScreen({
           style={styles.permBanner}
           accessibilityRole="button"
           onPress={() => navigate('permissions')}>
-          <Text style={styles.permTitle}>Blocking is inactive</Text>
-          <Text style={styles.permBody}>Tap to grant the permissions blocking needs to work.</Text>
+          <View style={styles.cardTextWrap}>
+            <Text style={styles.permTitle}>{BLOCKING_STATUS.missing}</Text>
+            <Text style={styles.permBody}>Review blocking setup</Text>
+          </View>
+          <Icon name="right" />
         </PressScale>
       )}
 
@@ -261,15 +264,14 @@ export default function BlockedAppsScreen({
         <View style={styles.cardTextWrap}>
           <Text style={styles.cardLabel}>Blocking enabled</Text>
           <Text style={styles.cardSub}>
-            {enabled ? 'Blocked apps are intercepted' : 'Blocking is paused'}
+            {enabled ? 'Blocked apps can’t be opened' : 'Blocking is paused'}
           </Text>
         </View>
         <Switch
           accessibilityLabel="Blocking enabled"
           value={enabled}
           onValueChange={toggleEnabled}
-          trackColor={SWITCH_TRACK}
-          thumbColor={enabled ? colors.gold : colors.off}
+          {...switchColors(enabled)}
         />
       </Pressable>
 
@@ -289,8 +291,7 @@ export default function BlockedAppsScreen({
           accessibilityLabel="Essential apps only"
           value={essentialOnly}
           onValueChange={toggleEssentials}
-          trackColor={SWITCH_TRACK}
-          thumbColor={essentialOnly ? colors.gold : colors.off}
+          {...switchColors(essentialOnly)}
         />
       </Pressable>
       {essentialOnly ? (
@@ -398,7 +399,6 @@ export default function BlockedAppsScreen({
               />
             );
           }}
-          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
         />
       )}
@@ -422,15 +422,18 @@ export default function BlockedAppsScreen({
 
 const styles = StyleSheet.create({
   container: {flex: 1, backgroundColor: colors.bg},
+  // The same card as on the home screen.
   permBanner: {
-    backgroundColor: colors.gold,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.raised,
     borderRadius: radius.md,
     marginHorizontal: GUTTER,
     marginBottom: 16,
     padding: 18,
   },
-  permTitle: {color: colors.onGold, fontWeight: '600', marginBottom: 4, fontSize: 16},
-  permBody: {color: colors.onGold, fontSize: 14, lineHeight: 20},
+  permTitle: {color: colors.text, fontSize: 16},
+  permBody: {color: colors.gold, fontSize: 14, marginTop: 2},
   card: {
     minHeight: 60,
     flexDirection: 'row',

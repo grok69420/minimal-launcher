@@ -522,7 +522,7 @@ class AppBlockerService : Service() {
             box.addView(promptText("Stay focused.", 40f, true, 0))
             box.addView(promptText(reason, 18f, false, 16))
             box.addView(spacer(48))
-            box.addView(pillButton("Return Home", true) { goHomeAndClear() })
+            box.addView(pillButton("Go home", true) { goHomeAndClear() })
         }
         leaveIfHidden()
     }
@@ -751,7 +751,7 @@ class AppBlockerService : Service() {
                 "You’ve used your ${FocusRules.limitText(limitMin)} in $label. Your time starts over at midnight.", 18f, false, 16,
             ))
             box.addView(spacer(48))
-            box.addView(pillButton("Return Home", true) { goHomeAndClear() })
+            box.addView(pillButton("Go home", true) { goHomeAndClear() })
         }
         leaveIfHidden()
     }

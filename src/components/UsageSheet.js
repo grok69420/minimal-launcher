@@ -50,5 +50,5 @@ export default function UsageSheet({visible, apps, navigate, onClose}) {
 const styles = StyleSheet.create({
   row: {minHeight: 56, flexDirection: 'row', alignItems: 'center'},
   name: {color: colors.text, fontSize: 16, flex: 1, paddingVertical: 8, marginRight: 16},
-  time: {color: colors.dim, fontSize: 15},
+  time: {color: colors.dim, fontSize: 15, fontVariant: ['tabular-nums']},
 });
