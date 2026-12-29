@@ -50,7 +50,8 @@ px = [im.getpixel((x, y)) for y in range(0, im.size[1], 3) for x in range(0, im.
 if sys.argv[2] == 'content':
     # Real screens measured 188-408 colour buckets; a blank or half-drawn screen has far fewer.
     sys.exit(0 if len({(r//8, g//8, b//8) for r, g, b in px}) > 120 else 1)
-dark = sum(1 for r, g, b in px if r < 40 and g < 50 and b < 60 and b >= r) / len(px)
+# Night background and frosted cards, or the deep-ice blue of Home's lead card (which fills most of a sideways screen).
+dark = sum(1 for r, g, b in px if (r < 40 and g < 50 and b < 60 and b >= r) or (r < 30 and g < 70 and b < 95 and b > r + 20)) / len(px)
 # Real screens measured 0.53-0.93; a white/system/error screen is far below.
 sys.exit(0 if dark > 0.50 else 1)
 PY

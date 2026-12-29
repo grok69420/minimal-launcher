@@ -52,10 +52,10 @@ object Ice {
 /** One typeface for the whole app, bundled so it looks the same on every phone and works offline. Licence: assets/SchibstedGrotesk-OFL.txt. */
 val Grotesk = FontFamily(Font(R.font.schibsted_regular, FontWeight.Normal), Font(R.font.schibsted_semibold, FontWeight.SemiBold))
 
-private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, tight: Float = 0f, numbers: String? = null) =
-    TextStyle(fontFamily = Grotesk, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tight.sp, fontFeatureSettings = numbers)
+private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, tight: Float = 0f) =
+    TextStyle(fontFamily = Grotesk, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tight.sp)
 
-// Five sizes only: 28 lead, 22 heading, 17 title and reading, 15 text and buttons, 12 label. Label digits share one width.
+// Five sizes only: 28 lead, 22 heading, 17 title and reading, 15 text and buttons, 12 label.
 private val typography = Typography(
     headlineMedium = type(28, 33, FontWeight.SemiBold, -0.4f),
     headlineSmall = type(22, 28, FontWeight.SemiBold, -0.2f),
@@ -63,9 +63,9 @@ private val typography = Typography(
     titleMedium = type(17, 23, FontWeight.SemiBold),
     bodyLarge = type(17, 26),
     bodyMedium = type(15, 23),
-    labelLarge = type(15, 20, FontWeight.SemiBold, numbers = "tnum"),
-    labelMedium = type(12, 17, numbers = "tnum"),
-    labelSmall = type(12, 17, numbers = "tnum"),
+    labelLarge = type(15, 20, FontWeight.SemiBold),
+    labelMedium = type(12, 17),
+    labelSmall = type(12, 17),
 )
 
 /** Three corner sizes, plus the full pill. */
