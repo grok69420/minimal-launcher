@@ -16,6 +16,7 @@ import com.abhi.politico.data.findTerms
 import com.abhi.politico.data.niceDate
 import com.abhi.politico.data.niceTime
 import com.abhi.politico.data.safeUrl
+import com.abhi.politico.data.stageLine
 import com.abhi.politico.data.steps
 import com.abhi.politico.ui.scaled
 import org.junit.Assert.assertEquals
@@ -78,6 +79,12 @@ class LockedTest {
         assertEquals(listOf("Introduced", "Lok Sabha", "Rajya Sabha", "Signed"), s.map { it.name })
         assertEquals(listOf(0f, 2f / 7, 3f / 7, 1f), scaled(s))
     }
+    @Test fun stageNeverBorrowsAnotherDate() {
+        val e = sample()
+        assertEquals("Passed by Lok Sabha", stageLine(e.bill("b3")!!)); assertEquals("Passed by both Houses, 11 Aug 2026", stageLine(e.bill("b5")!!)); assertEquals("Signed, 17 Aug 2026", stageLine(e.bill("b1")!!))
+        assertEquals("Passed by Lok Sabha", e.billNews[0].now)
+    }
+    @Test fun theRealPublicKeyReads() { Locked.publicKey(File("content-public-key.txt").readText().trim()) }
     @Test fun noScaleWithoutEveryDate() {
         assertNull(scaled(sample().bill("b3")!!.steps()))
         assertNull(scaled(listOf(Step("A", "2026-08-10"), Step("B", "2026-08-10")))); assertNull(scaled(listOf(Step("A", "2026-08-10"))))

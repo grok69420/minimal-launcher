@@ -58,10 +58,23 @@ import kotlinx.serialization.json.Json
     val done: List<String> = emptyList(), val odd: List<String> = emptyList(),
 ) {
     /** The latest date the record shows. */
-    val moved: String? get() = listOfNotNull(introduced, ls, rs, assent, committee).maxOrNull()
+    val latest: String? get() = listOfNotNull(introduced, ls, rs, assent, committee).maxOrNull()
+    /** The date of the stage itself. Null if the record does not show it, never another step's date. */
+    val stageDate: String? get() = when (stage) {
+        "Introduced" -> introduced
+        "With a committee" -> committee
+        "Passed by Lok Sabha" -> ls
+        "Passed by Rajya Sabha" -> rs
+        "Passed by both Houses" -> if (ls != null && rs != null) maxOf(ls, rs) else null
+        "Signed" -> assent
+        else -> null
+    }
 }
 
-@Serializable data class BillNews(val id: String = "", val name: String = "", val change: String = "", val day: String = "")
+@Serializable data class BillNews(val id: String = "", val name: String = "", val change: String = "", val day: String = "") {
+    /** The run writes "Introduced to Signed" or "New: Introduced"; the row needs only where the bill is now. */
+    val now: String get() = change.removePrefix("New: ").substringAfterLast(" to ")
+}
 @Serializable data class Term(val term: String = "", val means: String = "", val example: String? = null, val lesson: String? = null, val sources: List<SourceDoc> = emptyList())
 @Serializable data class Part(val heading: String = "", val t: String = "")
 @Serializable data class View(val who: String = "", val question: String = "", val t: String = "")

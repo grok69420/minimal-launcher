@@ -88,7 +88,7 @@ fun CodeScreen(state: ContentState, enter: (String) -> Unit) {
     }
     LazyColumn(Modifier.fillMaxSize().imePadding().testTag("list"), contentPadding = PaddingValues(top = 72.dp, bottom = 32.dp)) {
         item { PageTitle("Enter your reader code") }
-        item { Text("Your news is locked so that only you can read it. The code is on your laptop, in the .dailyreader folder, in a file named reader-code.txt.", Modifier.padding(horizontal = Edge, vertical = 16.dp)) }
+        item { Text("Your news is locked so that only you can read it. The code is on your laptop, in the folder .dailyreader, then keys, in the file reader-code.txt.", Modifier.padding(horizontal = Edge, vertical = 16.dp)) }
         item {
             OutlinedTextField(
                 typed, { typed = it.take(60); wrong = null }, Modifier.fillMaxWidth().padding(horizontal = Edge).testTag("code"),
@@ -108,7 +108,7 @@ private fun Updated(state: ContentState) {
     val ed = state.edition; val p = LocalPalette.current
     val days = remember(ed) { runCatching { ChronoUnit.DAYS.between(LocalDate.parse(ed?.made?.take(10)), LocalDate.now()) }.getOrDefault(0) }
     val made = niceTime(ed?.made)
-    Column(Modifier.padding(horizontal = Edge)) {
+    Column(Modifier.padding(horizontal = Edge), Arrangement.spacedBy(4.dp)) {
         if (made != null) Text("Updated $made", style = Type.small, color = p.small)
         if (days >= 2) Text(state.problem ?: "Nothing has arrived for $days days. Check that the laptop is on.", style = Type.small, color = p.wine)
     }
@@ -179,7 +179,7 @@ fun TrackerScreen(state: ContentState, go: (String) -> Unit) {
     var kind by rememberSaveable { mutableStateOf("bills") }
     var private by rememberSaveable { mutableStateOf(false) }
     val ed = state.edition; val ctx = LocalContext.current
-    val bills = remember(ed, topic) { ed?.bills.orEmpty().filter { inTopic(topic, it.topic) }.sortedByDescending { it.moved.orEmpty() } }
+    val bills = remember(ed, topic) { ed?.bills.orEmpty().filter { inTopic(topic, it.topic) }.sortedByDescending { it.latest.orEmpty() } }
     val moved = remember(ed, topic) {
         val since = runCatching { LocalDate.parse(ed?.made?.take(10)).minusDays(7).toString() }.getOrDefault("9999")
         ed?.billNews.orEmpty().filter { it.day >= since && inTopic(topic, ed?.bill(it.id)?.topic ?: "central") }.distinctBy { it.id }
@@ -192,7 +192,7 @@ fun TrackerScreen(state: ContentState, go: (String) -> Unit) {
         else if (kind == "bills") {
             if (moved.isNotEmpty()) {
                 item { Heading("Moved this week") }
-                items(moved, key = { "m_" + it.id }) { m -> Item(m.name, m.change, niceDate(m.day)?.let(::AnnotatedString), "moved_${m.id}") { if (ed.bill(m.id) != null) go("bill/${m.id}") } }
+                items(moved, key = { "m_" + it.id }) { m -> Item(m.name, m.now, niceDate(m.day)?.let(::AnnotatedString), "moved_${m.id}") { if (ed.bill(m.id) != null) go("bill/${m.id}") } }
                 item { Heading("All bills") }
             }
             val shown = bills.filter { private || !it.private }; val hidden = bills.size - shown.size

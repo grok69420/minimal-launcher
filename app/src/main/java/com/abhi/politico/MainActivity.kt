@@ -99,7 +99,7 @@ private fun Root(app: PoliticoApp) {
     val state by app.content.state.collectAsStateWithLifecycle()
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize().background(p.ground).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
-        if (state.ready) { if (state.hasKey) Pages(app, state) else CodeScreen(state, app::enterCode) }
+        if (state.ready) { if (state.hasKey) Pages(app, state) else Box(Modifier.navigationBarsPadding()) { CodeScreen(state, app::enterCode) } }
     }
 }
 
@@ -113,7 +113,8 @@ private fun Pages(app: PoliticoApp, state: ContentState) {
     val go: (String) -> Unit = remember(nav) { { r -> nav.navigate(r) { launchSingleTop = true } } }
     val back: () -> Unit = remember(nav) { { if (!nav.popBackStack()) nav.navigate("today") } }
     val ed = state.edition
-    Column {
+    val tabs = route == null || TABS.any { it.first == route }
+    Column(if (tabs) Modifier else Modifier.navigationBarsPadding()) {
         NavHost(
             nav, "today", Modifier.weight(1f),
             enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
@@ -138,7 +139,7 @@ private fun Pages(app: PoliticoApp, state: ContentState) {
             composable("bill/{id}") { e -> val b = ed?.bill(e.arguments?.getString("id")); if (b == null || ed == null) MissingPage(back) else BillPage(b, ed, back, go) }
             composable("lesson/{id}") { e -> val l = ed?.lesson(e.arguments?.getString("id")); if (l == null || ed == null) MissingPage(back) else LessonPage(l, ed, back, show) }
         }
-        if (route == null || TABS.any { it.first == route }) TabBar(route) { r ->
+        if (tabs) TabBar(route) { r ->
             nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
         }
     }

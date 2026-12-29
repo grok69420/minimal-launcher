@@ -18,7 +18,7 @@ object Search {
         }
         for (a in ed.articles) add(Kind.Article, a.id, a.headline.t, meta(a), a.date,
             a.summary.t, a.happened.joinToString(" ") { it.t }, a.background.joinToString(" ") { it.t }, a.says.joinToString(" ") { it.who + " " + it.t }, a.affected.joinToString(" ") { it.group })
-        for (b in ed.bills) add(Kind.Bill, b.id, b.name, stageLine(b), b.moved, b.ministry)
+        for (b in ed.bills) add(Kind.Bill, b.id, b.name, stageLine(b), b.latest, b.ministry)
         for (l in ed.listing) add(Kind.Listed, l.id, l.title, meta(l), l.date)
         for (l in ed.lessons) add(Kind.Lesson, l.id, l.title, l.summary, null, l.parts.joinToString(" ") { it.heading + " " + it.t }, l.views.joinToString(" ") { it.t })
         for (t in ed.dictionary) add(Kind.Term, t.term, t.term, t.means, null)
@@ -33,7 +33,7 @@ private fun join(topic: String, name: String, date: String?): String {
     val rest = listOfNotNull(name.ifBlank { null }, niceDate(date)).joinToString(", ")
     return if (rest.isEmpty()) topic else "$topic. $rest"
 }
-fun stageLine(b: Bill): String = listOfNotNull(b.stage.ifBlank { null }, niceDate(b.moved)).joinToString(", ")
+fun stageLine(b: Bill): String = listOfNotNull(b.stage.ifBlank { null }, niceDate(b.stageDate)).joinToString(", ")
 
 /** Dictionary words inside a text, longest first and each once: start, end, term. */
 fun findTerms(text: String, terms: List<Term>): List<Triple<Int, Int, Term>> {

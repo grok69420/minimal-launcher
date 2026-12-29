@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -57,7 +58,7 @@ sealed interface Panel {
 @Composable
 fun PanelSheet(panel: Panel, ed: Edition?, close: () -> Unit, go: (String) -> Unit) {
     val p = LocalPalette.current; val ctx = LocalContext.current; val size = LocalDensity.current
-    ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.bar, contentColor = p.text, dragHandle = null, tonalElevation = 0.dp) {
+    ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.bar, contentColor = p.text, dragHandle = null, shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp), tonalElevation = 0.dp) {
         // The panel is its own window, so the chosen text size has to be handed on.
         androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides size) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("panel")) {
