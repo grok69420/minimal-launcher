@@ -50,7 +50,8 @@ class SameRulesTest {
         val now = time(case.getJSONArray("at"))
         val prefs = prefs(case)
         if (case.getBoolean("timer")) prefs.edit().putLong(LauncherConfig.FOCUS_UNTIL_KEY, now + 1).apply()
-        assertEquals(name, case.getJSONArray("blocked").toList().toSet<Any?>(), LauncherConfig.modeBlocksNow(prefs, now))
+        val blocked = case.getJSONArray("blocked").let { list -> (0 until list.length()).map(list::getString).toSet() }
+        assertEquals(name, blocked, LauncherConfig.modeBlocksNow(prefs, now))
     }
 
     @Test
