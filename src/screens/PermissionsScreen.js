@@ -145,7 +145,7 @@ export function PermissionCard({permission: p, granted, onGrant, main = false}) 
         )}
       </View>
       {/* Below the button, not beside it, so it gets the full width. */}
-      <Text style={styles.cardDesc}>{p.desc}</Text>
+      <Text style={[styles.cardDesc, styles.permissionDesc]}>{p.desc}</Text>
     </View>
   );
 }
@@ -284,6 +284,7 @@ const styles = StyleSheet.create({
   cardTitleRow: {flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap'},
   cardTitle: {color: colors.text, fontSize: 16, flexShrink: 1, marginRight: 10},
   requiredTag: {color: colors.gold, fontSize: 13},
+  permissionDesc: {marginTop: 0},
   cardDesc: {color: colors.dim, fontSize: 14, lineHeight: 20, marginTop: 6},
   grantBtn: {
     minHeight: 48,

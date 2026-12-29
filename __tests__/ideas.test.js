@@ -210,7 +210,7 @@ test('times follow the chosen clock', async () => {
     />,
   );
   expect(texts(tree)).toEqual(expect.arrayContaining(['Focus until 6:00 PM', '3:05']));
-  expect(texts(tree)).toContain('PM');
+  expect(texts(tree).some(t => t.startsWith('PM\u2003'))).toBe(true);
 });
 
 test('time today is listed longest first', () => {

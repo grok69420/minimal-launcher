@@ -283,16 +283,14 @@ export default function HomeScreen({
         allowFontScaling={false}>
         {hh}:{mm}
       </Text>
-      <View style={styles.dateRow}>
-        {clock12 ? <Text style={[styles.date, dateSize]}>{timeNow.slice(-2)}</Text> : null}
-        <Text
-          style={[styles.date, styles.day, dateSize]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.6}>
-          {dateStr}
-        </Text>
-      </View>
+      <Text
+        style={[styles.date, dateSize]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.6}>
+        {/* One text with a wide space, so both shrink together. */}
+        {clock12 ? `${timeNow.slice(-2)}\u2003${dateStr}` : dateStr}
+      </Text>
     </PressScale>
   );
 
@@ -448,9 +446,7 @@ const styles = StyleSheet.create({
   meta: {color: colors.gold, fontSize: 15, flexShrink: 1, textAlign: 'right'},
   clockBox: {alignSelf: 'flex-start', maxWidth: '100%'},
   clock: {color: colors.text, includeFontPadding: false},
-  dateRow: {flexDirection: 'row', gap: 14, marginTop: 10},
-  date: {color: colors.dim, fontSize: 16},
-  day: {flexShrink: 1},
+  date: {color: colors.dim, fontSize: 16, marginTop: 10},
   warn: {
     marginTop: 24,
     borderRadius: radius.md,

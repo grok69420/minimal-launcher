@@ -121,6 +121,7 @@ export default function BottomSheet({visible, onClose, title, subtitle, children
             {scroll ? (
               <ScrollView
                 style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
                 keyboardShouldPersistTaps="handled"
                 requireToFail={swipe}
                 scrollEventThrottle={16}
@@ -150,6 +151,7 @@ export function SheetList(props) {
   return (
     <FlatList
       style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={16}
       {...sheet}
@@ -195,7 +197,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.line,
     marginBottom: 24,
   },
-  scroll: {flexGrow: 0, flexShrink: 1},
+  // As wide as the sheet, so the scrollbar is at its edge and not over the rows.
+  scroll: {flexGrow: 0, flexShrink: 1, marginHorizontal: -GUTTER},
+  scrollContent: {paddingHorizontal: GUTTER},
   title: {color: colors.text, fontFamily: TITLE_FONT, fontSize: 28},
   titleShort: {fontSize: 22},
   subtitle: {color: colors.dim, fontSize: 15, lineHeight: 21, marginTop: 8, marginBottom: 12},
