@@ -1,5 +1,7 @@
 package com.abhi.startuplaw.ui.screens
 
+import com.abhi.startuplaw.ui.components.Meta
+import com.abhi.startuplaw.ui.theme.Corner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,15 +96,12 @@ fun UpdatesScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: ()
             val fresh = u.date > seenAtOpen
             FrostCard(Modifier.fillMaxWidth().testTag("update_${u.id}"), accent = if (fresh) Ice.Amber else null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Hud(Freshness.day(u.date), color = if (fresh) Ice.Amber else Ice.Dim, style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.width(8.dp))
-                    Hud(u.kind, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.weight(1f))
-                    if (fresh) Pill("New", Ice.Amber, filled = true)
+                    Text(u.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
+                    if (fresh) { Spacer(Modifier.width(8.dp)); Pill("New", Ice.Amber, filled = true) }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(u.title, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
                 Spacer(Modifier.height(4.dp))
+                Meta(Freshness.day(u.date), u.kind)
+                Spacer(Modifier.height(8.dp))
                 com.abhi.startuplaw.ui.components.LawText(u.summary, MaterialTheme.typography.bodyMedium, Ice.Mist)
                 SourceLinks(listOfNotNull(u.src))
             }
@@ -124,7 +123,7 @@ private fun QueryField(value: String, onChange: (String) -> Unit, placeholder: S
     val lengths = remember { intArrayOf(value.length, value.length) }
     SideEffect { lengths[0] = value.length }
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(Ice.Glass).border(1.dp, Ice.Cyan.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(Corner.Medium).background(Ice.Glass).border(1.dp, Ice.Cyan.copy(alpha = 0.45f), Corner.Medium)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -149,13 +148,10 @@ private fun HitCard(lib: Library, h: Hit, go: (String) -> Unit, modifier: Modifi
         val t = if (h.kind == com.abhi.startuplaw.data.Kind.Term) lib.termById[h.id] else null
         if (t != null && lookup != null) lookup.open(t.term, t, "") else go(routeFor(h.kind, h.id))
     }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Hud(h.kind.label, color = Ice.Mist, style = MaterialTheme.typography.labelSmall)
-            Spacer(Modifier.width(8.dp))
-            Hud(lib.moduleTitle(h.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
         Text(h.title, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
+        Spacer(Modifier.height(4.dp))
+        Meta(h.kind.label, lib.moduleTitle(h.module))
+        Spacer(Modifier.height(6.dp))
         if (h.snippet.isNotBlank()) Text(h.snippet, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -168,7 +164,7 @@ fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () 
     var pendingOnly by rememberSaveable { mutableStateOf(false) }
     var recent by rememberSaveable { mutableStateOf(false) }
     val hits = remember(q, lib) { if (q.isBlank()) emptyList() else vm.index(lib).search(q, 40) }
-    Screen(title = "Search", hud = "Whole library · works offline", onBack = back) {
+    Screen(title = "Search", hud = "Whole library", aside = "Works offline", onBack = back) {
         item(key = "field") { QueryField(q, { q = it }, "e.g. ESOP tax, Tiger Global, drag-along", {}, "search_field", autoFocus = true) }
         if (q.isBlank()) item(key = "sugg") {
             Column {
@@ -194,7 +190,7 @@ fun SearchScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                         item(key = "k-all") { FilterPill("All types", kindF == null, { kindF = null }) }
                         items(kinds, key = { "k-" + it.name }, contentType = { "pill" }) { k ->
-                            FilterPill("${k.label} · ${hits.count { it.kind == k }}", kindF == k.name, { kindF = if (kindF == k.name) null else k.name })
+                            FilterPill(k.label, kindF == k.name, { kindF = if (kindF == k.name) null else k.name }, count = hits.count { it.kind == k })
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -224,7 +220,7 @@ fun TutorScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -
     var q by rememberSaveable { mutableStateOf("") }
     var asked by rememberSaveable { mutableStateOf("") }
     val answer = remember(asked, lib) { if (asked.isBlank()) null else Study.tutor(lib, vm.index(lib), asked) }
-    Screen(title = "Tutor", hud = "Notes first · then Claude", onBack = back) {
+    Screen(title = "Tutor", hud = "Notes first, then Claude", onBack = back) {
         item(key = "field") { QueryField(q, { q = it }, "Your question", { if (q.isNotBlank()) asked = q.trim() }, "tutor_field", autoFocus = false, singleLine = false) }
         item(key = "ask") {
             IceButton("Find in library", onClick = { if (q.isNotBlank()) asked = q.trim() }, enabled = q.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("tutor_find"))
@@ -253,7 +249,7 @@ fun TutorScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit, back: () -
                     IceButton("Ask Claude", onClick = { openExternal(ctx, Study.claudeUrl(answer.prompt)) }, enabled = online, primary = false, modifier = Modifier.fillMaxWidth().testTag("tutor_claude"))
                 }
             }
-            item(key = "nh") { Hud(if (answer.notes.isEmpty()) "Not covered in the library notes" else "From the library · ${answer.notes.size} notes", color = Ice.Dim) }
+            item(key = "nh") { Hud(if (answer.notes.isEmpty()) "Not covered in the library notes" else if (answer.notes.size == 1) "From the library, 1 note" else "From the library, ${answer.notes.size} notes", color = Ice.Dim) }
             items(answer.notes, key = { "n-" + it.kind.name + it.id }, contentType = { "hit" }) { h -> HitCard(lib, h, go, Modifier.animateItem()) }
         }
     }
@@ -268,7 +264,7 @@ fun AboutScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
     // The same date style as everywhere else, with the time the way this phone shows it.
     val ctx = LocalContext.current
     val fmt = remember { SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx)) "d MMM yyyy, HH:mm" else "d MMM yyyy, h:mm a", Locale.ENGLISH) }
-    Screen(title = "Sync & app", hud = "Offline-first · signed updates", onBack = back) {
+    Screen(title = "Sync & app", hud = "Works offline", aside = "Signed updates", onBack = back) {
         item(key = "net") {
             FrostCard(Modifier.fillMaxWidth(), accent = if (online) Ice.Mint else Ice.Amber) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,7 +325,7 @@ fun GlossaryScreen(vm: AppViewModel, lib: Library, back: () -> Unit) {
         items(terms, key = { it.id }, contentType = { "term" }) { t ->
             val got = t.id in prog.terms
             Row(
-                Modifier.animateItem().fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.animateItem().fillMaxWidth().heightIn(min = 52.dp).clip(Corner.Medium)
                     .clickable { lookup?.open(t.term, t, "") }.testTag("term_${t.id}").padding(horizontal = 6.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

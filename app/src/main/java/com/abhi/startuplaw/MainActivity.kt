@@ -1,5 +1,6 @@
 package com.abhi.startuplaw
 
+import com.abhi.startuplaw.ui.theme.Corner
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -249,9 +250,9 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
                 .background(Color(0xFA0A121C))
-                .border(1.dp, Ice.Edge, RoundedCornerShape(26.dp))
+                .border(1.dp, Ice.Edge, RoundedCornerShape(50))
                 .padding(4.dp),
         ) {
             val slot = maxWidth / Tab.entries.size
@@ -266,8 +267,8 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
             Box(Modifier.matchParentSize()) {
                 Box(
                     Modifier.offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) }.width(slot).fillMaxHeight().graphicsLayer { alpha = glow }
-                        .clip(RoundedCornerShape(22.dp)).background(Ice.Cyan.copy(alpha = 0.14f))
-                        .border(1.dp, Ice.Cyan.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(50)).background(Ice.Cyan.copy(alpha = 0.14f))
+                        .border(1.dp, Ice.Cyan.copy(alpha = 0.22f), RoundedCornerShape(50))
                 )
             }
             Row(Modifier.fillMaxWidth()) {
@@ -277,7 +278,7 @@ private fun BottomBar(current: Tab?, onSelect: (Tab) -> Unit) {
                     val lift by animateFloatAsState(if (on) 1f else 0f, if (reduced) tween(0) else spring(dampingRatio = 0.45f, stiffness = 500f), label = "tabLift")
                     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Column(
-                        Modifier.weight(1f).pressScale(source, to = 0.9f).clip(RoundedCornerShape(22.dp))
+                        Modifier.weight(1f).pressScale(source, to = 0.9f).clip(RoundedCornerShape(50))
                             .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Tab) { onSelect(t) }
                             .semantics { selected = on; contentDescription = t.label }
                             .testTag("tab_${t.route}")
@@ -303,7 +304,7 @@ private fun UpdateBanner(vm: AppViewModel) {
     AnimatedVisibility(visible = up.available > 0, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
         Row(
             Modifier.padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp)).background(Color(0xF0102231)).border(1.dp, Ice.Cyan.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                .clip(Corner.Medium).background(Color(0xF0102231)).border(1.dp, Ice.Cyan.copy(alpha = 0.5f), Corner.Medium)
                 .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).testTag("update_banner"),
             verticalAlignment = Alignment.CenterVertically,
         ) {

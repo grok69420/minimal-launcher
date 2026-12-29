@@ -1,5 +1,6 @@
 package com.abhi.startuplaw.ui.screens
 
+import com.abhi.startuplaw.ui.components.Meta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +53,6 @@ import com.abhi.startuplaw.ui.components.IceButton
 import com.abhi.startuplaw.ui.components.Icon
 import com.abhi.startuplaw.ui.components.StatusPill
 import com.abhi.startuplaw.ui.components.Screen
-import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.components.SourceLinks
 import com.abhi.startuplaw.ui.theme.Ice
 
@@ -62,7 +62,7 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
     val m = lib.moduleById[id]
     val lessons = lib.lessonsByModule[id].orEmpty()
     val cases = lib.casesSorted.filter { it.module == id }
-    Screen(title = m?.title ?: "Volume", hud = "Vol. ${m?.vol.orEmpty()} · ${lessons.size} lessons", onBack = back) {
+    Screen(title = m?.title ?: "Volume", hud = "Vol. ${m?.vol.orEmpty()}", aside = if (lessons.size == 1) "1 lesson" else "${lessons.size} lessons", onBack = back) {
         if (m == null) { item { EmptyNote("This volume is no longer in the library.") }; return@Screen }
         item(key = "head") {
             Text(m.blurb, style = MaterialTheme.typography.bodyLarge, color = Ice.Mist, modifier = Modifier.padding(vertical = 6.dp))
@@ -87,13 +87,13 @@ fun VolumeScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
             }
         }
         if (cases.isNotEmpty()) {
-            item(key = "caseshead") { Hud("Cases in this volume · ${cases.size}", color = Ice.Dim, modifier = Modifier.padding(top = 12.dp)) }
+            item(key = "caseshead") { Hud(if (cases.size == 1) "1 case in this volume" else "${cases.size} cases in this volume", color = Ice.Dim, modifier = Modifier.padding(top = 12.dp)) }
             itemsIndexed(cases, key = { _, c -> "c-" + c.id }, contentType = { _, _ -> "case" }) { _, c ->
                 FrostCard(Modifier.fillMaxWidth(), onClick = { go("case/${c.id}") }) {
                     SplitRow({ m ->
                         Column(m) {
                             Text(c.name, style = MaterialTheme.typography.titleMedium, color = Ice.Frost, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Hud("${c.court} · ${c.year}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
+                            Meta(c.court, "${c.year}")
                         }
                     }) {
                         StatusPill(c.kind)
@@ -115,14 +115,14 @@ fun LessonScreen(vm: AppViewModel, lib: Library, id: String, go: (String) -> Uni
     val pos = siblings.indexOfFirst { it.id == id }
     val related = l?.let { lesson -> lib.casesSorted.filter { it.module == lesson.module && lesson.body.any { p -> p.contains(caseKey(it.name)) } } }.orEmpty()
 
-    Screen(title = m?.title ?: "Lesson", hud = "Vol. ${m?.vol.orEmpty()} · Lesson ${pos + 1} of ${siblings.size}", onBack = back) {
+    Screen(title = m?.title ?: "Lesson", hud = "Vol. ${m?.vol.orEmpty()}", aside = "Lesson ${pos + 1} of ${siblings.size}", onBack = back) {
         if (l == null) { item { EmptyNote("This lesson is no longer in the library.") }; return@Screen }
         item(key = "head") {
             Column(Modifier.padding(top = 6.dp)) {
                 Text(l.title, style = MaterialTheme.typography.headlineMedium, color = Ice.Frost)
                 if (prog.terms.isEmpty()) {
                     Spacer(Modifier.height(10.dp))
-                    Hud("Tip · tap any word to see what it means", color = Ice.Cyan, modifier = Modifier.testTag("tap_tip"))
+                    Hud("Tap any word to see what it means", color = Ice.Cyan, modifier = Modifier.testTag("tap_tip"))
                 }
             }
         }

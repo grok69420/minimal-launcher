@@ -1,5 +1,8 @@
 package com.abhi.startuplaw.ui.screens
 
+import com.abhi.startuplaw.ui.components.PageHeading
+import com.abhi.startuplaw.ui.components.Meta
+import com.abhi.startuplaw.ui.theme.Corner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,11 +55,9 @@ import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.IceButton
 import com.abhi.startuplaw.ui.components.Icon
 import com.abhi.startuplaw.ui.components.Screen
-import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.components.SourceLinks
 import com.abhi.startuplaw.ui.components.statusColor
 import com.abhi.startuplaw.ui.theme.Ice
-import com.abhi.startuplaw.ui.theme.Mono
 
 @Composable
 fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: String?, go: (String) -> Unit) {
@@ -72,11 +71,11 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
             if (i >= 0) state.scrollToItem(i + 1)
         }
     }
-    Screen(title = "Playbook", hud = "Stories · term sheets", onBack = null, state = state) {
+    Screen(title = "Playbook", hud = "Founder stories and term sheets", onBack = null, state = state) {
         item(key = "tabs") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterPill("Stories · ${lib.stories.size}", tab == 0, { tab = 0 })
-                FilterPill("Term-sheet traps · ${lib.traps.size}", tab == 1, { tab = 1 })
+                FilterPill("Stories", tab == 0, { tab = 0 }, count = lib.stories.size)
+                FilterPill("Term-sheet traps", tab == 1, { tab = 1 }, count = lib.traps.size)
             }
         }
         if (tab == 0) {
@@ -84,11 +83,11 @@ fun PlaybookScreen(vm: AppViewModel, lib: Library, initialTab: Int, focus: Strin
                 val studied = s.id in prog.stories
                 FrostCard(Modifier.animateItem().fillMaxWidth().testTag("story_${s.id}"), onClick = { go("story/${s.id}") }, accent = if (studied) Ice.Mint else null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Hud("${s.country} · ${s.year} · ${s.kind}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                        Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
                         if (studied) Icon(Glyph.Check, Ice.Mint, 16.dp)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(s.name, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
+                    Spacer(Modifier.height(4.dp))
+                    Meta(s.country, "${s.year}", s.kind)
                     Spacer(Modifier.height(6.dp))
                     Text(s.lesson, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(10.dp))
@@ -129,8 +128,8 @@ private fun TrapCard(t: Trap, expanded: Boolean, checked: Boolean, onCheck: () -
                 if (t.looks.isNotBlank()) {
                     Hud("Looks like", color = Ice.Dim)
                     Spacer(Modifier.height(6.dp))
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x33000000)).padding(12.dp)) {
-                        com.abhi.startuplaw.ui.components.LawText(t.looks, MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono, fontStyle = FontStyle.Normal), Ice.Frost.copy(alpha = 0.85f))
+                    Box(Modifier.fillMaxWidth().clip(Corner.Small).background(Color(0x33000000)).padding(12.dp)) {
+                        com.abhi.startuplaw.ui.components.LawText(t.looks, MaterialTheme.typography.bodyMedium, Ice.Frost.copy(alpha = 0.85f))
                     }
                 }
                 Block("The risk", t.risk, Ice.Coral)
@@ -138,7 +137,7 @@ private fun TrapCard(t: Trap, expanded: Boolean, checked: Boolean, onCheck: () -
                 Block("India angle", t.india)
                 Block("Seen in", t.seen)
                 Spacer(Modifier.height(10.dp))
-                IceButton(if (checked) "Checked in my term sheet · undo" else "Mark as checked in my term sheet", onClick = onCheck,
+                IceButton(if (checked) "Checked, tap to undo" else "Mark as checked in my term sheet", onClick = onCheck,
                     primary = !checked, color = if (checked) Ice.Mint else Ice.Cyan, modifier = Modifier.fillMaxWidth().testTag("trap_tick_${t.id}"))
             }
         }
@@ -150,23 +149,20 @@ fun StoryScreen(vm: AppViewModel, lib: Library, id: String, back: () -> Unit) {
     val prog by vm.progress.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val s = lib.storyById[id]
-    Screen(title = s?.short?.ifBlank { s.name } ?: "Story", hud = s?.let { "${it.country} · ${it.year}" } ?: "Founder story", onBack = back) {
+    Screen(title = s?.short?.ifBlank { s.name } ?: "Story", hud = s?.country ?: "Founder story", aside = s?.let { "${it.year}" }.orEmpty(), onBack = back) {
         if (s == null) { item { EmptyNote("This story is no longer in the library.") }; return@Screen }
         item(key = "head") {
             Column(Modifier.padding(top = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Hud(s.outcome, color = statusColor(s.outcome), style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.width(8.dp))
-                    Hud(s.kind, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
-                }
-                Spacer(Modifier.height(10.dp))
-                ScrambleText(s.name, MaterialTheme.typography.headlineSmall)
+                PageHeading(s.name)
                 if (s.who.isNotBlank()) { Spacer(Modifier.height(6.dp)); Hud(s.who, color = Ice.Mist, style = MaterialTheme.typography.labelSmall) }
+                Spacer(Modifier.height(8.dp))
+                Hud(s.outcome, color = statusColor(s.outcome), style = MaterialTheme.typography.labelSmall)
+                Hud(s.kind, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (s.status.isNotBlank()) item(key = "status") {
             FrostCard(Modifier.fillMaxWidth()) {
-                Block("Latest" + if (s.checked.isNotBlank()) " · checked ${Freshness.day(s.checked)}" else "", s.status)
+                Block("Latest", s.status, note = if (s.checked.isNotBlank()) "Checked ${Freshness.day(s.checked)}" else "")
             }
         }
         item(key = "what") { Block("What happened", s.what) }
@@ -203,13 +199,13 @@ private fun GapCard(lib: Library, g: Gap, expanded: Boolean, toggle: () -> Unit)
     val c = statusColor(g.status)
     FrostCard(Modifier.fillMaxWidth().testTag("gap_${g.id}"), onClick = toggle, accent = if (expanded) c else null, expanded = expanded) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Hud(g.status, Modifier.weight(1f), color = c, style = MaterialTheme.typography.labelSmall)
+            Text(g.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
+            Spacer(Modifier.width(8.dp))
             ExpandMark(expanded)
         }
         Spacer(Modifier.height(6.dp))
+        Hud(g.status, color = c, style = MaterialTheme.typography.labelSmall)
         Hud(lib.moduleTitle(g.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
-        Spacer(Modifier.height(6.dp))
-        Text(g.title, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
         AnimatedVisibility(expanded, enter = Reveal, exit = Conceal) {
             Column(Modifier.padding(top = 6.dp)) {
                 Block("The gap", g.gap)

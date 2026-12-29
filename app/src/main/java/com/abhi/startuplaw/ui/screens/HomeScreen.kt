@@ -1,5 +1,7 @@
 package com.abhi.startuplaw.ui.screens
 
+import com.abhi.startuplaw.ui.components.Meta
+import com.abhi.startuplaw.ui.theme.Corner
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,7 +35,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,20 +65,22 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
             if (next != null) {
                 val m = lib.moduleById[next.module]
                 val pos = lib.lessonsByModule[next.module].orEmpty().indexOf(next) + 1
-                FrostCard(Modifier.fillMaxWidth().testTag("continue"), onClick = { go("lesson/${next.id}") }, accent = Ice.Cyan) {
-                    val learned = lib.lessons.count { it.id in prog.lessons }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Hud(if (prog.lessons.isEmpty()) "Start here" else "Up next · Vol. ${m?.vol} · Lesson $pos", modifier = Modifier.weight(1f))
-                        Hud("$learned/${lib.lessons.size}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Bar(learned / lib.lessons.size.coerceAtLeast(1).toFloat(), Ice.Cyan)
-                    Spacer(Modifier.height(16.dp))
-                    Text(next.title, style = MaterialTheme.typography.headlineSmall, color = Ice.Frost)
+                val learned = lib.lessons.count { it.id in prog.lessons }
+                // The page's one lead card: deep ice, the biggest text and the only filled button.
+                FrostCard(Modifier.fillMaxWidth().testTag("continue"), onClick = { go("lesson/${next.id}") }, accent = Ice.Cyan, lead = true, padding = androidx.compose.foundation.layout.PaddingValues(20.dp)) {
+                    Text(next.title, style = MaterialTheme.typography.headlineMedium, color = Ice.Frost)
                     Spacer(Modifier.height(6.dp))
-                    Text(next.plain.ifBlank { next.summary }, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(14.dp))
+                    Meta("Vol. ${m?.vol.orEmpty()}", "Lesson $pos", color = Ice.Cyan)
+                    Spacer(Modifier.height(12.dp))
+                    Text(next.plain.ifBlank { next.summary }, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost.copy(alpha = 0.88f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(18.dp))
                     IceButton(if (prog.lessons.isEmpty()) "Start first lesson" else "Open next lesson", onClick = { go("lesson/${next.id}") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Bar(learned / lib.lessons.size.coerceAtLeast(1).toFloat(), Ice.Cyan, Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        Hud("$learned of ${lib.lessons.size} learned", color = Ice.Mist, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             } else {
                 FrostCard(Modifier.fillMaxWidth(), accent = Ice.Mint) {
@@ -89,8 +92,8 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
         item(key = "search") {
             val source = remember { MutableInteractionSource() }
             Row(
-                Modifier.fillMaxWidth().pressScale(source, to = 0.98f).heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Ice.Glass).border(1.dp, Ice.Edge, RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth().pressScale(source, to = 0.98f).heightIn(min = 52.dp).clip(Corner.Medium)
+                    .background(Ice.Glass).border(1.dp, Ice.Edge, Corner.Medium)
                     .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button) { go("search") }.testTag("open_search")
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -121,21 +124,17 @@ fun HomeScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
             val ls = lib.lessonsByModule[m.id].orEmpty()
             val d = ls.count { it.id in prog.lessons }
             val color = Ice.progress(d, ls.size)
-            FrostCard(Modifier.fillMaxWidth().testTag("vol_${m.id}"), onClick = { go("volume/${m.id}") }, padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+            // Plain rows, no card: the lead card above stays the one thing that stands out.
+            Box(Modifier.fillMaxWidth().clip(Corner.Medium).clickable(role = Role.Button) { go("volume/${m.id}") }.testTag("vol_${m.id}").padding(vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (d > 0) color.copy(alpha = 0.14f) else Ice.Glass), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).clip(Corner.Small).background(if (d > 0) color.copy(alpha = 0.14f) else Ice.Glass), contentAlignment = Alignment.Center) {
                         if (ls.isNotEmpty() && d == ls.size) Icon(Glyph.Check, color, 18.dp)
-                        else Text(m.vol, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (d > 0) color else Ice.Mist)
+                        else Text(m.vol, style = MaterialTheme.typography.labelLarge, color = if (d > 0) color else Ice.Mist)
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(m.title, style = MaterialTheme.typography.titleMedium, color = Ice.Frost, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Bar(if (ls.isEmpty()) 0f else d / ls.size.toFloat(), color, Modifier.weight(1f))
-                            Spacer(Modifier.width(10.dp))
-                            Hud("$d/${ls.size}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
-                        }
+                        Hud(if (d > 0) "$d of ${ls.size} learned" else if (ls.size == 1) "1 lesson" else "${ls.size} lessons", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -167,7 +166,7 @@ fun StatusChip(online: Boolean, syncing: Boolean, onClick: () -> Unit) {
 private fun QuickChip(label: String, glyph: Glyph, modifier: Modifier, badge: Int = 0, tag: String = "chip_" + label.lowercase(), onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Box(
-        modifier.pressScale(source, to = 0.93f).heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)).background(Ice.Glass)
+        modifier.pressScale(source, to = 0.93f).heightIn(min = 64.dp).clip(Corner.Medium).background(Ice.Glass)
             .clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick).testTag(tag)
             .padding(horizontal = 6.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -175,7 +174,7 @@ private fun QuickChip(label: String, glyph: Glyph, modifier: Modifier, badge: In
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(glyph, Ice.Mist, 20.dp)
             Spacer(Modifier.height(6.dp))
-            Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), color = Ice.Frost, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Ice.Frost, maxLines = 1)
         }
         if (badge > 0) Box(Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(50)).background(Ice.Amber).padding(horizontal = 6.dp, vertical = 1.dp)) {
             Text("$badge", style = MaterialTheme.typography.labelSmall, color = Ice.OnCyan)

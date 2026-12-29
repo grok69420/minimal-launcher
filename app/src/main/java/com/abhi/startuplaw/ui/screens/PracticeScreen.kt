@@ -1,5 +1,7 @@
 package com.abhi.startuplaw.ui.screens
 
+import com.abhi.startuplaw.ui.components.Meta
+import com.abhi.startuplaw.ui.theme.Corner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
@@ -34,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,11 +82,11 @@ import com.abhi.startuplaw.ui.theme.LocalReducedMotion
 @Composable
 fun PracticeScreen(vm: AppViewModel, lib: Library) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    Screen(title = "Practice", hud = "Quiz · flashcards", onBack = null) {
+    Screen(title = "Practice", hud = "Quiz and flashcards", onBack = null) {
         item(key = "tabs") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterPill("Quiz · ${lib.quiz.size}", tab == 0, { tab = 0 })
-                FilterPill("Flashcards · ${vm.deck(lib).size}", tab == 1, { tab = 1 })
+                FilterPill("Quiz", tab == 0, { tab = 0 }, count = lib.quiz.size)
+                FilterPill("Flashcards", tab == 1, { tab = 1 }, count = vm.deck(lib).size)
             }
         }
         item(key = "body") {
@@ -109,8 +110,8 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ModuleFilter(lib, s.module, { vm.startQuiz(lib, it) }, lib.quiz.map { it.module }.toSet())
         val mastered = lib.quiz.count { prog.quiz[it.id] == 1 }
-        SplitRow({ Hud("Mastered $mastered / ${lib.quiz.size}", color = Ice.Dim, modifier = it) }) {
-            if (s.order.isNotEmpty() && !s.done) Hud("Q ${s.index + 1} / ${s.order.size} · ${s.right} right", color = Ice.Cyan)
+        SplitRow({ Hud("$mastered of ${lib.quiz.size} mastered", color = Ice.Dim, modifier = it) }) {
+            if (s.order.isNotEmpty() && !s.done) Meta("Question ${s.index + 1} of ${s.order.size}", "${s.right} right", color = Ice.Cyan)
         }
         if (s.done) {
             FrostCard(Modifier.fillMaxWidth().testTag("quiz_done"), accent = Ice.Cyan) {
@@ -162,7 +163,7 @@ private fun Quiz(vm: AppViewModel, lib: Library) {
             }, androidx.compose.animation.core.tween(Motion.MEDIUM), label = "optFill")
             val source = remember { MutableInteractionSource() }
             Row(
-                Modifier.fillMaxWidth().pressScale(source, enabled = picked == null, to = 0.97f).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(fill).border(1.dp, color, RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth().pressScale(source, enabled = picked == null, to = 0.97f).heightIn(min = 56.dp).clip(Corner.Medium).background(fill).border(1.dp, color, Corner.Medium)
                     .clickable(interactionSource = source, indication = LocalIndication.current, enabled = picked == null, role = Role.Button) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); vm.pick(lib, i)
                     }
@@ -205,9 +206,9 @@ private fun Flashcards(vm: AppViewModel, lib: Library) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterPill("All cards", !s.unknownOnly, { vm.setUnknownOnly(false) })
-            FilterPill("Still learning · ${all.size - known}", s.unknownOnly, { vm.setUnknownOnly(true) })
+            FilterPill("Still learning", s.unknownOnly, { vm.setUnknownOnly(true) }, count = all.size - known)
         }
-        Hud("Known $known / ${all.size}", color = Ice.Dim)
+        Hud("$known of ${all.size} known", color = Ice.Dim)
         val card = deck.getOrNull(s.index)
         if (card == null) {
             FrostCard(Modifier.fillMaxWidth(), accent = Ice.Cyan) {
@@ -219,7 +220,7 @@ private fun Flashcards(vm: AppViewModel, lib: Library) {
             }
             return@Column
         }
-        Hud("Card ${s.index + 1} / ${deck.size}", color = Ice.Cyan)
+        Hud("Card ${s.index + 1} of ${deck.size}", color = Ice.Cyan)
         AnimatedContent(card.id, transitionSpec = {
             (slideInHorizontally(tween(if (reduced) 0 else 360, easing = Motion.Emphasized)) { it / 3 } + fadeIn(tween(if (reduced) 0 else 260)))
                 .togetherWith(slideOutHorizontally(tween(if (reduced) 0 else 360, easing = Motion.Emphasized)) { -it / 3 } + fadeOut(tween(if (reduced) 0 else 200)))
@@ -245,7 +246,7 @@ private fun Flashcards(vm: AppViewModel, lib: Library) {
         ) {
             if (!back) {
                 Column {
-                    Hud("${card.kind.label} · ${lib.moduleTitle(card.module)}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
+                    Meta(card.kind.label, lib.moduleTitle(card.module))
                     Spacer(Modifier.height(18.dp))
                     Text(card.front, style = MaterialTheme.typography.headlineSmall, color = Ice.Frost)
                     Spacer(Modifier.height(24.dp))

@@ -1,5 +1,6 @@
 package com.abhi.startuplaw.ui.components
 
+import com.abhi.startuplaw.ui.theme.Corner
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -184,9 +185,9 @@ fun BoxScope.LookupCard(visible: Boolean, word: String, term: Term?, context: St
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(12.dp)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(Corner.Large)
                 .background(Color(0xFA0D1824))
-                .border(1.dp, Ice.Cyan.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
+                .border(1.dp, Ice.Cyan.copy(alpha = 0.45f), Corner.Large)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(20.dp)
                 .testTag("term_popup"),

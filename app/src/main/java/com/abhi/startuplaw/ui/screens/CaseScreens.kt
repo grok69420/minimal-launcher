@@ -1,5 +1,7 @@
 package com.abhi.startuplaw.ui.screens
 
+import com.abhi.startuplaw.ui.components.PageHeading
+import com.abhi.startuplaw.ui.components.Meta
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,7 +38,6 @@ import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.Pill
 import com.abhi.startuplaw.ui.components.Screen
-import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.components.SourceLinks
 import com.abhi.startuplaw.ui.components.StatusPill
 import com.abhi.startuplaw.ui.components.statusColor
@@ -47,7 +48,7 @@ fun ModuleFilter(lib: Library, selected: String?, onSelect: (String?) -> Unit, o
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
         item(key = "all") { FilterPill("All", selected == null, { onSelect(null) }) }
         items(lib.modulesSorted.filter { only == null || it.id in only }, key = { it.id }, contentType = { "pill" }) { m ->
-            FilterPill("${m.vol} · ${m.title.substringBefore(',').substringBefore(':').substringBefore(" &")}", selected == m.id, { onSelect(m.id) })
+            FilterPill(m.title.substringBefore(',').substringBefore(':').substringBefore(" &"), selected == m.id, { onSelect(m.id) }, lead = m.vol)
         }
     }
 }
@@ -58,30 +59,30 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
     var kindKey by rememberSaveable { mutableStateOf<String?>(null) }
     val kind = kindKey?.let { StatusKind.of(it) }
     val list = lib.casesSorted.filter { (module == null || it.module == module) && (kind == null || it.kind == kind) }
-    Screen(title = "Cases", hud = "${lib.cases.size} judgments · no tag means good law", onBack = null) {
+    Screen(title = "Cases", hud = "${lib.cases.size} judgments", aside = "No tag means good law", onBack = null) {
         item(key = "filter") { ModuleFilter(lib, module, { module = it }, lib.cases.map { it.module }.toSet()) }
         item(key = "status") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                 item(key = "any") { FilterPill("Any status", kind == null, { kindKey = null }) }
                 items(StatusKind.entries.toList(), key = { it.key }, contentType = { "pill" }) { k ->
                     val n = lib.cases.count { it.kind == k }
-                    FilterPill("${k.label} · $n", kind == k, { kindKey = if (kind == k) null else k.key })
+                    FilterPill(k.label, kind == k, { kindKey = if (kind == k) null else k.key }, count = n)
                 }
             }
         }
         if (list.isEmpty()) item(key = "empty") { EmptyNote(if (kind != null) "No ${kind.label.lowercase()} cases here." else "No cases in this volume yet.") }
         items(list, key = { it.id }, contentType = { "case" }) { c ->
             FrostCard(Modifier.animateItem().fillMaxWidth().testTag("case_${c.id}"), onClick = { go("case/${c.id}") }) {
-                SplitRow({ Hud("${c.year} · ${c.court}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall, modifier = it) }) {
+                SplitRow({ Text(c.name, it, style = MaterialTheme.typography.titleMedium, color = Ice.Frost, maxLines = 3, overflow = TextOverflow.Ellipsis) }) {
                     StatusPill(c.kind)
                 }
+                Spacer(Modifier.height(4.dp))
+                Meta(c.court, "${c.year}")
                 if (Freshness.isStalePending(c)) {
                     Spacer(Modifier.height(6.dp))
                     Pill("Re-check due", Ice.Coral, Modifier.testTag("stale_${c.id}"))
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(c.name, style = MaterialTheme.typography.titleMedium, color = Ice.Frost, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(6.dp))
                 Text(c.held, style = MaterialTheme.typography.bodyMedium, color = Ice.Mist, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -91,20 +92,16 @@ fun CasesScreen(vm: AppViewModel, lib: Library, initialModule: String?, go: (Str
 @Composable
 fun CaseScreen(lib: Library, id: String, back: () -> Unit) {
     val c = lib.caseById[id]
-    Screen(title = c?.name ?: "Case", hud = c?.let { "${it.court} · ${it.year}" } ?: "Case", onBack = back) {
+    Screen(title = c?.name ?: "Case", hud = c?.let { lib.moduleTitle(it.module) } ?: "Case", onBack = back) {
         if (c == null) { item { EmptyNote("This case is no longer in the library.") }; return@Screen }
         item(key = "head") {
             Column(Modifier.padding(top = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (c.kind == StatusKind.GOOD) Hud(c.kind.label, color = Ice.Mint, style = MaterialTheme.typography.labelSmall)
-                    else StatusPill(c.kind)
-                    Spacer(Modifier.width(8.dp))
-                    Hud(lib.moduleTitle(c.module), color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
-                }
-                Spacer(Modifier.height(10.dp))
-                ScrambleText(c.name, MaterialTheme.typography.headlineSmall)
+                PageHeading(c.name)
                 Spacer(Modifier.height(8.dp))
-                Hud(listOf(c.court, c.date, c.citation).filter { it.isNotBlank() }.joinToString(" · "), color = Ice.Mist, style = MaterialTheme.typography.labelSmall)
+                Meta(c.court, c.date, c.citation, color = Ice.Mist)
+                Spacer(Modifier.height(8.dp))
+                if (c.kind == StatusKind.GOOD) Hud(c.kind.label, color = Ice.Mint, style = MaterialTheme.typography.labelSmall)
+                else StatusPill(c.kind)
             }
         }
         item(key = "facts") { FrostCard(Modifier.fillMaxWidth()) { Block("Facts", c.facts) } }

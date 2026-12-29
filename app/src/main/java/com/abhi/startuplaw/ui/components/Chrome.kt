@@ -114,6 +114,7 @@ fun Screen(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
+    aside: String = "",
     actions: @Composable () -> Unit = {},
     bottomPad: Int = 120,
     particles: Boolean = false,
@@ -121,7 +122,7 @@ fun Screen(
 ) {
     IceBackground(particles) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(title, hud, onBack, actions)
+            TopBar(title, hud, aside, onBack, actions)
             LazyColumn(
                 modifier.fillMaxSize().testTag("list"),
                 state = state,
@@ -134,7 +135,7 @@ fun Screen(
 }
 
 @Composable
-fun TopBar(title: String, hud: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
+fun TopBar(title: String, hud: String, aside: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -149,7 +150,7 @@ fun TopBar(title: String, hud: String, onBack: (() -> Unit)?, actions: @Composab
         } else Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, color = Ice.Frost, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Hud(hud, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
+            Meta(hud, aside)
         }
         actions()
     }

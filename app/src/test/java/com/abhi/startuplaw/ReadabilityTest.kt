@@ -20,6 +20,7 @@ class ReadabilityTest {
         val text = mapOf("Frost" to Ice.Frost, "Mist" to Ice.Mist, "Dim" to Ice.Dim, "Cyan" to Ice.Cyan,
             "Mint" to Ice.Mint, "Amber" to Ice.Amber, "Coral" to Ice.Coral)
         for ((name, c) in text) assertTrue("$name on a card is only ${contrast(c, card)}:1", contrast(c, card) >= 4.5f)
+        for (c in listOf(Ice.Frost, Ice.Mist, Ice.Cyan)) assertTrue("text on the lead card is only ${contrast(c, Ice.LeadHi)}:1", contrast(c, Ice.LeadHi) >= 4.5f)
     }
 
     /** A volume, a story list or the quiz is cyan until every item in it is done, and only then mint. */

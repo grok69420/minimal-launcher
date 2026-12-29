@@ -1,5 +1,8 @@
 package com.abhi.startuplaw.ui.components
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.abhi.startuplaw.ui.theme.Corner
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -71,7 +74,7 @@ import com.abhi.startuplaw.ui.theme.Ice
 import com.abhi.startuplaw.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 
-val CardShape = RoundedCornerShape(20.dp)
+val CardShape = Corner.Large
 val PillShape = RoundedCornerShape(50)
 
 /** Frosted-glass panel with a faint top-lit edge. */
@@ -83,6 +86,8 @@ fun FrostCard(
     padding: PaddingValues = PaddingValues(18.dp),
     /** For cards that open in place: tells screen readers whether the card is open. */
     expanded: Boolean? = null,
+    /** The one card a page is about: filled with deep ice so it stands out from the rest. */
+    lead: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val top by animateColorAsState(accent?.copy(alpha = 0.55f) ?: Ice.Edge, androidx.compose.animation.core.tween(Motion.MEDIUM), label = "edge")
@@ -92,7 +97,7 @@ fun FrostCard(
         modifier
             .pressScale(source, enabled = onClick != null, to = 0.975f)
             .clip(CardShape)
-            .background(Brush.verticalGradient(listOf(Ice.GlassHi, Ice.Glass)))
+            .background(if (lead) Brush.linearGradient(listOf(Ice.LeadHi, Ice.Lead)) else Brush.verticalGradient(listOf(Ice.GlassHi, Ice.Glass)))
             .border(BorderStroke(1.dp, edge), CardShape)
             .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = LocalIndication.current, role = Role.Button, onClick = onClick) else Modifier)
             .then(if (expanded != null) Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" } else Modifier)
@@ -112,34 +117,25 @@ fun SplitRow(lead: @Composable (Modifier) -> Unit, trail: @Composable () -> Unit
     else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { lead(Modifier.weight(1f)); trail() }
 }
 
-/** Small monospace label for a value or a list. Written as typed, never in capitals. */
+/** Small label for a value or a list. Written as typed, never in capitals. */
 @Composable
 fun Hud(text: String, modifier: Modifier = Modifier, color: Color = Ice.Cyan.copy(alpha = 0.85f), style: TextStyle = MaterialTheme.typography.labelMedium) {
     Text(text, modifier, color = color, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-private const val GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789§¶#/<>*+=-"
-
-/** Text that decodes from random glyphs into place, once per screen visit. */
+/** Short facts side by side (court, year, citation). Space separates them, never a character; they wrap when long. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ScrambleText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Ice.Frost, maxLines: Int = Int.MAX_VALUE) {
-    val reduced = LocalReducedMotion.current
-    var played by rememberSaveable(text) { mutableStateOf(reduced) }
-    var shown by remember(text) { mutableStateOf(if (played) text else scramble(text, 0f)) }
-    LaunchedEffect(text) {
-        if (played) { shown = text; return@LaunchedEffect }
-        val steps = 16
-        for (i in 1..steps) { shown = scramble(text, i / steps.toFloat()); delay(28) }
-        shown = text; played = true
+fun Meta(vararg parts: String, modifier: Modifier = Modifier, color: Color = Ice.Dim) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        parts.forEach { if (it.isNotBlank()) Hud(it, color = color, style = MaterialTheme.typography.labelSmall) }
     }
-    Text(shown, modifier.semantics { contentDescription = text; heading() }, style = style, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
-private fun scramble(text: String, p: Float): String {
-    val fixed = (text.length * p).toInt()
-    return buildString(text.length) {
-        text.forEachIndexed { i, c -> append(if (i < fixed || c.isWhitespace() || !c.isLetterOrDigit()) c else GLYPHS.random()) }
-    }
+/** The name at the top of a detail page. */
+@Composable
+fun PageHeading(text: String) {
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = Ice.Frost)
 }
 
 @Composable
@@ -166,7 +162,7 @@ fun StatusPill(kind: StatusKind, modifier: Modifier = Modifier) {
 
 /** Selectable filter chip (48dp touch target). */
 @Composable
-fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, color: Color = Ice.Cyan) {
+fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, color: Color = Ice.Cyan, count: Int? = null, lead: String? = null) {
     val source = remember { MutableInteractionSource() }
     val fill by animateColorAsState(if (selected) color else Color.Transparent, androidx.compose.animation.core.tween(Motion.SHORT), label = "pill")
     val line by animateColorAsState(if (selected) color else Ice.Edge, androidx.compose.animation.core.tween(Motion.SHORT), label = "pillEdge")
@@ -184,7 +180,13 @@ fun FilterPill(text: String, selected: Boolean, onClick: () -> Unit, color: Colo
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+        // The number is set lighter than the name, with space between them.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val quiet = ink.copy(alpha = 0.75f)
+            if (lead != null) Text(lead, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Normal, color = quiet, maxLines = 1)
+            Text(text, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+            if (count != null) Text("$count", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Normal, color = quiet, maxLines = 1)
+        }
     }
 }
 
@@ -207,7 +209,7 @@ fun IceButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
         val ink = if (primary) Ice.OnCyan else c
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (icon != null) Icon(icon, ink, 18.dp)
-            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1)
+            Text(text, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
         }
     }
 }
@@ -261,13 +263,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 /** A labelled block of prose inside a detail screen. */
 @Composable
-fun Block(label: String, text: String, color: Color = Ice.Cyan) {
+fun Block(label: String, text: String, color: Color = Ice.Cyan, note: String = "") {
     if (text.isBlank()) return
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(color))
             Spacer(Modifier.width(8.dp))
             Hud(label, color = color)
+            if (note.isNotBlank()) { Spacer(Modifier.width(14.dp)); Hud(note, color = Ice.Dim) }
         }
         Spacer(Modifier.height(6.dp))
         LawText(text, MaterialTheme.typography.bodyLarge, Ice.Frost.copy(alpha = 0.92f))
@@ -292,7 +295,7 @@ fun SourceLinks(links: List<Link>) {
         Hud("Sources", color = Ice.Dim)
         safe.forEach { l ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { openLink(ctx, l.u) }.padding(vertical = 10.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Corner.Small).clickable(role = Role.Button) { openLink(ctx, l.u) }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.width(26.dp)) { Icon(Glyph.Open, Ice.Cyan, 16.dp) }

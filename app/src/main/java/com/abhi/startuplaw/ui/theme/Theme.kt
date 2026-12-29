@@ -1,5 +1,9 @@
 package com.abhi.startuplaw.ui.theme
 
+import com.abhi.startuplaw.R
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.Font
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -32,6 +36,9 @@ object Ice {
     val Mint = Color(0xFF7CF5C8)
     val Amber = Color(0xFFFFC46B)
     val Coral = Color(0xFFFF8A9A)
+    /** Fill of the lead card. */
+    val LeadHi = Color(0xFF103D52)
+    val Lead = Color(0xFF0B2636)
     val OnCyan = Color(0xFF03121A)
 
     // Colour says something, always the same thing: Cyan is the main action, the open item or how far you
@@ -42,20 +49,31 @@ object Ice {
     fun progress(done: Int, total: Int) = if (total > 0 && done >= total) Mint else Cyan
 }
 
-val Mono = FontFamily.Monospace
+/** One typeface for the whole app, bundled so it looks the same on every phone and works offline. Licence: assets/SchibstedGrotesk-OFL.txt. */
+val Grotesk = FontFamily(Font(R.font.schibsted_regular, FontWeight.Normal), Font(R.font.schibsted_semibold, FontWeight.SemiBold))
 
+private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, tight: Float = 0f, numbers: String? = null) =
+    TextStyle(fontFamily = Grotesk, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tight.sp, fontFeatureSettings = numbers)
+
+// Five sizes only: 28 lead, 22 heading, 17 title and reading, 15 text and buttons, 12 label. Label digits share one width.
 private val typography = Typography(
-    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 33.sp, letterSpacing = (-0.3).sp),
-    headlineSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 22.sp, lineHeight = 28.sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 19.sp, lineHeight = 25.sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 22.sp),
-    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, lineHeight = 25.sp),
-    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 23.sp),
-    labelLarge = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 13.sp, letterSpacing = 0.2.sp),
-    labelMedium = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.sp),
-    labelSmall = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
+    headlineMedium = type(28, 33, FontWeight.SemiBold, -0.4f),
+    headlineSmall = type(22, 28, FontWeight.SemiBold, -0.2f),
+    titleLarge = type(17, 23, FontWeight.SemiBold),
+    titleMedium = type(17, 23, FontWeight.SemiBold),
+    bodyLarge = type(17, 26),
+    bodyMedium = type(15, 23),
+    labelLarge = type(15, 20, FontWeight.SemiBold, numbers = "tnum"),
+    labelMedium = type(12, 17, numbers = "tnum"),
+    labelSmall = type(12, 17, numbers = "tnum"),
 )
+
+/** Three corner sizes, plus the full pill. */
+object Corner {
+    val Small = RoundedCornerShape(12.dp)
+    val Medium = RoundedCornerShape(16.dp)
+    val Large = RoundedCornerShape(20.dp)
+}
 
 private val scheme = darkColorScheme(
     primary = Ice.Cyan, onPrimary = Ice.OnCyan,

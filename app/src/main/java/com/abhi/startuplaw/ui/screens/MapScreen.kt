@@ -1,5 +1,6 @@
 package com.abhi.startuplaw.ui.screens
 
+import com.abhi.startuplaw.ui.theme.Corner
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -54,7 +55,6 @@ import com.abhi.startuplaw.ui.components.FrostCard
 import com.abhi.startuplaw.ui.components.Hud
 import com.abhi.startuplaw.ui.components.Screen
 import com.abhi.startuplaw.ui.components.Stat
-import com.abhi.startuplaw.ui.components.ScrambleText
 import com.abhi.startuplaw.ui.theme.Ice
 import com.abhi.startuplaw.ui.theme.LocalReducedMotion
 import kotlin.math.PI
@@ -87,7 +87,7 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
     val all = bs.flatMap { it.leaves }
     val on = all.count { it.on }
     val pct = if (all.isEmpty()) 0 else on * 100 / all.size
-    Screen(title = "Progress", hud = "$on of ${all.size} learned · $pct%", onBack = null) {
+    Screen(title = "Progress", hud = "$on of ${all.size} learned", onBack = null) {
         item(key = "overview") {
             FrostCard(Modifier.fillMaxWidth().testTag("progress_card"), accent = Ice.Cyan) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -115,12 +115,12 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
                 Hud("Next up")
                 next.forEach { (b, l) ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { go(l.route) }.padding(vertical = 8.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(Corner.Small).clickable(role = Role.Button) { go(l.route) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Hud(b.title, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                             Text(l.title, style = MaterialTheme.typography.bodyMedium, color = Ice.Frost, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Hud(b.title, color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -132,8 +132,8 @@ fun MapScreen(vm: AppViewModel, lib: Library, go: (String) -> Unit) {
             FrostCard(Modifier.fillMaxWidth().testTag("branch_${b.id}"), accent = if (b.done > 0) b.color else null) {
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { go(b.route) }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        if (b.vol.isNotBlank()) Hud("Vol. ${b.vol}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                         Text(b.title, style = MaterialTheme.typography.titleMedium, color = Ice.Frost)
+                        if (b.vol.isNotBlank()) Hud("Vol. ${b.vol}", color = Ice.Dim, style = MaterialTheme.typography.labelSmall)
                     }
                     Hud("${b.done}/${b.leaves.size}", color = if (b.done > 0) b.color else Ice.Dim)
                 }

@@ -110,8 +110,8 @@ class MotionTest {
 
         // 5. Flashcards slide in and the card flips in 3D.
         settle()
-        rule.onNodeWithTag("list").performScrollToNode(hasText("Flashcards ·", substring = true))
-        rule.onNodeWithText("Flashcards ·", substring = true).tap()
+        rule.onNodeWithTag("list").performScrollToNode(hasText("Flashcards"))
+        rule.onNodeWithText("Flashcards").tap()
         waitTag("flashcard")
         freeze()
         rule.onNodeWithTag("flashcard").tap()
