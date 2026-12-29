@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Virtual-phone test. Any crash, freeze, blank screen or wrong message fails the run, and nothing is published.
 set -uo pipefail
+PART=${1:-all}; part() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }   # two phones share the work
 PKG=com.abhi.politico; DBG=$PKG.debug; OUT=test-shots; mkdir -p "$OUT/ui"; : > "$OUT/report.txt"
 pip install -q pillow >/dev/null 2>&1
 log()  { echo "$*" | tee -a "$OUT/report.txt"; }
-fail() { log "FAILED: $1"; adb exec-out screencap -p > "$OUT/failed.png"; adb logcat -d > "$OUT/logcat.txt"; exit 1; }
+fail() { log "FAILED: $1"; adb exec-out screencap -p > "$OUT/failed.png"; adb logcat -d > "$OUT/logcat.txt"; python3 tests/ui.py dump | head -30; grep -E "Politico|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -30; exit 1; }
 ui()   { python3 tests/ui.py "$@"; }
 has()  { for _ in 1 2 3 4 5 6 7 8; do ui has "$1" && return 0; sleep 2; done; ui dump | tee -a "$OUT/report.txt"; return 1; }
 tap()  { has "$1" && ui tap "$1" && sleep 2 || fail "could not find '$1'"; }
@@ -23,6 +24,7 @@ launch() {
 }
 adb shell settings put global hide_error_dialogs 1; sleep 15; adb logcat -c
 
+if part walk; then
 log "1. Read the whole app (test build, made-up stories)"
 adb install -r app-debug.apk >/dev/null || fail "install test build"; adb install -r app-debug-androidTest.apk >/dev/null || fail "install test"
 adb shell am instrument -w -r -e class $PKG.AppFlowTest $DBG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/ui-test.txt" 2>&1
@@ -31,6 +33,8 @@ grep -qE '^OK \(' "$OUT/ui-test.txt" || { grep -E 'Error|Exception|at com.abhi|C
 log "  $(ls "$OUT/ui/files/shots" | wc -l) screens"
 adb uninstall $DBG.test >/dev/null; adb uninstall $DBG >/dev/null
 
+fi
+if part release; then
 log "2. Released build, over the one phones have now"
 if [ -f previous.apk ]; then adb install previous.apk >/dev/null || fail "install previous"; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; adb shell am force-stop $PKG; fi
 adb install -r PoliticoDecoded.apk > "$OUT/install.txt" 2>&1 || { cat "$OUT/install.txt"; fail "will not install over the current build"; }
@@ -45,10 +49,13 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb shell settings put system font_scale 2.0; adb shell cmd uimode night yes >/dev/null; sleep 3; ok "big text"; shot release-big-night
 adb shell settings put system font_scale 1.0; adb shell cmd uimode night no >/dev/null
 
+fi
+if part walk; then
 log "4. 2000 random taps on the test build with news on screen"
 adb install -r app-debug.apk >/dev/null || fail "install test build again"
 adb shell am start -n $DBG/$PKG.MainActivity --es sample_code yes >/dev/null; sleep 6
 adb shell monkey -p $DBG --pct-syskeys 0 --pct-appswitch 2 --throttle 40 -s "${GITHUB_RUN_NUMBER:-7}" 2000 > "$OUT/monkey.txt" 2>&1
 grep -qE 'CRASH|NOT RESPONDING' "$OUT/monkey.txt" && { grep -A15 -E 'CRASH|NOT RESPONDING' "$OUT/monkey.txt" | head -30 | tee -a "$OUT/report.txt"; fail "random taps broke the app"; }
+fi
 adb logcat -d > "$OUT/logcat.txt"
-log "ALL PHONE TESTS PASSED"
+log "ALL PHONE TESTS PASSED ($PART)"

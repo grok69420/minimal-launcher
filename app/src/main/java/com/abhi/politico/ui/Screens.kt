@@ -288,7 +288,7 @@ fun SettingsScreen(
         item {
             Text(niceTime(state.edition?.made)?.let { "The newest edition was made on $it." } ?: "No edition has arrived yet.", Modifier.padding(horizontal = Edge))
         }
-        if (state.problem != null) item { Text(state.problem, Modifier.padding(horizontal = Edge, vertical = 8.dp).testTag("problem"), color = p.wine) }
+        if (state.problem != null) item { Text(state.problem, Modifier.padding(horizontal = Edge, vertical = 8.dp).testTag("problem"), color = if (state.edition == null) p.text else p.wine) }
         item { MainButton(if (state.checking) "Checking" else "Check for new articles", "check", Modifier.padding(horizontal = Edge, vertical = 12.dp), enabled = !state.checking, onClick = check) }
         item { Heading("Reader code") }
         if (!sure) item { TextLink("Remove the code from this phone", "forget") { sure = true } }

@@ -106,6 +106,10 @@ jobs:
     if: needs.build.outputs.app_changed == 'true' # nothing to release, nothing to test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false # one run shows everything that is wrong
+      matrix:
+        part: [walk, release]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -139,19 +143,44 @@ jobs:
           heap-size: 576M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tests/emulator-test.sh
+          script: bash tests/emulator-test.sh ${{ matrix.part }}
 
       - name: Bundle test results
         if: always()
         run: |
           mkdir -p test-shots
-          zip -qr phone-test.zip test-shots
+          zip -qr phone-test-${{ matrix.part }}.zip test-shots
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: phone-test
-          path: phone-test.zip
+          name: phone-test-${{ matrix.part }}
+          path: phone-test-${{ matrix.part }}.zip
+
+  test-report:
+    needs: phone-test
+    if: always() && needs.phone-test.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # updates the politico-decoded-tests release
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: phone-test-*
+          merge-multiple: true
+
+      - name: Publish test results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: politico-decoded-tests
+          RESULT: ${{ needs.phone-test.result }}
+        run: |
+          printf 'Virtual-phone test for build %s (%s): %s. The stories in the pictures are made up.\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$RESULT" > notes.md
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "$TAG" --notes ""
+          zip -q politico-phone-test.zip phone-test-*.zip
+          gh release upload "$TAG" politico-phone-test.zip --clobber
+          gh release edit "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title "Politico decoded - latest phone test" --notes-file notes.md
 
   publish:
     needs: [build, phone-test]

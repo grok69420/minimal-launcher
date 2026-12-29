@@ -48,6 +48,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.abhi.politico.data.ContentState
 import com.abhi.politico.ui.ArticlePage
 import com.abhi.politico.ui.BillPage
 import com.abhi.politico.ui.Block
@@ -96,49 +97,52 @@ private val TABS = listOf("today" to "Today", "tracker" to "Tracker", "learn" to
 @Composable
 private fun Root(app: PoliticoApp) {
     val state by app.content.state.collectAsStateWithLifecycle()
-    val saved by app.saved.state.collectAsStateWithLifecycle()
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize().background(p.ground).windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
-        if (!state.ready) return@Box
-        if (!state.hasKey) { CodeScreen(state, app::enterCode); return@Box }
-        val nav = rememberNavController(); val entry by nav.currentBackStackEntryAsState()
-        val route = entry?.destination?.route
-        var panel by remember { mutableStateOf<Panel?>(null) }
-        val show: (Panel) -> Unit = remember { { panel = it } }
-        val go: (String) -> Unit = remember(nav) { { r -> nav.navigate(r) { launchSingleTop = true } } }
-        val back: () -> Unit = remember(nav) { { if (!nav.popBackStack()) nav.navigate("today") } }
-        val ed = state.edition
-        Column {
-            NavHost(
-                nav, "today", Modifier.weight(1f),
-                enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
-                popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None },
-            ) {
-                composable("today") { TodayScreen(state, go) }
-                composable("tracker") { TrackerScreen(state, go) }
-                composable("learn") { LearnScreen(state, go) }
-                composable("dictionary") { DictionaryScreen(state, go) { show(Panel.Word(it)) } }
-                composable("saved") { SavedScreen(saved, back, go) }
-                composable("search") { SearchScreen(ed, back, go) { show(Panel.Word(it)) } }
-                composable("settings") {
-                    val shade by app.settings.shade.collectAsStateWithLifecycle(); val size by app.settings.size.collectAsStateWithLifecycle()
-                    val newer by app.updater.newer.collectAsStateWithLifecycle()
-                    SettingsScreen(state, shade, size, newer, back, app.settings::set, app.settings::set, { app.refresh(true) }, app::forgetCode)
-                }
-                composable("article/{id}") { e ->
-                    val id = e.arguments?.getString("id").orEmpty(); val kept = saved.firstOrNull { it.article.id == id }?.article
-                    val a = ed?.article(id) ?: kept
-                    if (a == null) MissingPage(back) else ArticlePage(a, ed, kept != null, back, { app.saved.toggle(a) }, go, show)
-                }
-                composable("bill/{id}") { e -> val b = ed?.bill(e.arguments?.getString("id")); if (b == null || ed == null) MissingPage(back) else BillPage(b, ed, back, go) }
-                composable("lesson/{id}") { e -> val l = ed?.lesson(e.arguments?.getString("id")); if (l == null || ed == null) MissingPage(back) else LessonPage(l, ed, back, show) }
-            }
-            if (route == null || TABS.any { it.first == route }) TabBar(route) { r ->
-                nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
-            }
-        }
-        panel?.let { PanelSheet(it, ed, { panel = null }, go) }
+        if (state.ready) { if (state.hasKey) Pages(app, state) else CodeScreen(state, app::enterCode) }
     }
+}
+
+@Composable
+private fun Pages(app: PoliticoApp, state: ContentState) {
+    val saved by app.saved.state.collectAsStateWithLifecycle()
+    val nav = rememberNavController(); val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    var panel by remember { mutableStateOf<Panel?>(null) }
+    val show: (Panel) -> Unit = remember { { panel = it } }
+    val go: (String) -> Unit = remember(nav) { { r -> nav.navigate(r) { launchSingleTop = true } } }
+    val back: () -> Unit = remember(nav) { { if (!nav.popBackStack()) nav.navigate("today") } }
+    val ed = state.edition
+    Column {
+        NavHost(
+            nav, "today", Modifier.weight(1f),
+            enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None }, popExitTransition = { ExitTransition.None },
+        ) {
+            composable("today") { TodayScreen(state, go) }
+            composable("tracker") { TrackerScreen(state, go) }
+            composable("learn") { LearnScreen(state, go) }
+            composable("dictionary") { DictionaryScreen(state, go) { show(Panel.Word(it)) } }
+            composable("saved") { SavedScreen(saved, back, go) }
+            composable("search") { SearchScreen(ed, back, go) { show(Panel.Word(it)) } }
+            composable("settings") {
+                val shade by app.settings.shade.collectAsStateWithLifecycle(); val size by app.settings.size.collectAsStateWithLifecycle()
+                val newer by app.updater.newer.collectAsStateWithLifecycle()
+                SettingsScreen(state, shade, size, newer, back, app.settings::set, app.settings::set, { app.refresh(true) }, app::forgetCode)
+            }
+            composable("article/{id}") { e ->
+                val id = e.arguments?.getString("id").orEmpty(); val kept = saved.firstOrNull { it.article.id == id }?.article
+                val a = ed?.article(id) ?: kept
+                if (a == null) MissingPage(back) else ArticlePage(a, ed, kept != null, back, { app.saved.toggle(a) }, go, show)
+            }
+            composable("bill/{id}") { e -> val b = ed?.bill(e.arguments?.getString("id")); if (b == null || ed == null) MissingPage(back) else BillPage(b, ed, back, go) }
+            composable("lesson/{id}") { e -> val l = ed?.lesson(e.arguments?.getString("id")); if (l == null || ed == null) MissingPage(back) else LessonPage(l, ed, back, show) }
+        }
+        if (route == null || TABS.any { it.first == route }) TabBar(route) { r ->
+            nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
+        }
+    }
+    panel?.let { PanelSheet(it, ed, { panel = null }, go) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
