@@ -103,6 +103,11 @@ test('the app sheet sets a daily limit and says when it is used up', async () =>
   const row = label => tree.root.findAllByType(SheetRow).find(r => r.props.label.trim() === label);
   await mount(sheet(29 * 60000));
   expect(texts(tree).join()).toContain('Not blocked');
+  // TalkBack reads it as a switch that is off.
+  expect(row('Block this app').findByType(PressScale).props).toMatchObject({
+    accessibilityRole: 'switch',
+    accessibilityState: {checked: false},
+  });
   expect(row('1 h 30 min')).toBeUndefined();
   act(() => row('Daily limit').props.onPress());
   act(() => row('1 h 30 min').props.onPress());

@@ -3,7 +3,6 @@ import {View, Text, TextInput, StyleSheet} from 'react-native';
 import Icon from './Icon';
 import PressScale from './PressScale';
 import BottomSheet, {SheetRow} from './BottomSheet';
-import Toggle from './Toggle';
 import {getShortcuts, startShortcut} from '../utils/nativeApi';
 import {reportTo} from '../utils/report';
 import {duration} from '../utils/usage';
@@ -170,8 +169,7 @@ export default function AppSheet({
       <SheetRow
         label="Block this app"
         onPress={onToggleBlock}
-        accessibilityState={{checked: blocked}}
-        right={<Toggle on={blocked} />}
+        on={!!blocked}
       />
       {tempUntil && onClearTemp ? <SheetRow label="Unblock now" onPress={onClearTemp} /> : null}
       {!blocked && onBlockFor ? (
@@ -269,8 +267,7 @@ export default function AppSheet({
         <SheetRow
           label="Hide from the app list"
           onPress={onToggleHide}
-          accessibilityState={{checked: hidden}}
-          right={<Toggle on={hidden} />}
+          on={hidden}
         />
       ) : null}
     </BottomSheet>

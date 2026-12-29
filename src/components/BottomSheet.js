@@ -1,6 +1,7 @@
 import React, {createContext, useContext, useEffect, useRef, useState} from 'react';
 import {Modal, View, Pressable, Text, StyleSheet, useWindowDimensions} from 'react-native';
 import PressScale from './PressScale';
+import Toggle from './Toggle';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -160,16 +161,17 @@ export function SheetList(props) {
   );
 }
 
-// indent: a row that belongs to the one above it.
-export function SheetRow({label, onPress, right, accessibilityState, indent = false}) {
+// indent: a row that belongs to the one above it. on: for a row that is a switch.
+export function SheetRow({label, onPress, right, accessibilityState, indent = false, on}) {
+  const isSwitch = on !== undefined;
   return (
     <PressScale
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={accessibilityState}
+      accessibilityRole={isSwitch ? 'switch' : 'button'}
+      accessibilityState={isSwitch ? {checked: !!on} : accessibilityState}
       style={indent ? [styles.row, styles.indent] : styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
-      {right}
+      {isSwitch ? <Toggle on={on} /> : right}
     </PressScale>
   );
 }
