@@ -1,0 +1,183 @@
+name: Politico decoded - build, test, release
+
+on:
+  push:
+    branches: [claude/project-thread-4qd8lq]
+  workflow_dispatch:
+
+# Read-only by default; only the two jobs that publish may write.
+permissions:
+  contents: read
+
+concurrency:
+  group: politico-decoded
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      app_changed: ${{ steps.changes.outputs.app_changed }}
+      has_key: ${{ steps.changes.outputs.has_key }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 200
+          persist-credentials: false
+
+      - name: Did the app itself change?
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Compares with the commit of the released build. (The release's git tag never moves, so it can't be used.)
+        run: |
+          [ -s app/content-public-key.txt ] && echo "has_key=true" >> "$GITHUB_OUTPUT"
+          released=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/politico-decoded-latest" --jq .target_commitish || true)
+          echo "released build: ${released:-none}"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || \
+             ! git cat-file -e "${released:-none}^{commit}" 2>/dev/null || \
+             ! git merge-base --is-ancestor "$released" HEAD || \
+             git diff --name-only "$released" HEAD | grep -qE '^(app/|build.gradle.kts|settings.gradle.kts|gradle.properties)'; then
+            echo "app_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: "8.10.2"
+          cache-read-only: false # this is not the default branch, so the cache would never be saved
+
+      - name: Keep the same fallback signing key between builds
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.android/debug.keystore
+          key: politico-decoded-debug-keystore
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.STARTUP_LAW_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::error::The signing key secret is missing."; exit 1
+          fi
+
+      - name: Unit tests and APKs
+        run: |
+          gradle testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon --build-cache --stacktrace
+          # No made-up story, sample key or sample code may be inside the released app.
+          mkdir -p "$RUNNER_TEMP/x"; unzip -qo app/build/outputs/apk/release/app-release.apk -d "$RUNNER_TEMP/x"
+          sample=$(grep -oP 'SAMPLE_PUBLIC_KEY = "\K[^"]+' app/src/debug/java/com/abhi/politico/data/Sample.kt)
+          if find "$RUNNER_TEMP/x" -name 'sample*' | grep . || grep -rqF "$sample" "$RUNNER_TEMP/x"; then echo "::error::Sample data is inside the released app."; exit 1; fi
+          cp app/build/outputs/apk/release/app-release.apk PoliticoDecoded.apk
+          cp app/build/outputs/apk/debug/app-debug.apk app-debug.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk app-debug-androidTest.apk
+          ls -la *.apk
+
+      - name: Remove the signing key from the build machine
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Unit test report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: PoliticoDecoded-apk
+          path: |
+            PoliticoDecoded.apk
+            app-debug.apk
+            app-debug-androidTest.apk
+
+  phone-test:
+    needs: build
+    if: needs.build.outputs.app_changed == 'true' # nothing to release, nothing to test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: PoliticoDecoded-apk
+
+      - name: Get the build phones have now (to test updating over it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download politico-decoded-latest -R "$GITHUB_REPOSITORY" -p PoliticoDecoded.apk -O previous.apk || echo "no previous build"
+
+      - name: Enable hardware acceleration for the virtual phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test on a virtual Pixel 6 (Android 14)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          cores: 4
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          ram-size: 4096M
+          heap-size: 576M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tests/emulator-test.sh
+
+      - name: Bundle test results
+        if: always()
+        run: |
+          mkdir -p test-shots
+          zip -qr phone-test.zip test-shots
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: phone-test
+          path: phone-test.zip
+
+  publish:
+    needs: [build, phone-test]
+    # Nothing goes out before the laptop's public key is in the app: it could not open any news.
+    if: needs.build.outputs.app_changed == 'true' && needs.build.outputs.has_key == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # updates the politico-decoded-latest release
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: PoliticoDecoded-apk
+
+      # The app reads versionCode from the notes, so the notes change only after the new APK is up.
+      - name: Send to phones (publish download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: politico-decoded-latest
+        run: |
+          cat > notes.md <<EOF
+          Politico decoded for Android. Install PoliticoDecoded.apk below.
+          Passed the unit tests and the virtual-phone test before publishing. The news itself is locked and opens only with the reader code.
+          Build $GITHUB_RUN_NUMBER from $GITHUB_SHA.
+          versionCode: $GITHUB_RUN_NUMBER
+          EOF
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "$TAG" --notes ""
+          gh release upload "$TAG" PoliticoDecoded.apk --clobber
+          gh release edit "$TAG" --target "$GITHUB_SHA" --latest=false --title "Politico decoded (Android)" --notes-file notes.md

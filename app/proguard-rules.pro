@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.abhi.politico.data.**$$serializer { *; }
+-keepclassmembers class com.abhi.politico.data.** { *** Companion; }
+-keepclasseswithmembers class com.abhi.politico.data.** { kotlinx.serialization.KSerializer serializer(...); }
