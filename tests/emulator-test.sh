@@ -7,7 +7,9 @@ pip install -q pillow >/dev/null 2>&1
 log()  { echo "$*" | tee -a "$OUT/report.txt"; }
 fail() { log "FAILED: $1"; adb exec-out screencap -p > "$OUT/failed.png"; adb logcat -d > "$OUT/logcat.txt"; python3 tests/ui.py dump | head -30; grep -E "Politico|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -30; exit 1; }
 ui()   { python3 tests/ui.py "$@"; }
-has()  { for _ in 1 2 3 4 5 6 7 8; do ui has "$1" && return 0; sleep 2; done; ui dump | tee -a "$OUT/report.txt"; return 1; }
+# The emulator's own home screen sometimes freezes and covers the app. A freeze of our app is still caught by ok().
+calm() { ui has "Pixel Launcher isn't responding" && { log "  (the emulator's home screen froze; its message was closed)"; ui tap "Wait"; sleep 2; }; return 0; }
+has()  { for _ in 1 2 3 4 5 6 7 8; do ui has "$1" && return 0; calm; sleep 2; done; ui dump | tee -a "$OUT/report.txt"; return 1; }
 tap()  { has "$1" && ui tap "$1" && sleep 2 || fail "could not find '$1'"; }
 ok()   { adb shell pidof $PKG >/dev/null || fail "not running after $1"; adb logcat -d -b crash | grep -q "$PKG" && { adb logcat -d -b crash | tail -40 | tee -a "$OUT/report.txt"; fail "crash during $1"; }; adb logcat -d | grep -q "ANR in $PKG" && fail "freeze during $1"; return 0; }
 shot() { adb shell cmd statusbar collapse; sleep 1; adb exec-out screencap -p > "$OUT/$1.png"; python3 - "$OUT/$1.png" <<'PY' || fail "$1 is blank"
@@ -20,9 +22,9 @@ PY
 }
 launch() {
   local r t; r=$(adb shell am start -W -n $PKG/.MainActivity | tr -d '\r'); t=$(echo "$r" | awk -F': ' '/^TotalTime/{print $2}')
-  log "  opened in ${t:-?} ms"; if echo "$r" | grep -q "LaunchState: COLD"; then [ "${t:-0}" -le 4500 ] || fail "slow start: $t ms"; fi; sleep 5; ok launch
+  log "  opened in ${t:-?} ms"; if echo "$r" | grep -q "LaunchState: COLD"; then [ "${t:-0}" -le 4500 ] || fail "slow start: $t ms"; fi; sleep 5; calm; ok launch
 }
-adb shell settings put global hide_error_dialogs 1; sleep 15; adb logcat -c
+adb shell settings put global hide_error_dialogs 1; sleep 15; calm; adb logcat -c
 
 if part walk; then
 log "1. Read the whole app (test build, made-up stories)"

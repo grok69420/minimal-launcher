@@ -110,7 +110,11 @@ private fun Pages(app: PoliticoApp, state: ContentState) {
     val route = entry?.destination?.route
     var panel by remember { mutableStateOf<Panel?>(null) }
     val show: (Panel) -> Unit = remember { { panel = it } }
-    val go: (String) -> Unit = remember(nav) { { r -> nav.navigate(r) { launchSingleTop = true } } }
+    val go: (String) -> Unit = remember(nav) { { r ->
+        // A second tap on the same row does nothing. One article opening another still adds a page, so Back returns to the first.
+        val now = nav.currentBackStackEntry; val at = now?.destination?.route?.replace("{id}", now.arguments?.getString("id").orEmpty())
+        if (at != r) nav.navigate(r)
+    } }
     val back: () -> Unit = remember(nav) { { if (!nav.popBackStack()) nav.navigate("today") } }
     val ed = state.edition
     val tabs = route == null || TABS.any { it.first == route }
