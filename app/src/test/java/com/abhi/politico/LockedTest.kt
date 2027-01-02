@@ -84,6 +84,11 @@ class LockedTest {
         assertEquals("Passed by Lok Sabha", stageLine(e.bill("b3")!!)); assertEquals("Passed by both Houses, 11 Aug 2026", stageLine(e.bill("b5")!!)); assertEquals("Signed, 17 Aug 2026", stageLine(e.bill("b1")!!))
         assertEquals("Passed by Lok Sabha", e.billNews[0].now)
     }
+    @Test fun olderArticlesPointToNews() {
+        val e = sample(); val old = e.article("s3")!!; val lead = e.article("s1")!!
+        assertEquals("s1", e.newer(old)!!.id); assertNull(e.newer(lead)); assertNull(e.newer(old.copy(later = "gone"))); assertNull(e.newer(old.copy(later = "s3")))
+        assertEquals(lead.note, e.note(lead)); assertNull(e.note(old)); assertNull(e.note(lead.copy(id = "left-the-file")))
+    }
     @Test fun theRealPublicKeyReads() { Locked.publicKey(File("content-public-key.txt").readText().trim()) }
     @Test fun noScaleWithoutEveryDate() {
         assertNull(scaled(sample().bill("b3")!!.steps()))

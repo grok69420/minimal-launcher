@@ -14,6 +14,9 @@ import kotlinx.serialization.json.Json
     val lessons: List<Lesson> = emptyList(),
 ) {
     fun article(id: String) = articles.firstOrNull { it.id == id }
+    fun newer(a: Article) = a.later?.let { article(it) }?.takeIf { it.id != a.id }
+    /** Only from today's file: a saved copy that has left the file carries an old note. */
+    fun note(a: Article) = article(a.id)?.note?.ifBlank { null }
     fun bill(id: String?) = id?.let { i -> bills.firstOrNull { it.id == i } }
     fun lesson(id: String?) = id?.let { i -> lessons.firstOrNull { it.id == i } }
 
@@ -44,6 +47,10 @@ import kotlinx.serialization.json.Json
     val unknown: List<String> = emptyList(), val terms: List<String> = emptyList(),
     val sources: List<SourceDoc> = emptyList(), val passages: Map<String, Passage> = emptyMap(),
     val partial: Boolean = false, val oneSide: Boolean = false,
+    /** Where the article's bill stands now, renewed on every run. */
+    val note: String? = null,
+    /** The id of a newer article that overtakes this one. */
+    val later: String? = null,
 )
 
 @Serializable data class Listed(

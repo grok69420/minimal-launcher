@@ -102,6 +102,8 @@ fun ArticlePage(a: Article, ed: Edition?, saved: Boolean, back: () -> Unit, togg
         item { PageTitle(a.headline.t) }
         item { Text(metaText(meta(a), a.label), Modifier.padding(start = Edge, end = Edge, top = 12.dp, bottom = 10.dp), style = Type.small, color = p.small) }
         if (bill != null && bill.steps().isNotEmpty()) item { Timeline(bill.steps(), p.text, p.small, p.teal, p.rule, Modifier.padding(horizontal = Edge, vertical = 6.dp)) }
+        ed?.newer(a)?.let { n -> item { TextLink("Newer article: ${n.headline.t}", "later") { go("article/${n.id}") } } }
+        ed?.note(a)?.let { n -> item { Reading(n, terms, word, style = Type.strong, tag = "note") } }
         item { Reading(a.summary.t, terms, word, tag = "summary", onSource = proof(a.summary.p)) }
         if (a.passages.isNotEmpty()) item { Text("Tap a sentence to see the source it comes from.", Modifier.padding(horizontal = Edge, vertical = 4.dp), style = Type.small, color = p.small) }
 
